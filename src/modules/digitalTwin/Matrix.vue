@@ -16,7 +16,7 @@
             <Monitor :size="22" />
           </div>
           <div class="zg-header__logo-text">
-            <span class="zg-header__title">数字孪生 · 智慧长沙</span>
+            <span class="zg-header__title">3D 可视化 · 智慧长沙</span>
             <span class="zg-header__subtitle">Digital Twin · Command Center</span>
           </div>
         </div>
@@ -150,7 +150,7 @@
         <!-- 左下：设备拓扑 -->
         <div class="zg-panel zg-topo-panel">
           <div class="zg-panel__header">
-            <span class="zg-panel__title">设备拓扑 · Topology</span>
+            <span class="zg-panel__title">设备结构 · Topology</span>
             <span class="zg-panel__extra">实时链路</span>
           </div>
           <div class="zg-topo">
@@ -231,7 +231,7 @@
       <div class="zg-col zg-col--center">
         <div class="zg-panel zg-city-panel">
           <div class="zg-panel__header zg-panel__header--center">
-            <span class="zg-panel__title">长沙市岳麓区 · 实时数字孪生</span>
+            <span class="zg-panel__title">长沙市岳麓区 · 实时 3D 画面</span>
             <div class="zg-panel__legend">
               <span class="zg-legend"><i style="background:#3b82f6"></i>灯杆 12,847</span>
               <span class="zg-legend"><i style="background:#ef4444"></i>摄像头 384</span>

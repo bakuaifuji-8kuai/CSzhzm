@@ -164,7 +164,7 @@
     <template #footer v-if="focused">
       <div class="zg-am-detail__footer">
         <el-button @click="drawerOpen = false">关闭</el-button>
-        <el-button type="primary"><el-icon><Edit /></el-icon>编辑档案</el-button>
+        <el-button type="primary" @click="onEdit"><el-icon><Edit /></el-icon>编辑档案</el-button>
       </div>
     </template>
   </el-drawer>
@@ -180,6 +180,8 @@ import {
   qrMatrixToSvg, generateQRM, canTransition, assetStatusLabel, assetStatusFlow,
   type AssetStatus
 } from '@/utils/assetUtils'
+
+const emit = defineEmits<{ (e: 'edit', row: any): void }>()
 
 interface DetailAsset {
   id: number
@@ -386,6 +388,11 @@ function open(row: any) {
   drawerOpen.value = true
 }
 function close() { drawerOpen.value = false }
+function onEdit() {
+  if (focused.value) {
+    emit('edit', focused.value)
+  }
+}
 
 defineExpose({ open, close })
 </script>

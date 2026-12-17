@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="zg-outsource__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon><span>新建委外工单</span></el-button>
+        <el-button type="primary" :icon="Plus" @click="onNewOutsourcing">新建委外工单</el-button>
         <el-button><el-icon><Download /></el-icon><span>批量导出</span></el-button>
       </div>
     </header>
@@ -65,7 +65,7 @@
         <el-date-picker v-model="filter.dateRange" type="daterange" range-separator="至"
           start-placeholder="开始日期" end-placeholder="结束日期" style="width: 260px" />
         <div class="zg-filterband__actions">
-          <el-button type="primary" size="small">筛选</el-button>
+          <el-button type="primary" size="small" @click="onFilter">筛选</el-button>
           <el-button size="small">重置</el-button>
         </div>
       </div>
@@ -132,10 +132,10 @@
         </div>
 
         <div class="zg-outsource-card__actions">
-          <el-button link type="primary" size="small">详情</el-button>
-          <el-button link type="primary" size="small">编辑</el-button>
-          <el-button link type="primary" size="small">验收</el-button>
-          <el-button link type="primary" size="small">开票</el-button>
+          <el-button link type="primary" size="small" @click="onDetailTicket(row)">详情</el-button>
+          <el-button link type="primary" size="small" @click="onEditTicket(row)">编辑</el-button>
+          <el-button link type="primary" size="small" @click="onAcceptTicket(row)">验收</el-button>
+          <el-button link type="primary" size="small" @click="onInvoiceTicket(row)">开票</el-button>
         </div>
       </article>
     </div>
@@ -149,6 +149,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { House, Plus, Download, Search, Document, Calendar } from "@element-plus/icons-vue"
 
 const summary = ref({ total: 48, pending: 6, inProgress: 22, completed: 14, verified: 6 })
@@ -205,6 +206,7 @@ function progressColor(p) {
   if (p >= 30) return '#d97706'
   return '#94a3b8'
 }
+function onFilter() { ElMessage.success('外包工单筛选已应用') }
 </script>
 
 <style scoped lang="scss">

@@ -14,7 +14,7 @@
         <div class="zg-cop__copy">
           <h1 class="zg-cop__title">智能运维 Copilot</h1>
           <p class="zg-cop__sub">
-            AI 对话式运维中枢 · 根因诊断 · 预测性维护 · 自动派单
+            AI 对话式运维控制台 · 根因诊断 · 预测性维护 · 自动派单
           </p>
         </div>
         <div class="zg-cop__badge">
@@ -152,7 +152,7 @@
                   </div>
                 </div>
                 <div class="zg-cop__diag-foot">
-                  <el-button type="primary" size="small">重新合闸</el-button>
+                  <el-button type="primary" size="small" @click="onReclose">重新合闸</el-button>
                   <el-button size="small" :icon="Monitor">查看工单</el-button>
                   <el-button size="small">关闭远程电源</el-button>
                 </div>
@@ -256,7 +256,7 @@
                       <span>💰 年省 ¥{{ t.yearSave }}</span>
                       <span>⚙️ 难度 {{ t.difficulty }}</span>
                     </div>
-                    <el-button size="small" type="primary" link>
+                    <el-button size="small" type="primary" link @click="onGenPlan(msg)">
                       生成实施计划 →
                     </el-button>
                   </div>
@@ -270,7 +270,7 @@
                     <em>节电率</em>
                     <strong>{{ msg.totalPowerSave }}%</strong>
                   </div>
-                  <el-button type="primary" :icon="MagicStick">一键应用方案</el-button>
+                  <el-button type="primary" :icon="MagicStick" @click="onApplyAllPlans">一键应用方案</el-button>
                 </div>
               </div>
             </div>
@@ -402,7 +402,7 @@
                 >
                   置信度 {{ p.confidence }}%
                 </span>
-                <el-button size="small" text type="primary" :icon="Service">
+                <el-button size="small" text type="primary" :icon="Service" @click="onCreateTicket(p)">
                   发起工单
                 </el-button>
               </div>
@@ -598,7 +598,7 @@ function buildReply(text) {
       techniques: [
         {
           category: '时段策略',
-          name: '深夜低照度模式 2.0',
+          name: '深夜低亮度模式 2.0',
           desc: '基于噪音/辐照/能见度多因子，23:00-05:00 动态调光 18%-28%',
           powerSave: 7.2,
           yearSave: '68,400',
@@ -738,6 +738,12 @@ const dispatchLog = ref([
 onMounted(() => {
   scrollToBottom()
 })
+
+/* ---- 按钮 stub ---- */
+function onReclose() { ElMessage.success('已下发重新合闸指令') }
+function onApplyAllPlans() { ElMessage.success('已应用全部节能方案') }
+function onGenPlan(msg) { ElMessage.info(`功能开发中：生成「${msg.title || '节能方案'}」实施计划`) }
+function onCreateTicket(p) { ElMessage.success(`功能开发中：基于「${p.title}」发起工单`) }
 </script>
 
 <style lang="scss" scoped>

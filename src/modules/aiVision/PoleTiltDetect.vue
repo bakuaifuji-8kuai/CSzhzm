@@ -140,7 +140,7 @@
     <div class="zg-pt-alerts">
       <div class="zg-pt-alerts__head">
         <span class="zg-pt-alerts__title">倾斜告警（{{ alertCards.length }} 条需关注）</span>
-        <el-button type="primary" size="small" plain>批量派单</el-button>
+        <el-button type="primary" size="small" plain @click="onBatchDispatch">批量派单</el-button>
       </div>
       <div class="zg-pt-alert-cards">
         <div
@@ -262,6 +262,9 @@ const alertCards = [
 function createTicket(a) {
   Toast.success(`已创建维修工单 WO-${Date.now().toString().slice(-6)} · ${a.name}`)
 }
+
+/* ---- 按钮 stub ---- */
+function onBatchDispatch() { Toast.success('已批量派单 4 条倾斜告警') }
 </script>
 
 <style lang="scss" scoped>

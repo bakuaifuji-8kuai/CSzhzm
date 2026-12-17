@@ -252,7 +252,9 @@
     </div>
 
     <!-- 详情抽屉 -->
-    <AssetDetail ref="detailRef" />
+    <AssetDetail ref="detailRef" @edit="onEditRow" />
+    <!-- 新增/编辑表单 -->
+    <AssetFormDialog ref="formRef" @created="onAssetCreated" @updated="onAssetUpdated" />
   </section>
 </template>
 
@@ -264,6 +266,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, h } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { House, Cpu, Goods, Setting, Management, Monitor, Plus, Filter, Download, Warning, List, Grid, Search, Refresh, Delete, Document, Files, Coin, TrendCharts } from '@element-plus/icons-vue'
 import AssetDetail from './AssetDetail.vue'
+import AssetFormDialog from './AssetFormDialog.vue'
 import QRCode from '@/components/asset/QRCode.vue'
 import {
   calcDepreciation, calcWarrantyDays, calcWarrantyDate,
@@ -445,6 +448,7 @@ const viewMode = ref<'table' | 'card'>('table')
 const selectedRows = ref<AssetRow[]>([])
 const tableRef = ref()
 const detailRef = ref()
+const formRef = ref()
 
 const filters = reactive({
   categories: [] as string[],
@@ -596,26 +600,95 @@ function canTrans(s: AssetStatus) {
 // 动作
 // ============================================================
 function handleAdd() {
-  // 生成一个"新增模式"的空资产对象，传给 AssetDetail Drawer 打开
-  const newId = (rows.value.reduce((m, r) => Math.max(m, r.id), 0) || 1000) + 1
-  const today = new Date().toISOString().slice(0, 10)
-  detailRef.value?.open({
-    id: newId,
-    code: `AST-NEW-${String(newId).slice(-4)}`,
-    name: '',
-    category: 'lighting',
-    categoryLabel: '照明设备',
-    model: '',
-    brand: '',
-    spec: '',
-    purchaseDate: today,
-    originalValue: 0,
-    statusKey: 'inService',
-    statusLabel: '在用',
-    warrantyYears: 3,
-    serialNo: '',
+  formRef.value?.open()
+}
+function onEditRow(row: AssetRow) {
+  detailRef.value?.close()
+  formRef.value?.open(row)
+}
+// categoryKey → 分类 label 映射（和 realCategoryTabs 对齐）
+const CATEGORY_LABEL_MAP: Record<string, string> = {
+  pole: '灯杆', lamp: '灯具', box: '配电箱', cam: '摄像头', charger: '充电桩', ctrl: '控制模块'
+}
+
+function onAssetCreated(form: any) {
+  // 找最大 id + 1
+  const maxId = ALL_ASSETS.value.reduce((m, a) => Math.max(m, a.id), 0)
+  const newId = maxId + 1
+  const catKey = form.categoryKey || form.category || 'lamp'
+  const catLabel = CATEGORY_LABEL_MAP[catKey] || '灯具'
+  const statusLabelMap: Record<string, string> = {
+    idle: '闲置', installing: '安装中', inService: '在役',
+    repairing: '维修中', scrapped: '已报废', recycled: '已回收'
+  }
+  const installDate = form.installDate || form.purchaseDate
+  const dep = calcDepreciation({
+    purchaseDate: form.purchaseDate, installDate,
+    purchasePrice: Number(form.original) || 0,
+    depreciationYears: Number(form.depreciationYears) || 5,
+    residualRate: Number(form.residualRate) || 0.05
   })
-  ElMessage.info('已打开新增资产表单，请填写信息后保存')
+  const warrantyDays = calcWarrantyDays(form.purchaseDate, Number(form.warrantyYears) || 3)
+  const warrantyDate = calcWarrantyDate(form.purchaseDate, Number(form.warrantyYears) || 3)
+
+  ALL_ASSETS.value.unshift({
+    id: newId,
+    code: form.code || `ASSET-2026-${String(1000 + newId).slice(-4)}`,
+    category: catLabel,
+    categoryKey: catKey,
+    model: form.model || form.name || '未填写',
+    statusKey: (form.statusKey || 'inService') as AssetStatus,
+    statusLabel: statusLabelMap[form.statusKey || 'inService'] || '在役',
+    purchaseDate: form.purchaseDate,
+    installDate,
+    original: Number(form.original) || 0,
+    depreciationYears: Number(form.depreciationYears) || 5,
+    residualRate: Number(form.residualRate) || 0.05,
+    warrantyYears: Number(form.warrantyYears) || 3,
+    poleNo: form.poleNo || '',
+    vendor: form.vendor || '',
+    batch: 'NEW-' + Date.now().toString().slice(-6),
+    dep, warrantyDays, warrantyDate,
+  })
+}
+function onAssetUpdated(form: any) {
+  const idx = ALL_ASSETS.value.findIndex(a => a.id === Number(form.id))
+  if (idx < 0) return
+  const catKey = form.categoryKey || form.category || ALL_ASSETS.value[idx].categoryKey
+  const catLabel = CATEGORY_LABEL_MAP[catKey] || ALL_ASSETS.value[idx].category
+  const statusLabelMap: Record<string, string> = {
+    idle: '闲置', installing: '安装中', inService: '在役',
+    repairing: '维修中', scrapped: '已报废', recycled: '已回收'
+  }
+  const orig = ALL_ASSETS.value[idx]
+  const installDate = form.installDate || orig.installDate
+  const updated: AssetRow = {
+    ...orig,
+    code: form.code ?? orig.code,
+    category: catLabel,
+    categoryKey: catKey,
+    model: form.model ?? orig.model,
+    purchaseDate: form.purchaseDate ?? orig.purchaseDate,
+    installDate,
+    original: Number(form.original) ?? orig.original,
+    depreciationYears: Number(form.depreciationYears) ?? orig.depreciationYears,
+    residualRate: Number(form.residualRate) ?? orig.residualRate,
+    warrantyYears: Number(form.warrantyYears) ?? orig.warrantyYears,
+    poleNo: form.poleNo ?? orig.poleNo,
+    vendor: form.vendor ?? orig.vendor,
+    statusKey: (form.statusKey ?? orig.statusKey) as AssetStatus,
+    statusLabel: statusLabelMap[form.statusKey ?? orig.statusKey] || orig.statusLabel,
+  }
+  // 重新计算折旧
+  updated.dep = calcDepreciation({
+    purchaseDate: updated.purchaseDate, installDate: updated.installDate,
+    purchasePrice: updated.original,
+    depreciationYears: updated.depreciationYears,
+    residualRate: updated.residualRate
+  })
+  updated.warrantyDays = calcWarrantyDays(updated.purchaseDate, updated.warrantyYears)
+  updated.warrantyDate = calcWarrantyDate(updated.purchaseDate, updated.warrantyYears)
+  ALL_ASSETS.value[idx] = updated
 }
 
 function onRowClick(row: AssetRow) { detailRef.value?.open(row) }

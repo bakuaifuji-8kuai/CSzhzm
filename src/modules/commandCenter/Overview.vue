@@ -559,7 +559,7 @@ const levelText = (lv) =>
 /* ---------- Top 5 告警 ---------- */
 const topWarningFilleds = [
   { name: '通信中断', count: 48, pct: 100, color: '#ef4444' },
-  { name: '照度异常', count: 32, pct: 67, color: '#f59e0b' },
+  { name: '亮度异常', count: 32, pct: 67, color: '#f59e0b' },
   { name: '电流过载', count: 24, pct: 50, color: '#8b5cf6' },
   { name: '设备离线', count: 19, pct: 40, color: '#06b6d4' },
   { name: '温度过高', count: 12, pct: 25, color: '#6366f1' },

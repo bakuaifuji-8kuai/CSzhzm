@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="zg-params__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon><span>新增参数</span></el-button>
+        <el-button type="primary" @click="onAddParam"><el-icon><Plus /></el-icon><span>新增参数</span></el-button>
         <el-button><el-icon><Download /></el-icon><span>导出 Excel</span></el-button>
       </div>
     </header>
@@ -89,6 +89,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { DataBoard, Plus, Download, Search, Connection, Lightning, Menu, Link, Setting } from "@element-plus/icons-vue"
 
 const keyword = ref('')
@@ -163,6 +164,8 @@ const filteredParams = computed(() => {
 function catClass(c) {
   return { '载流量': 'primary', '保护定值': 'danger', '接地': 'success', '线径': 'warn' }[c] || ''
 }
+
+const onAddParam = () => { ElMessage.success('功能开发中：新增电路参数') }
 </script>
 
 <style scoped lang="scss">

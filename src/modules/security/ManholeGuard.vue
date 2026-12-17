@@ -18,7 +18,7 @@
           </p>
         </div>
       </div>
-      <el-button type="primary" :icon="Plus">新增井盖</el-button>
+      <el-button type="primary" :icon="Plus" @click="onAddManhole">新增井盖</el-button>
     </header>
 
     <!-- ============ KPI ============ -->

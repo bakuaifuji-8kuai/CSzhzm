@@ -1,4 +1,4 @@
-<!--
+﻿<!--
   智光云枢 · 主应用容器
   含侧边导航、顶栏、面包屑
 -->
@@ -64,7 +64,7 @@
               <div class="zg-topbar__title">智光云枢 · 城市照明物联管控平台</div>
               <div class="zg-topbar__hint">
                 <span class="zg-pulse"></span>
-                中枢在线 · {{ todayLabel }} · {{ onlineNodeCount }} 节点在网
+                系统在线 · {{ todayLabel }} · {{ onlineNodeCount }} 节点在网
               </div>
             </div>
           </div>
@@ -81,7 +81,7 @@
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item @click="onProfile">个人中心</el-dropdown-item>
-                  <el-dropdown-item divided @click="onLogout">退出中枢</el-dropdown-item>
+                  <el-dropdown-item divided @click="onLogout">退出系统</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
@@ -150,14 +150,14 @@ const navList = [
     icon: Connection,
     children: [
       { name: '灯网总览', path: '/lampNet/dashboard' },
-      { name: '光照策略编排', path: '/lampNet/recipe-composer' },
+      { name: '创建调光方案', path: '/lampNet/recipe-composer' },
       { name: '策略库管理', path: '/lampNet/recipe-vault' },
       { name: '历史策略', path: '/lampNet/recipe-archive' },
       { name: '光源台账', path: '/lampNet/lamp-registry' },
-      { name: '集群拓扑', path: '/lampNet/cluster-topology' },
+      { name: '分组结构', path: '/lampNet/cluster-topology' },
       { name: 'GIS灯位图', path: '/lampNet/gis-atlas' },
-      { name: '情景联动编排', path: '/scenarioOrch/sceneLinkage' },
-      { name: '可视化流程编排', path: '/scenarioOrch/visualFlow' }
+      { name: '场景联动配置', path: '/scenarioOrch/sceneLinkage' },
+      { name: '场景可视化配置', path: '/scenarioOrch/visualFlow' }
     ]
   },
   // ⭐ 新增：能耗专项（独立大板块，与节能控制对等）
@@ -176,7 +176,7 @@ const navList = [
       { name: '峰谷用电分析', path: '/energyCore/peakValley' },
       { name: '车载光衰巡检', path: '/energyCore/vehiclePatrol' },
       { name: '节能绩效看板', path: '/energyCore/savingsOverview' },
-      { name: 'EMC 收益计算器', path: '/energyCore/emcCalc' },
+      { name: '节能收益计算器', path: '/energyCore/emcCalc' },
       { name: '碳减排核算', path: '/energyCore/carbon' },
       { name: '政府报送模板', path: '/energyCore/govReport' }
     ]
@@ -186,14 +186,14 @@ const navList = [
     path: '/energyPulse',
     icon: Cpu,
     children: [
-      { name: '馈电柜监测', path: '/energyPulse/feedCabinet' },
+      { name: '配电箱监控', path: '/energyPulse/feedCabinet' },
       { name: '供电链路', path: '/energyPulse/lineTrace' },
-      { name: '边缘主机', path: '/energyPulse/edgeHost' },
-      { name: '通断监测', path: '/energyPulse/loopSwitch' },
-      { name: '负荷监测', path: '/energyPulse/loadProber' },
+      { name: '本地边缘设备', path: '/energyPulse/edgeHost' },
+      { name: '开关状态监测', path: '/energyPulse/loopSwitch' },
+      { name: '负载监测', path: '/energyPulse/loadProber' },
       { name: '模块台账', path: '/energyPulse/moduleLedger' },
-      { name: '强电场景', path: '/energyPulse/strongScene' },
-      { name: '强电场景回溯', path: '/energyPulse/strongSceneArchive' },
+      { name: '高压电场景', path: '/energyPulse/strongScene' },
+      { name: '高压电历史回溯', path: '/energyPulse/strongSceneArchive' },
       { name: '链路分组', path: '/energyPulse/loopCluster' },
       { name: '光源绑定', path: '/energyPulse/lampBinding' }
     ]
@@ -204,7 +204,7 @@ const navList = [
     path: '/safety',
     icon: Warning,
     children: [
-      { name: '双轨漏电监测', path: '/safety/leakMonitor' },
+      { name: '双回路漏电监测', path: '/safety/leakMonitor' },
       { name: '漏电历史查询', path: '/safety/leakHistory' },
       { name: '浸水关键点位', path: '/safety/waterKeyPoints' },
       { name: '开门抓拍日志', path: '/safety/cabinetAccess' },
@@ -212,7 +212,7 @@ const navList = [
     ]
   },
   {
-    name: '终端管理',
+    name: '设备管理',
     path: '/terminalAtlas',
     icon: Histogram,
     children: [
@@ -222,7 +222,7 @@ const navList = [
       { name: '视频记录仪', path: '/terminalAtlas/recorder' },
       { name: '视频采集', path: '/terminalAtlas/camera' },
       { name: '环境监测', path: '/terminalAtlas/envProbe' },
-      { name: '照度监测', path: '/terminalAtlas/luminanceProbe' },
+      { name: '亮度监测', path: '/terminalAtlas/luminanceProbe' },
       { name: '浸水监测', path: '/terminalAtlas/waterProbe' },
       { name: '烟感监测', path: '/terminalAtlas/smokeProbe' }
     ]
@@ -235,7 +235,7 @@ const navList = [
       { name: '工单池 · 三类筛选', path: '/opsTicket/dispatchPool' },
       { name: '自动派单 · 多维AI', path: '/opsTicket/autoDispatch' },
       { name: '我的工单', path: '/opsTicket/myDesk' },
-      { name: '效能看板', path: '/opsTicket/statBoard' },
+      { name: '工单统计', path: '/opsTicket/statBoard' },
       { name: '抢修与停电研判', path: '/opsEmergency/outageDispatch' },
       { name: '施工管理总览', path: '/opsTicket/constructionOverview' },
       { name: '告警处置汇总', path: '/opsTicket/alarmSummary' },
@@ -245,12 +245,12 @@ const navList = [
     ]
   },
   {
-    name: '运维组织',
+    name: '团队与人事',
     path: '/opsOrg',
     icon: User,
     children: [
       { name: '组织架构与人员', path: '/opsOrg/orgChart' },
-      { name: '资质证书到期', path: '/opsOrg/certCenter' },
+      { name: '证书到期提醒', path: '/opsOrg/certCenter' },
       { name: '智能调度看板', path: '/opsOrg/dispatchBoard' },
       { name: '巡检计划配置', path: '/opsOrg/patrolPlan' },
       { name: '巡检执行与轨迹', path: '/opsOrg/patrolRecord' },
@@ -269,13 +269,13 @@ const navList = [
       { name: '区段管理', path: '/tubeLumen/sectionManager' },
       { name: '管廊灯具', path: '/tubeLumen/fixtureLedger' },
       { name: '管廊链路', path: '/tubeLumen/loopCluster' },
-      { name: '配光管理', path: '/tubeLumen/opticsManager' },
-      { name: '光通控制', path: '/tubeLumen/lumenControl' },
+      { name: '灯光角度配置', path: '/tubeLumen/opticsManager' },
+      { name: '亮度控制', path: '/tubeLumen/lumenControl' },
       { name: '定时调度', path: '/tubeLumen/cronScheduler' }
     ]
   },
   {
-    name: '杆桩运营',
+    name: '路灯商业化',
     path: '/poleBiz',
     icon: Grid,
     children: [
@@ -284,7 +284,7 @@ const navList = [
       { name: '企业客户中心', path: '/poleBiz/powerEnterprise' },
       { name: '共享用电实时监控', path: '/poleBiz/powerMonitor' },
       { name: '充电桩管理', path: '/poleBiz/chargingPile' },
-      { name: '5G 微基站站址', path: '/poleBiz/gBaseTower' },
+      { name: '5G 微基站站点', path: '/poleBiz/gBaseTower' },
       { name: '信息屏广告排期', path: '/poleBiz/adSchedule' }
     ]
   },
@@ -330,20 +330,20 @@ const navList = [
     icon: WindPower,
     children: [
       { name: '无人机机队', path: '/lowAltitude/drone' },
-      { name: '停机坪站址', path: '/lowAltitude/vertiport' },
+      { name: '停机坪站点', path: '/lowAltitude/vertiport' },
       { name: '飞行计划与空域', path: '/lowAltitude/flightPlan' }
     ]
   },
   {
-    name: '数字孪生',
+    name: '3D 可视化地图',
     path: '/digitalTwin',
     icon: Platform,
     children: [
-      { name: '城市 3D 孪生', path: '/digitalTwin/city' },
-      { name: '灯杆构件级孪生', path: '/digitalTwin/structure' },
+      { name: '城市 3D 地图', path: '/digitalTwin/city' },
+      { name: '灯杆部件 3D 模型', path: '/digitalTwin/structure' },
       { name: '光照推演模拟器', path: '/digitalTwin/simulate' },
-      { name: '数字孪生大屏', path: '/digitalTwin/matrix' },
-      { name: '元数起航引擎接入', path: '/digitalTwin/adapter' }
+      { name: '3D 可视化大屏', path: '/digitalTwin/matrix' },
+      { name: '3D 引擎接入配置', path: '/digitalTwin/adapter' }
     ]
   },
   // ========== Phase 2 新增业务域 ==========
@@ -360,7 +360,7 @@ const navList = [
     ]
   },
   {
-    name: '智能运维 Copilot',
+    name: 'AI 运维助手',
     path: '/aiOps',
     icon: Service,
     children: [
@@ -381,7 +381,7 @@ const navList = [
     icon: Connection,
     children: [
       { name: '开放 API 网关', path: '/openApi/gateway' },
-      { name: '场景可视化编排', path: '/scenarioOrch/visualFlow' }
+      { name: '场景可视化配置', path: '/scenarioOrch/visualFlow' }
     ]
   },
   // ========== v3 公司内部核心 ==========
@@ -393,17 +393,10 @@ const navList = [
     { name: '维保记录查询', path: '/assetManage/maintenanceRecord' },
     { name: '保养项目配置', path: '/assetManage/maintenanceItem' },
     { name: '年限节点预警', path: '/assetManage/ageAlert' },
-    { name: '一码绑定与出码', path: '/assetManage/qrCodeIssue' } ] },
-  { name: '运维组织', path: '/opsOrg', icon: User, children: [
-    { name: '组织架构与人员', path: '/opsOrg/orgChart' },
-    { name: '资质证书到期', path: '/opsOrg/certCenter' },
-    { name: '智能调度看板', path: '/opsOrg/dispatchBoard' },
-    { name: '巡检计划配置', path: '/opsOrg/patrolPlan' },
-    { name: '巡检执行与打卡', path: '/opsOrg/patrolRecord' },
-    { name: '绩效考核', path: '/opsOrg/performanceBoard' } ] },
+    { name: '一码绑定与生成', path: '/assetManage/qrCodeIssue' } ] },
   { name: '节能报告中心', path: '/energyReport', icon: Coin, children: [
     { name: '节能绩效看板', path: '/energyReport/overview' },
-    { name: 'EMC 收益计算', path: '/energyReport/emcCalc' },
+    { name: '节能收益计算', path: '/energyReport/emcCalc' },
     { name: '碳减排核算', path: '/energyReport/carbon' },
     { name: '政府报送模板', path: '/energyReport/govReport' } ] },
   { name: '仓储库存', path: '/warehouse', icon: Goods, children: [
@@ -411,8 +404,8 @@ const navList = [
     { name: '库存台账', path: '/warehouse/ledger' },
     { name: '库存盘点', path: '/warehouse/check' },
     { name: '采购申请', path: '/warehouse/purchase' } ] },
-  { name: '线路拓扑', path: '/lineTopo', icon: Connection, children: [
-    { name: '线路拓扑 GIS', path: '/lineTopo/topology' },
+  { name: '线路结构', path: '/lineTopo', icon: Connection, children: [
+    { name: '线路结构图 GIS', path: '/lineTopo/topology' },
     { name: '配电箱详情', path: '/lineTopo/cabinet' } ] },
   { name: '电网知识库', path: '/gridKnowledge', icon: Files, children: [
     { name: '知识总览', path: '/gridKnowledge/overview' },
@@ -425,9 +418,9 @@ const navList = [
     { name: '扫码上报后台', path: '/publicReport/list' },
     { name: '12345 热线对接', path: '/publicReport/12345List' },
     { name: '对接日志', path: '/publicReport/12345Log' },
-    { name: '灯杆码出码', path: '/assetManage/poleCodeIssue' } ] },
-  { name: '抢修与停电研判', path: '/opsEmergency', icon: Warning, children: [
-    { name: '抢修研判中心', path: '/opsEmergency/outageDispatch' } ] },
+    { name: '灯杆码生成', path: '/assetManage/poleCodeIssue' } ] },
+  { name: '抢修指挥', path: '/opsEmergency', icon: Warning, children: [
+    { name: '抢修指挥中心', path: '/opsEmergency/outageDispatch' } ] },
   { name: '用电申请服务', path: '/powerApply', icon: Lightning, children: [
     { name: '用电申请中心', path: '/powerApply/new' },
     { name: '用电申请 · 账单', path: '/powerApply/bills' },
@@ -440,7 +433,7 @@ const navList = [
     { name: '合同台账', path: '/contract/ledger' },
     { name: '合同详情', path: '/contract/detail' },
     { name: '到期续期提醒', path: '/contract/renew' } ] },
-  { name: '车辆管理', path: '/vehicle', icon: Truck, children: [
+  { name: '车辆管理', path: '/vehicle', icon: Promotion, children: [
     { name: '车辆台账', path: '/vehicle/ledger' },
     { name: '车辆调度', path: '/vehicle/schedule' },
     { name: '车辆费用台账', path: '/vehicle/expense' },
@@ -480,7 +473,7 @@ const onProfile = () => {
 }
 const onLogout = () => {
   authStore.logout()
-  Toast.success('已退出中枢')
+  Toast.success('已退出系统')
   setTimeout(() => {
     router.push('/login')
   }, 500)

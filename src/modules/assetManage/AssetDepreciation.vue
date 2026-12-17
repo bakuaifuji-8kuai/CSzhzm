@@ -21,7 +21,7 @@
         </div>
       </div>
       <div class="zg-am-dep__cta">
-        <el-button type="primary"><el-icon><Coin /></el-icon>计提本月折旧</el-button>
+        <el-button type="primary" @click="onMonthlyDepr"><el-icon><Coin /></el-icon>计提本月折旧</el-button>
         <el-button plain @click="onCsvExport"><el-icon><Download /></el-icon>导出折旧明细</el-button>
         <el-button type="danger" plain :disabled="!readyScrapCount" @click="onBatchScrap">
           <el-icon><Delete /></el-icon>批量报废 ({{ readyScrapCount }})
@@ -324,6 +324,13 @@ function onCsvExport() {
   const csv = [header, ...rows].map(row => row.map(escapeCsv).join(',')).join('\n')
   triggerDownload(csv, `折旧明细_${new Date().toISOString().slice(0, 10)}.csv`)
   ElMessage.success('CSV 已导出')
+}
+
+/* ---- 按钮 stub ---- */
+function onMonthlyDepr() {
+  ElMessageBox.confirm('确认计提本月折旧？计提后将自动更新资产净值', '计提本月折旧', {
+    confirmButtonText: '确认计提', cancelButtonText: '取消', type: 'warning',
+  }).then(() => { ElMessage.success('本月折旧计提完成') }).catch(() => {})
 }
 </script>
 

@@ -1,516 +1,492 @@
-<!--
-  智光云枢 · 运维组织 · 组织架构 + 真人员增删改 + 技能筛选
--->
+<!-- 智光云枢 · 运维组织 · 组织架构与人员台账 -->
 <template>
-  <section class="zg-ops-orgchart">
-    <header class="zg-ops-orgchart__head">
-      <div class="zg-ops-orgchart__headline">
-        <div class="zg-ops-orgchart__sigil"><el-icon :size="22"><User /></el-icon></div>
-        <div class="zg-ops-orgchart__copy">
-          <h1 class="zg-ops-orgchart__title">组织架构 · 人员台账</h1>
-          <p class="zg-ops-orgchart__sub">长沙光智照明 · 在册 {{ staff.length }} 人 · 4 大部门 · 8 个班组</p>
-        </div>
+  <div class="org-chart">
+    <!-- 顶栏 -->
+    <div class="top-bar">
+      <div class="top-bar__title">
+        <h2>组织架构 · 人员台账</h2>
+        <p class="top-bar__sub">全量在册人员、岗位资质与实时在岗状态</p>
       </div>
-      <div class="zg-ops-orgchart__cta">
-        <el-button :icon="Filter" @click="activeSkill = ''">清除技能筛选</el-button>
-        <el-button type="primary" :icon="Plus" @click="openCreate"><el-icon><Plus /></el-icon>新增人员</el-button>
+      <div class="top-bar__filters">
+        <el-input v-model="keyword" placeholder="搜索姓名 / 工号 / 手机" clearable style="width:240px">
+          <template #prefix><span class="icon">⌕</span></template>
+        </el-input>
+        <el-select v-model="statusFilter" placeholder="在岗状态" clearable style="width:130px">
+          <el-option label="在岗" value="working" />
+          <el-option label="空闲" value="idle" />
+          <el-option label="巡检中" value="patrol" />
+        </el-select>
+        <el-select v-model="teamFilter" placeholder="班组筛选" clearable style="width:140px">
+          <el-option v-for="t in teamList" :key="t.id" :label="t.name" :value="t.id" />
+        </el-select>
+        <el-select v-model="skillFilter" placeholder="技能筛选" clearable style="width:150px">
+          <el-option v-for="s in allSkills" :key="s" :label="s" :value="s" />
+        </el-select>
+        <el-button type="primary" @click="openDrawer()">+ 新增人员</el-button>
       </div>
-    </header>
+    </div>
 
-    <div class="zg-ops-orgchart__body">
-      <!-- 左：组织树 + 技能筛选标签 -->
-      <aside class="zg-ops-orgchart__tree">
-        <div class="zg-ops-orgchart__treehead">
-          <el-input v-model="treeFilter" placeholder="搜索部门/班组" clearable size="default">
-            <template #prefix><el-icon><Search /></el-icon></template>
-          </el-input>
+    <!-- 主体：左树 + 右面板 -->
+    <div class="main">
+      <!-- 左：组织树 -->
+      <div class="tree-panel">
+        <div class="tree-panel__header">
+          <span>组织机构</span>
+          <el-tag size="small" type="info">4 团队</el-tag>
         </div>
-        <el-scrollbar height="calc(100% - 52px)">
-          <el-tree
-            ref="treeRef"
-            :data="orgTree"
-            :props="{ label: 'label', children: 'children' }"
-            node-key="id"
-            default-expand-all
-            draggable
-            :filter-node-method="filterNode"
-            :expand-on-click-node="false"
-            @node-click="treeNodeClick"
-            class="zg-ops-orgchart__eltree"
-          >
-            <template #default="{ data }">
-              <span class="orgnode" :class="data.type">
-                <el-icon v-if="data.type === 'root'" class="orgnode__icon"><Collection /></el-icon>
-                <el-icon v-else-if="data.type === 'dept'" class="orgnode__icon"><Folder /></el-icon>
-                <el-icon v-else-if="data.type === 'mgmt'" class="orgnode__icon"><User /></el-icon>
-                <el-icon v-else-if="data.type === 'team'" class="orgnode__icon"><Setting /></el-icon>
-                <el-icon v-else class="orgnode__icon"><Edit /></el-icon>
-                <span class="orgnode__label">{{ data.label }}</span>
-                <span v-if="data.count" class="orgnode__count">{{ data.count }}</span>
-              </span>
-            </template>
-          </el-tree>
-
-          <!-- 技能标签真筛选 -->
-          <div class="skill-filter-box">
-            <div class="skill-filter-box__title">🎯 技能标签筛选</div>
-            <div class="skill-filter-box__desc">
-              点击标签筛选有该技能的人
-              <span v-if="activeSkill" class="active-badge">当前：{{ activeSkill }} ×</span>
-            </div>
-            <div class="skill-filter-box__tags">
-              <el-tag
-                v-for="s in allSkills"
-                :key="s"
-                :type="activeSkill === s ? 'warning' : 'info'"
-                :effect="activeSkill === s ? 'dark' : 'plain'"
-                class="skilltag"
-                @click="activeSkill = activeSkill === s ? '' : s"
-              >{{ s }}</el-tag>
-            </div>
-          </div>
-        </el-scrollbar>
-      </aside>
-
-      <!-- 右：人员列表（真 reactive 数据） -->
-      <div class="zg-ops-orgchart__table">
-        <div class="zg-ops-orgchart__tablehead">
-          <div class="zg-ops-orgchart__ttitle">
-            <el-icon :size="18"><User /></el-icon>
-            <span>
-              {{ currentNodeName }} · {{ filteredPersonnel.length }} 人
-              <span v-if="activeSkill" class="skill-filter-indicator">（已筛选技能：{{ activeSkill }}）</span>
+        <el-tree
+          ref="treeRef"
+          :data="orgTree"
+          :props="{ label: 'name', children: 'children' }"
+          node-key="id"
+          default-expand-all
+          highlight-current
+          @node-click="onNodeClick"
+        >
+          <template #default="{ node, data }">
+            <span class="tree-node">
+              <span class="tree-node__icon">{{ node.type === 'company' ? '🏢' : node.type === 'dept' ? '🏛️' : '👥' }}</span>
+              <span class="tree-node__name">{{ data.name }}</span>
+              <span class="tree-node__count">{{ countByNode(data) }}</span>
             </span>
+          </template>
+        </el-tree>
+      </div>
+
+      <!-- 右：统计 + 列表 -->
+      <div class="right-panel">
+        <!-- 3 行统计卡 -->
+        <div class="stat-row">
+          <div class="stat-card stat-card--primary">
+            <div class="stat-card__icon">👤</div>
+            <div class="stat-card__body">
+              <div class="stat-card__label">在册总人数</div>
+              <div class="stat-card__value">{{ staff.length }}</div>
+            </div>
           </div>
-          <div class="zg-ops-orgchart__tactions">
-            <el-input v-model="keyword" placeholder="姓名/手机" clearable size="default" style="width:220px">
-              <template #prefix><el-icon><Search /></el-icon></template>
-            </el-input>
-            <el-select v-model="statusFilter" placeholder="状态" clearable size="default" style="width:130px">
-              <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
-            </el-select>
+          <div class="stat-card stat-card--emerald">
+            <div class="stat-card__icon">🟢</div>
+            <div class="stat-card__body">
+              <div class="stat-card__label">在岗人数</div>
+              <div class="stat-card__value">{{ statOnDuty }}</div>
+            </div>
+          </div>
+          <div class="stat-card stat-card--amber">
+            <div class="stat-card__icon">⚠️</div>
+            <div class="stat-card__body">
+              <div class="stat-card__label">负载告警人数</div>
+              <div class="stat-card__value">{{ statLoadHigh }}</div>
+            </div>
+          </div>
+          <div class="stat-card stat-card--rose">
+            <div class="stat-card__icon">📅</div>
+            <div class="stat-card__body">
+              <div class="stat-card__label">资质即将过期</div>
+              <div class="stat-card__value">{{ statCertWarn }}</div>
+            </div>
           </div>
         </div>
 
-        <el-table :data="pagedPersonnel" stripe class="zg-ops-orgchart__eltable" height="calc(100% - 110px)">
-          <el-table-column prop="id" label="工号" width="130">
-            <template #default="{ row }"><span class="empid">OP-{{ String(row.id).padStart(5, '0') }}</span></template>
-          </el-table-column>
-          <el-table-column prop="name" label="姓名" width="110">
-            <template #default="{ row }">
-              <div class="nameline">
-                <span class="avatar">{{ row.name.charAt(0) }}</span>
-                <span>{{ row.name }}</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column prop="phone" label="手机" width="130" />
-          <el-table-column label="技能标签" min-width="220">
-            <template #default="{ row }">
-              <div class="skilltags">
-                <el-tag
-                  v-for="s in row.skills"
-                  :key="s"
-                  size="small"
-                  :type="activeSkill === s ? 'warning' : 'info'"
-                  :effect="activeSkill === s ? 'dark' : 'plain'"
-                  class="skilltag"
-                >{{ s }}</el-tag>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="职级" width="120">
-            <template #default="{ row }">
-              <el-tag v-if="row.leadLevel" size="small" :type="leadLevelType(row.leadLevel)" effect="light">
-                {{ leadLevelLabel(row.leadLevel) }}
-              </el-tag>
-              <span v-else class="mono">-</span>
-            </template>
-          </el-table-column>
-          <el-table-column label="当前状态" width="130">
-            <template #default="{ row }">
-              <span class="statuschip" :class="'statuschip--' + row.status">
-                <span class="statusdot"></span>{{ statusText(row.status) }}
-              </span>
-            </template>
-          </el-table-column>
-          <el-table-column label="GPS 位置" min-width="180">
-            <template #default="{ row }">
-              <div class="gpsline">
-                <el-icon :size="14"><Position /></el-icon>
-                <span>{{ row.gps.lat.toFixed(4) }},{{ row.gps.lng.toFixed(4) }}</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="资质" min-width="180">
-            <template #default="{ row }">
-              <div class="certchips">
-                <el-tag
-                  v-for="(v, k) in row.certs"
-                  :key="k"
-                  size="small"
-                  :type="v.valid ? 'success' : 'danger'"
-                  effect="light"
-                >{{ certLabel(k) }}{{ v.valid ? '' : '(过期)' }}</el-tag>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="180" fixed="right">
-            <template #default="{ row }">
-              <div class="rowactions">
-                <el-button link type="primary" size="small" @click="onEdit(row)">编辑</el-button>
-                <el-button link type="success" size="small" @click="onTrack(row)">定位</el-button>
+        <!-- 人员表格 -->
+        <div class="table-wrap">
+          <el-table :data="filteredList" border stripe style="width:100%" height="540" highlight-current-row>
+            <el-table-column label="工号" prop="id" width="70" />
+            <el-table-column label="姓名" prop="name" width="110">
+              <template #default="{ row }">
+                <div class="staff-cell" @click="goDetail(row)">
+                  <div class="staff-cell__avatar" :style="{ background: row.color }">{{ row.name.slice(0, 1) }}</div>
+                  <span class="staff-cell__name">{{ row.name }}</span>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="手机" prop="phone" width="130" />
+            <el-table-column label="部门" width="110">
+              <template #default="{ row }">{{ row.teamPath?.[0] || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="班组" width="110">
+              <template #default="{ row }">{{ row.teamPath?.[1] || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="职级" width="90">
+              <template #default="{ row }">
+                <el-tag size="small" :type="leadTagType(row.leadLevel)">{{ leadLabel(row.leadLevel) }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="在岗" width="90">
+              <template #default="{ row }">
+                <span class="status-dot" :class="'status-dot--' + row.status"></span>
+                <span class="status-text">{{ statusLabel(row.status) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="技能标签" min-width="180">
+              <template #default="{ row }">
+                <el-tag v-for="sk in row.skills" :key="sk" size="small" class="skill-tag">{{ sk }}</el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="资质" min-width="160">
+              <template #default="{ row }">
+                <el-tag v-for="c in getCertInfo(row).filter(x => x.status !== 'none')" :key="c.key"
+                  size="small" :type="c.status === 'ok' ? 'success' : c.status === '30d' ? 'warning' : 'danger'" effect="plain">
+                  {{ c.label }}{{ c.status === 'expired' ? '(过期)' : c.status === '30d' ? '(30d)' : '' }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="负载" width="140">
+              <template #default="{ row }">
+                <el-progress :percentage="(row.load / 3) * 100" :status="row.load >= 3 ? 'exception' : row.load >= 2 ? 'warning' : 'success'" :stroke-width="8" />
+              </template>
+            </el-table-column>
+            <el-table-column label="当前工单" width="150">
+              <template #default="{ row }">{{ row.currentOrderId || '-' }}</template>
+            </el-table-column>
+            <el-table-column label="GPS位置" width="180">
+              <template #default="{ row }">
+                <span class="gps-text">📍 {{ row.gps.lat.toFixed(4) }}, {{ row.gps.lng.toFixed(4) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="入职日期" width="110">
+              <template #default="{ row }">{{ row.hireDate || '2024-06-01' }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="200" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" size="small" @click="goDetail(row)">详情</el-button>
+                <el-button link type="primary" size="small" @click="openDrawer(row)">编辑</el-button>
                 <el-button link type="danger" size="small" @click="onRemove(row)">删除</el-button>
-              </div>
-            </template>
-          </el-table-column>
-        </el-table>
-
-        <div class="zg-ops-orgchart__pager">
-          <el-pagination
-            v-model:current-page="page"
-            v-model:page-size="pageSize"
-            :total="filteredPersonnel.length"
-            :page-sizes="[10, 15, 20]"
-            layout="total, sizes, prev, pager, next"
-            background
-          />
+              </template>
+            </el-table-column>
+          </el-table>
         </div>
       </div>
     </div>
 
-    <!-- 新增/编辑 Drawer（真写回 staff） -->
-    <el-drawer v-model="formOpen" :title="formMode === 'edit' ? '编辑人员' : '新增人员'" direction="rtl" size="480px">
-      <el-form :model="form" label-width="90px" size="default">
-        <el-form-item label="姓名" required>
+    <!-- Drawer：新增/编辑人员 -->
+    <el-drawer v-model="drawerVisible" :title="isEdit ? '编辑人员' : '新增人员'" size="460" destroy-on-close>
+      <el-form :model="form" label-width="90px" label-position="right">
+        <el-form-item label="姓名">
           <el-input v-model="form.name" placeholder="请输入姓名" />
         </el-form-item>
         <el-form-item label="手机">
-          <el-input v-model="form.phone" placeholder="如 138****0001" />
+          <el-input v-model="form.phone" placeholder="138****0000" />
         </el-form-item>
-        <el-form-item label="归属班组">
-          <el-select v-model="form.teamId" placeholder="选择班组" style="width: 100%">
-            <el-option v-for="t in teamOptions" :key="t.id" :label="t.label" :value="t.id" />
+        <el-form-item label="班组">
+          <el-select v-model="form.teamId" placeholder="请选择" style="width:100%">
+            <el-option v-for="t in teamList" :key="t.id" :label="t.name" :value="t.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="职级">
+          <el-select v-model="form.leadLevel" style="width:100%">
+            <el-option label="工程师" value="engineer" />
+            <el-option label="班长" value="team_leader" />
+            <el-option label="经理" value="manager" />
+            <el-option label="副总" value="director" />
+            <el-option label="CEO" value="ceo" />
           </el-select>
         </el-form-item>
         <el-form-item label="技能">
-          <el-select v-model="form.skills" multiple placeholder="选择技能" style="width: 100%">
+          <el-select v-model="form.skills" multiple collapse-tags style="width:100%">
             <el-option v-for="s in allSkills" :key="s" :label="s" :value="s" />
           </el-select>
         </el-form-item>
-        <el-form-item label="GPS 纬度">
-          <el-input-number v-model="form.gps.lat" :precision="6" :step="0.0001" :min="28.1" :max="28.3" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="GPS 经度">
-          <el-input-number v-model="form.gps.lng" :precision="6" :step="0.0001" :min="112.85" :max="113.0" style="width: 100%" />
-        </el-form-item>
-        <el-form-item label="当前状态">
-          <el-select v-model="form.status" style="width: 100%">
-            <el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
+        <el-form-item label="资质">
+          <el-select v-model="form.certsToAdd" multiple collapse-tags style="width:100%">
+            <el-option v-for="c in ['登高证', '电工证', '380V操作证', '有限空间作业证', '焊工证']" :key="c" :label="c" :value="c" />
           </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-radio-group v-model="form.status">
+            <el-radio value="idle">空闲</el-radio>
+            <el-radio value="working">在岗</el-radio>
+            <el-radio value="patrol">巡检中</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="入职日期">
+          <el-date-picker v-model="form.hireDate" type="date" style="width:100%" value-format="YYYY-MM-DD" />
+        </el-form-item>
+        <el-form-item label="GPS">
+          <div class="gps-row">
+            <el-input v-model.number="form.gps.lat" placeholder="lat" />
+            <el-input v-model.number="form.gps.lng" placeholder="lng" />
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="formOpen = false">取消</el-button>
-        <el-button type="primary" @click="commitForm">保存</el-button>
+        <el-button @click="drawerVisible = false">取消</el-button>
+        <el-button type="primary" @click="onSave">保存</el-button>
       </template>
     </el-drawer>
-  </section>
+  </div>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+// 智光云枢 · 运维组织 · OrgChart
+import { reactive, ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { User, Plus, Search, Position, Collection, Folder, Setting, Edit, Filter } from "@element-plus/icons-vue"
-import { staff } from '@/shared/stores/opsOrgStore'
+import { staff, skillTags, orgTree, getCertInfo } from '@/shared/stores/opsOrgStore.js'
 
-// ===== 组织树 =====
-const orgTree = ref([
-  {
-    id: 'root', type: 'root', label: '长沙光智照明有限公司', count: String(staff.length),
-    children: [
-      {
-        id: 'dept-ops', type: 'dept', label: '运维部', count: String(staff.filter((s) => s.teamId.startsWith('team')).length),
-        children: [
-          { id: 'team-1', type: 'team', label: '一分队（先导路/麓谷）', chief: '张建国', count: String(staff.filter((s) => s.teamId === 'team-1').length) },
-          { id: 'team-2', type: 'team', label: '二分队（梅溪湖/金星大道）', chief: '李明', count: String(staff.filter((s) => s.teamId === 'team-2').length) },
-          { id: 'team-3', type: 'team', label: '隧道专项组', chief: '王强', count: String(staff.filter((s) => s.teamId === 'team-3').length) }
-        ]
-      },
-      {
-        id: 'dept-mgmt', type: 'mgmt', label: '管理层', chief: '王总',
-        children: [
-          { id: 'mgmt-ceo', type: 'mgmt', label: '总经理 · 王总', count: '1' },
-          { id: 'mgmt-director', type: 'mgmt', label: '分管副总 · 李副总', count: '1' },
-          { id: 'mgmt-manager', type: 'mgmt', label: '运维经理 · 陈经理', count: '1' }
-        ]
-      },
-      { id: 'dept-eng', type: 'dept', label: '工程部', chief: '赵刚', count: '12' },
-      { id: 'dept-purchase', type: 'dept', label: '采购仓储部', chief: '刘芳', count: '6' },
-      { id: 'dept-finance', type: 'dept', label: '财务部', chief: '陈敏', count: '4' }
-    ]
-  }
-])
+const router = useRouter()
 
-// ===== 领导通知映射表（工单等级 → 应通知的最低职级） =====
-const leadLevelMap = ref({ L1: 'team_leader', L2: 'manager', L3: 'director', L4: 'ceo' })
-
-// ===== 职级显示辅助 =====
-const leadLevelLabel = (lv) => ({ engineer: '工程师', team_leader: '班长', manager: '运维经理', director: '分管副总', ceo: '总经理' }[lv] || lv)
-const leadLevelType = (lv) => ({ engineer: 'info', team_leader: 'success', manager: 'warning', director: 'danger', ceo: 'primary' }[lv] || 'info')
-
-const treeRef = ref(null)
-const treeFilter = ref('')
-watch(treeFilter, (val) => treeRef.value?.filter(val))
-const filterNode = (value, data) => {
-  if (!value) return true
-  return (data.label || '').includes(value) || (data.chief || '').includes(value)
-}
-
-const selectedId = ref('root')
-const treeNodeClick = (data) => { selectedId.value = data.id }
-const currentNodeName = computed(() => {
-  const find = (nodes) => {
-    for (const n of nodes) {
-      if (n.id === selectedId.value) return n.label
-      if (n.children) { const r = find(n.children); if (r) return r }
-    }
-    return ''
-  }
-  return find(orgTree.value) || '全员'
-})
-
-// ===== 技能筛选（真筛选） =====
-const allSkills = computed(() => {
-  const set = new Set()
-  staff.forEach((s) => s.skills.forEach((sk) => set.add(sk)))
-  return Array.from(set).sort()
-})
-const activeSkill = ref('')
-
-// ===== 状态 =====
-const statusOptions = [
-  { value: 'idle', label: '空闲' },
-  { value: 'working', label: '维修中' },
-  { value: 'patrol', label: '巡检中' },
-  { value: 'offDuty', label: '下班' },
-  { value: 'leave', label: '请假' }
-]
-const statusText = (s) => ({ idle: '空闲', working: '维修中', patrol: '巡检中', offDuty: '下班', leave: '请假' }[s] || s)
-
-// ===== 搜索 / 过滤 / 分页 =====
 const keyword = ref('')
 const statusFilter = ref('')
-const page = ref(1)
-const pageSize = ref(10)
+const teamFilter = ref('')
+const skillFilter = ref('')
+const currentNode = ref(null)
+const drawerVisible = ref(false)
+const isEdit = ref(false)
+const editingId = ref(null)
 
-const filteredPersonnel = computed(() => {
-  let list = [...staff]
-
-  // 选中节点过滤
-  if (selectedId.value !== 'root') {
-    if (selectedId.value.startsWith('team-')) {
-      list = list.filter((p) => p.teamId === selectedId.value)
-    } else if (selectedId.value.startsWith('mgmt') || selectedId.value === 'dept-mgmt') {
-      list = list.filter((p) => p.teamId === 'mgmt' || p.leadLevel)
-    } else if (selectedId.value.startsWith('dept-ops')) {
-      const opsTeams = ['team-1', 'team-2', 'team-3']
-      list = list.filter((p) => opsTeams.includes(p.teamId))
-    }
-  }
-
-  // 技能筛选
-  if (activeSkill.value) list = list.filter((p) => p.skills.includes(activeSkill.value))
-  // 关键词
-  if (keyword.value) {
-    const kw = keyword.value.toLowerCase()
-    list = list.filter((p) => p.name.includes(kw) || p.phone.includes(kw))
-  }
-  if (statusFilter.value) list = list.filter((p) => p.status === statusFilter.value)
-  return list
+const form = reactive({
+  name: '', phone: '', teamId: 'team-1', leadLevel: 'engineer',
+  skills: [], certsToAdd: [], status: 'idle', hireDate: '',
+  gps: { lat: 28.235, lng: 112.930 }
 })
 
-const pagedPersonnel = computed(() => {
-  const start = (page.value - 1) * pageSize.value
-  return filteredPersonnel.value.slice(start, start + pageSize.value)
-})
-watch([filteredPersonnel, pageSize], () => { page.value = 1 })
-
-// ===== 资质显示 =====
-const certLabel = (k) => ({ dengao: '登高', dengong: '电工', xianjin: '380V', youxianspace: '有限空间', hg: '焊工' }[k] || k)
-
-// ===== 增删改 Drawer =====
-const formOpen = ref(false)
-const formMode = ref('create')
-const form = ref({
-  id: 0, name: '', phone: '', teamId: 'team-1', skills: [],
-  gps: { lat: 28.2275, lng: 112.9380 }, status: 'idle',
-  teamPath: ['运维部', '一分队']
-})
-
-const teamOptions = [
-  { id: 'team-1', label: '运维部 / 一分队' },
-  { id: 'team-2', label: '运维部 / 二分队' },
-  { id: 'team-3', label: '运维部 / 隧道专项组' }
-]
-
-const teamPathMap = {
-  'team-1': ['运维部', '一分队'],
-  'team-2': ['运维部', '二分队'],
-  'team-3': ['运维部', '隧道专项组']
-}
-
-const openCreate = () => {
-  formMode.value = 'create'
-  form.value = {
-    id: 0, name: '', phone: '', teamId: 'team-1', skills: [],
-    gps: { lat: 28.2275, lng: 112.9380 }, status: 'idle',
-    teamPath: ['运维部', '一分队']
-  }
-  formOpen.value = true
-}
-
-const onEdit = (row) => {
-  formMode.value = 'edit'
-  form.value = {
-    id: row.id, name: row.name, phone: row.phone, teamId: row.teamId,
-    skills: [...row.skills], gps: { ...row.gps }, status: row.status,
-    teamPath: row.teamPath
-  }
-  formOpen.value = true
-}
-
-const commitForm = () => {
-  if (!form.value.name.trim()) {
-    ElMessage.warning('请填写姓名')
-    return
-  }
-  const path = teamPathMap[form.value.teamId] || ['运维部', '一分队']
-  if (formMode.value === 'create') {
-    const nextId = Math.max(...staff.map((s) => s.id), 0) + 1
-    const entry = {
-      id: nextId,
-      name: form.value.name,
-      phone: form.value.phone || '138****0000',
-      status: form.value.status,
-      skills: form.value.skills.length ? form.value.skills : ['换LED'],
-      gps: { ...form.value.gps },
-      load: 0, currentOrderId: null,
-      color: ['#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#06b6d4'][nextId % 6],
-      teamId: form.value.teamId, teamPath: path,
-      certs: {}
-    }
-    staff.push(entry)
-    ElMessage.success(`✅ 已新增人员 ${entry.name}`)
-  } else {
-    const idx = staff.findIndex((s) => s.id === form.value.id)
-    if (idx >= 0) {
-      staff[idx].name = form.value.name
-      staff[idx].phone = form.value.phone
-      staff[idx].skills = [...form.value.skills]
-      staff[idx].gps = { ...form.value.gps }
-      staff[idx].status = form.value.status
-      staff[idx].teamId = form.value.teamId
-      staff[idx].teamPath = path
-      ElMessage.success(`✅ 已保存 ${staff[idx].name} 的修改`)
-    }
-  }
-  formOpen.value = false
-}
-
-const onRemove = (row) => {
-  ElMessageBox.confirm(`确认从运维组织中移除 ${row.name}？此操作不可撤销。`, '操作确认', { type: 'warning' })
-    .then(() => {
-      const idx = staff.findIndex((s) => s.id === row.id)
-      if (idx >= 0) staff.splice(idx, 1)
-      ElMessage.success(`✅ 已移除 ${row.name}`)
+// 从 orgTree 中提取所有 team 节点
+const teamList = computed(() => {
+  const result = []
+  function walk(nodes) {
+    nodes.forEach(n => {
+      if (n.type === 'team') result.push({ id: n.id, name: n.name })
+      if (n.children) walk(n.children)
     })
-    .catch(() => {})
+  }
+  walk(orgTree)
+  return result
+})
+
+const allSkills = computed(() => {
+  const set = new Set()
+  staff.forEach(s => (s.skills || []).forEach(sk => set.add(sk)))
+  skillTags.forEach(s => set.add(s.name))
+  return [...set]
+})
+
+const countByNode = (data) => {
+  if (data.type === 'team') {
+    return staff.filter(s => s.teamId === data.id).length
+  }
+  if (data.type === 'dept') {
+    const teamIds = []
+    const walk = (nodes) => nodes.forEach(n => {
+      if (n.type === 'team') teamIds.push(n.id)
+      if (n.children) walk(n.children)
+    })
+    walk(data.children || [])
+    return staff.filter(s => teamIds.includes(s.teamId)).length
+  }
+  return staff.length
 }
 
-const onTrack = (row) => {
-  ElMessage.success(`📍 已定位 ${row.name} 到地图：${row.gps.lat.toFixed(4)},${row.gps.lng.toFixed(4)}`)
+// 统计
+const statOnDuty = computed(() => staff.filter(s => s.status === 'working' || s.status === 'patrol').length)
+const statLoadHigh = computed(() => staff.filter(s => s.load >= 3).length)
+const statCertWarn = computed(() => {
+  let n = 0
+  staff.forEach(s => {
+    const infos = getCertInfo(s)
+    if (infos.some(c => c.status === 'expired' || c.status === '30d')) n++
+  })
+  return n
+})
+
+const filteredList = computed(() => {
+  return staff.filter(s => {
+    if (keyword.value) {
+      const kw = keyword.value.toLowerCase()
+      const hit = (s.name || '').toLowerCase().includes(kw) ||
+                  String(s.id).includes(kw) ||
+                  (s.phone || '').includes(kw)
+      if (!hit) return false
+    }
+    if (statusFilter.value && s.status !== statusFilter.value) return false
+    if (teamFilter.value && s.teamId !== teamFilter.value) return false
+    if (skillFilter.value && !(s.skills || []).includes(skillFilter.value)) return false
+    if (currentNode.value) {
+      if (currentNode.value.type === 'team' && s.teamId !== currentNode.value.id) return false
+      if (currentNode.value.type === 'dept') {
+        const teamIds = []
+        const walk = (nodes) => nodes.forEach(n => {
+          if (n.type === 'team') teamIds.push(n.id)
+          if (n.children) walk(n.children)
+        })
+        walk(currentNode.value.children || [])
+        if (!teamIds.includes(s.teamId)) return false
+      }
+    }
+    return true
+  })
+})
+
+const onNodeClick = (data) => { currentNode.value = data }
+
+const openDrawer = (row) => {
+  isEdit.value = !!row
+  if (row) {
+    editingId.value = row.id
+    Object.assign(form, {
+      name: row.name, phone: row.phone, teamId: row.teamId, leadLevel: row.leadLevel,
+      skills: [...(row.skills || [])], status: row.status, hireDate: row.hireDate || '',
+      gps: { ...row.gps }
+    })
+    form.certsToAdd = getCertInfo(row).filter(c => c.status !== 'none').map(c => c.label)
+  } else {
+    editingId.value = null
+    Object.assign(form, {
+      name: '', phone: '', teamId: 'team-1', leadLevel: 'engineer',
+      skills: [], certsToAdd: [], status: 'idle', hireDate: '',
+      gps: { lat: 28.235, lng: 112.930 }
+    })
+  }
+  drawerVisible.value = true
 }
+
+const certLabelToKey = (label) => ({ '登高证': 'dengao', '电工证': 'dengong', '380V操作证': 'xianjin', '有限空间作业证': 'youxianspace', '焊工证': 'hg' }[label])
+
+const onSave = () => {
+  if (!form.name) { ElMessage.warning('请填写姓名'); return }
+  const teamPathForId = {
+    'team-1': ['运维部', '一分队'], 'team-2': ['运维部', '二分队'], 'team-3': ['运维部', '隧道专项组'],
+    'mgmt': ['高管层', '管理层']
+  }
+  const colorMap = ['#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#06b6d4', '#f97316', '#84cc16', '#dc2626']
+  if (isEdit.value) {
+    const s = staff.find(x => x.id === editingId.value)
+    if (s) {
+      s.name = form.name; s.phone = form.phone; s.teamId = form.teamId; s.leadLevel = form.leadLevel
+      s.skills = [...form.skills]; s.status = form.status; s.gps = { ...form.gps }
+      s.hireDate = form.hireDate; s.teamPath = teamPathForId[form.teamId] || ['其他', '其他']
+    }
+    ElMessage.success('已更新')
+  } else {
+    const newId = staff.length ? Math.max(...staff.map(s => s.id)) + 1 : 1
+    staff.push({
+      id: newId, name: form.name, phone: form.phone, status: form.status,
+      skills: [...form.skills], gps: { ...form.gps }, load: 0, currentOrderId: null,
+      color: colorMap[newId % colorMap.length], teamId: form.teamId,
+      teamPath: teamPathForId[form.teamId] || ['其他', '其他'], leadLevel: form.leadLevel,
+      certs: {}, hireDate: form.hireDate
+    })
+    ElMessage.success('已新增')
+  }
+  drawerVisible.value = false
+}
+
+const onRemove = async (row) => {
+  await ElMessageBox.confirm(`确认删除 ${row.name}？`, '提示', { type: 'warning' })
+  const idx = staff.findIndex(s => s.id === row.id)
+  if (idx >= 0) staff.splice(idx, 1)
+  ElMessage.success('已删除')
+}
+
+const goDetail = (row) => router.push({ path: '/opsOrg/personDetail', query: { id: row.id } })
+
+const leadTagType = (lv) => ({ ceo: 'danger', director: 'warning', manager: 'primary', team_leader: 'success', engineer: 'info' }[lv] || '')
+const leadLabel = (lv) => ({ ceo: 'CEO', director: '副总', manager: '经理', team_leader: '班长', engineer: '工程师' }[lv] || lv)
+const statusLabel = (s) => ({ idle: '空闲', working: '在岗', patrol: '巡检中' }[s] || s)
 </script>
 
 <style scoped lang="scss">
-.zg-ops-orgchart {
-  padding: 24px;
-  display: flex; flex-direction: column;
-  height: calc(100vh - 120px); gap: 16px;
-
-  &__head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--zg-line-soft); }
-  &__headline { display: flex; align-items: center; gap: 14px; }
-  &__sigil {
-    width: 44px; height: 44px; border-radius: var(--zg-radius-md);
-    background: var(--zg-gradient-primary); color: #fff;
-    display: flex; align-items: center; justify-content: center; box-shadow: var(--zg-shadow-btn);
-  }
-  &__copy { display: flex; flex-direction: column; gap: 4px; }
-  &__title { margin: 0; font-size: 20px; font-weight: 600; }
-  &__sub { margin: 0; font-size: 13px; color: var(--zg-ink-tertiary); }
-  &__body { display: grid; grid-template-columns: 300px 1fr; gap: 16px; flex: 1; min-height: 0; }
-
-  &__tree,
-  &__table {
-    background: var(--zg-surface-card); border: 1px solid var(--zg-line-soft);
-    border-radius: var(--zg-radius-lg); padding: 14px;
-    box-shadow: var(--zg-shadow-card); display: flex; flex-direction: column; overflow: hidden;
-  }
-  &__treehead { margin-bottom: 10px; }
-  &__eltree {
-    flex: 1;
-    :deep(.el-tree-node__content) { height: 34px; border-radius: var(--zg-radius-sm); }
-    :deep(.el-tree-node.is-current > .el-tree-node__content) {
-      background: var(--zg-brand-tint-50); color: var(--zg-brand-primary);
-    }
-  }
-  &__tablehead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  &__ttitle { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--zg-ink-primary); }
-  &__tactions { display: flex; gap: 10px; }
-  &__pager { margin-top: 12px; display: flex; justify-content: flex-end; }
+.org-chart {
+  padding: 16px;
+  background: var(--zg-canvas-mist);
+  min-height: calc(100vh - 100px);
+  font-family: var(--zg-font-sans);
 }
 
-.orgnode {
+.top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background: var(--zg-surface-card);
+  border-radius: var(--zg-radius-lg);
+  padding: 20px 24px;
+  box-shadow: var(--zg-shadow-card);
+  margin-bottom: 16px;
+  &__title h2 { margin: 0; font-size: 20px; font-weight: 700; color: var(--zg-ink-primary); }
+  &__sub { margin: 4px 0 0; font-size: 13px; color: var(--zg-ink-tertiary); }
+  &__filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+}
+
+.main {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 16px;
+}
+
+.tree-panel {
+  background: var(--zg-surface-card);
+  border-radius: var(--zg-radius-lg);
+  box-shadow: var(--zg-shadow-card);
+  padding: 16px;
+  height: fit-content;
+  &__header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px;
+    font-weight: 600; color: var(--zg-ink-primary);
+  }
+}
+
+.tree-node {
   display: flex; align-items: center; gap: 6px; width: 100%;
-  &.root .orgnode__icon { color: var(--zg-brand-primary); }
-  &.dept .orgnode__icon { color: var(--zg-info); }
-  &.mgmt .orgnode__icon { color: var(--zg-danger); }
-  &.team .orgnode__icon { color: var(--zg-success); }
-  &__label { flex: 1; font-size: 13px; }
-  &__count { font-size: 11px; color: var(--zg-ink-tertiary); background: var(--zg-surface-muted); padding: 1px 8px; border-radius: var(--zg-radius-pill); }
+  &__icon { font-size: 14px; }
+  &__name { flex: 1; font-size: 13px; color: var(--zg-ink-primary); }
+  &__count {
+    background: var(--zg-brand-soft); color: var(--zg-brand-primary);
+    border-radius: 999px; padding: 0 8px; font-size: 11px; font-variant-numeric: tabular-nums;
+  }
 }
 
-.skill-filter-box {
-  margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--zg-line-soft);
-  &__title { font-size: 12px; font-weight: 600; color: var(--zg-ink-secondary); margin-bottom: 6px; }
-  &__desc { font-size: 11px; color: var(--zg-ink-tertiary); margin-bottom: 10px; line-height: 1.5; }
-  &__tags { display: flex; flex-wrap: wrap; gap: 6px; }
-}
-.skilltag { cursor: pointer; transition: all 0.15s; &:hover { transform: scale(1.05); } }
-.active-badge { color: var(--zg-brand-primary); font-weight: 600; margin-left: 4px; }
-.skill-filter-indicator { font-size: 12px; color: var(--zg-warning); font-weight: 500; }
+.right-panel { min-width: 0; }
 
-.empid { font-family: var(--zg-font-mono); font-size: 12px; background: var(--zg-surface-muted); padding: 2px 8px; border-radius: var(--zg-radius-sm); color: var(--zg-ink-secondary); }
-.nameline { display: flex; align-items: center; gap: 8px; }
-.avatar {
-  width: 28px; height: 28px; border-radius: 50%;
-  background: var(--zg-gradient-primary); color: #fff;
-  display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600;
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 16px;
 }
-.skilltags { display: flex; gap: 4px; flex-wrap: wrap; }
-.statuschip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 3px 10px; border-radius: var(--zg-radius-pill);
-  font-size: 12px; font-weight: 500;
-  .statusdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  &--idle { color: var(--zg-info); background: var(--zg-info-soft); }
-  &--working { color: var(--zg-warning); background: var(--zg-warning-soft); }
-  &--patrol { color: #8b5cf6; background: #ede9fe; }
-  &--offDuty { color: var(--zg-ink-tertiary); background: var(--zg-surface-muted); }
-  &--leave { color: var(--zg-brand-primary); background: var(--zg-brand-tint-50); }
+.stat-card {
+  background: var(--zg-surface-card);
+  border-radius: var(--zg-radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--zg-shadow-card);
+  display: flex; gap: 16px; align-items: center;
+  &__icon { font-size: 28px; }
+  &__label { font-size: 13px; color: var(--zg-ink-tertiary); margin-bottom: 6px; }
+  &__value { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  &--primary .stat-card__value { color: var(--zg-brand-primary); }
+  &--emerald .stat-card__value { color: var(--zg-emerald-success); }
+  &--amber .stat-card__value { color: var(--zg-orange-warning); }
+  &--rose .stat-card__value { color: var(--zg-rose-danger); }
 }
-.gpsline { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--zg-ink-secondary); }
-.rowactions { display: flex; gap: 4px; }
-.certchips { display: flex; gap: 4px; flex-wrap: wrap; }
+
+.table-wrap {
+  background: var(--zg-surface-card);
+  border-radius: var(--zg-radius-lg);
+  padding: 14px;
+  box-shadow: var(--zg-shadow-card);
+}
+
+.staff-cell {
+  display: flex; align-items: center; gap: 8px; cursor: pointer;
+  &__avatar {
+    width: 30px; height: 30px; border-radius: 50%;
+    color: #fff; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+  }
+  &__name { font-weight: 500; }
+}
+
+.skill-tag { margin: 2px 3px 2px 0; }
+.gps-text { font-family: var(--zg-font-mono); font-size: 12px; color: var(--zg-ink-tertiary); }
+
+.status-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: 6px; vertical-align: middle;
+  &--idle { background: var(--zg-whisper-tertiary); }
+  &--working { background: var(--zg-emerald-success); box-shadow: 0 0 0 3px rgba(34,197,94,.15); }
+  &--patrol { background: var(--zg-indigo-info); box-shadow: 0 0 0 3px rgba(99,102,241,.15); }
+}
+.status-text { font-size: 12px; color: var(--zg-ink-secondary); }
+
+.gps-row { display: flex; gap: 8px; }
 </style>

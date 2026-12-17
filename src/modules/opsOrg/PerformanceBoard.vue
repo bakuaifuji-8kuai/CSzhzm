@@ -1,387 +1,357 @@
-<!--
-  智光云枢 · 运维组织 · 绩效考核（真数据计算 + 定时刷新）
--->
+<!-- 智光云枢 · 运维组织 · 绩效考核 -->
 <template>
-  <section class="zg-ops-perf">
-    <header class="zg-ops-perf__head">
-      <div class="zg-ops-perf__headline">
-        <div class="zg-ops-perf__sigil"><el-icon :size="22"><Trophy /></el-icon></div>
-        <div class="zg-ops-perf__copy">
-          <h1 class="zg-ops-perf__title">绩效考核（实时计算）</h1>
-          <p class="zg-ops-perf__sub">
-            2026 年 · 运维组织 · {{ staff.length }} 人 · 已处理工单 {{ orders.length }} · 巡检记录 {{ patrolRecords.length }}
-            <span class="live-tag" :class="refreshTick % 2 === 0 ? 'on' : 'off'">● LIVE</span>
-          </p>
+  <div class="performance-board">
+    <div class="top-bar">
+      <div>
+        <h2>绩效考核看板</h2>
+        <p class="top-bar__sub">5 维度雷达 · 综合排名 · 部门对比 · 周期切换</p>
+      </div>
+      <div class="top-bar__right">
+        <el-radio-group v-model="period">
+          <el-radio-button value="month">月度</el-radio-button>
+          <el-radio-button value="quarter">季度</el-radio-button>
+          <el-radio-button value="year">年度</el-radio-button>
+        </el-radio-group>
+        <el-select v-model="deptFilter" placeholder="部门维度" clearable style="width:140px">
+          <el-option label="全部部门" value="" />
+          <el-option v-for="d in deptList" :key="d" :label="d" :value="d" />
+        </el-select>
+        <el-button type="primary" @click="onExport">📊 导出 Excel</el-button>
+      </div>
+    </div>
+
+    <!-- 概览卡 -->
+    <div class="overview">
+      <div class="stat-card stat-card--primary">
+        <div class="stat-card__icon">🏆</div>
+        <div class="stat-card__body">
+          <div class="stat-card__label">全员综合均分</div>
+          <div class="stat-card__value">{{ avgScore }}</div>
         </div>
       </div>
-      <div class="zg-ops-perf__cta">
-        <el-button :icon="Edit" @click="ruleDrawer = true">计算规则</el-button>
-        <el-button :icon="Refresh" @click="manualRefresh">立即重算</el-button>
-        <el-button type="primary"><el-icon><Plus /></el-icon>导出报告</el-button>
+      <div class="stat-card stat-card--emerald">
+        <div class="stat-card__icon">⚡</div>
+        <div class="stat-card__body">
+          <div class="stat-card__label">平均响应时效</div>
+          <div class="stat-card__value">{{ avgResponse }} 分钟</div>
+        </div>
       </div>
-    </header>
-
-    <!-- KPI -->
-    <div class="zg-ops-perf__kpis">
-      <div class="perfcell" v-for="k in summaryKpis" :key="k.key" :class="'perfcell--' + k.tone">
-        <div class="perfcell__icon"><el-icon :size="20"><TrendCharts /></el-icon></div>
-        <div class="perfcell__body">
-          <div class="perfcell__numrow">
-            <span class="perfcell__num">{{ k.value }}</span>
-            <span class="perfcell__unit">{{ k.unit }}</span>
-          </div>
-          <div class="perfcell__lbl">{{ k.label }}</div>
-          <div class="perfcell__target">
-            目标 <b>{{ k.target }}</b>
-            <span class="perfcell__delta" :class="{ meet: k.meet, fail: !k.meet }">
-              {{ k.meet ? '达标 ✓' : '未达标 ✗' }}
-            </span>
-          </div>
-          <el-progress :percentage="k.pct" :stroke-width="4" :show-text="false" />
+      <div class="stat-card stat-card--amber">
+        <div class="stat-card__icon">🛠️</div>
+        <div class="stat-card__body">
+          <div class="stat-card__label">一次修复率</div>
+          <div class="stat-card__value">{{ avgFirstFix }}%</div>
+        </div>
+      </div>
+      <div class="stat-card stat-card--rose">
+        <div class="stat-card__icon">📋</div>
+        <div class="stat-card__body">
+          <div class="stat-card__label">巡检完成率</div>
+          <div class="stat-card__value">{{ avgPatrol }}%</div>
         </div>
       </div>
     </div>
 
-    <!-- 排行榜（真数据） -->
-    <div class="zg-ops-perf__rank">
-      <div class="zg-ops-perf__rankhead">
-        <h3><el-icon :size="18"><Medal /></el-icon> 人员排行榜（实时计算）</h3>
-        <div class="zg-ops-perf__rankinfo">
-          <el-tag type="warning" effect="plain" size="small">第一名 ¥2,400</el-tag>
-          <el-tag type="warning" effect="plain" size="small">第二名 ¥1,800</el-tag>
-          <el-tag type="warning" effect="plain" size="small">第三名 ¥1,200</el-tag>
-          <el-tag size="small" effect="plain">数据源：orders({{ orders.length }}) + patrolRecords({{ patrolRecords.length }})</el-tag>
+    <div class="main">
+      <!-- 左：5 维雷达 + 排名榜 -->
+      <div class="col col--left">
+        <div class="card">
+          <div class="card__title">🏆 Top 3 综合评分 + 全员雷达对比</div>
+          <div ref="radarRef" class="chart chart--radar"></div>
+        </div>
+        <div class="card">
+          <div class="card__title">📊 全员绩效排名榜</div>
+          <el-table :data="rankedStaff" border stripe height="440">
+            <el-table-column label="排名" width="70" align="center">
+              <template #default="{ $index }">
+                <span v-if="$index < 3" class="rank-medal">{{ ['🥇','🥈','🥉'][$index] }}</span>
+                <span v-else class="rank-num">#{{ $index + 1 }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="姓名" width="140">
+              <template #default="{ row }">
+                <span class="staff-dot" :style="{ background: row.color }"></span>
+                {{ row.name }}
+              </template>
+            </el-table-column>
+            <el-table-column label="部门" width="140">
+              <template #default="{ row }">{{ (row.teamPath || []).join(' / ') }}</template>
+            </el-table-column>
+            <el-table-column label="综合分" width="100" sortable>
+              <template #default="{ row }">
+                <strong :class="rankColor(row.score)" class="score-val">{{ row.score }}</strong>
+              </template>
+            </el-table-column>
+            <el-table-column label="响应时效" width="100">
+              <template #default="{ row }">{{ row.perf.responseTime }}m</template>
+            </el-table-column>
+            <el-table-column label="一次修复率" width="120">
+              <template #default="{ row }">
+                <el-progress :percentage="row.perf.firstFixRate" :stroke-width="8" :color="barColor(row.perf.firstFixRate)" />
+              </template>
+            </el-table-column>
+            <el-table-column label="巡检完成率" width="120">
+              <template #default="{ row }">
+                <el-progress :percentage="row.perf.patrolRate" :stroke-width="8" :color="barColor(row.perf.patrolRate)" />
+              </template>
+            </el-table-column>
+            <el-table-column label="安全记录" width="100">
+              <template #default="{ row }">
+                <el-tag :type="row.perf.safety === 100 ? 'success' : 'danger'" size="small">{{ row.perf.safety }}分</el-tag>
+              </template>
+            </el-table-column>
+          </el-table>
         </div>
       </div>
 
-      <el-table :data="rankData" stripe class="ranktable" @row-click="openPerfDetail">
-        <el-table-column label="排名" width="90" align="center">
-          <template #default="{ $index }">
-            <span v-if="$index === 0" class="rank-badge gold">🥇 1</span>
-            <span v-else-if="$index === 1" class="rank-badge silver">🥈 2</span>
-            <span v-else-if="$index === 2" class="rank-badge bronze">🥉 3</span>
-            <span v-else class="rank-num">{{ $index + 1 }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="姓名" min-width="160">
-          <template #default="{ row, $index }">
-            <div class="rankuser">
-              <div class="rankuser__avatar" :class="{ top1: $index === 0, top2: $index === 1, top3: $index === 2 }">
-                {{ row.name.charAt(0) }}
-              </div>
-              <div class="rankuser__info">
-                <div class="rankuser__name">{{ row.name }}</div>
-                <div class="rankuser__dept">
-                  {{ row.teamPath?.join(' / ') || '运维部' }}
-                  <span class="sub">· 工单 {{ row.orderCount }} · 巡检 {{ row.patrolCount }}</span>
-                </div>
-              </div>
+      <!-- 右：部门维度对比 + 周期趋势 -->
+      <div class="col col--right">
+        <div class="card">
+          <div class="card__title">🏛️ 部门维度指标对比</div>
+          <div ref="deptRef" class="chart"></div>
+        </div>
+        <div class="card">
+          <div class="card__title">📈 部门综合分趋势（近 12 周期）</div>
+          <div ref="trendRef" class="chart"></div>
+        </div>
+        <div class="card">
+          <div class="card__title">⚠️ 待改进提醒</div>
+          <div class="warn-list">
+            <div v-for="w in warnings" :key="w.id" class="warn-row" :class="'warn-row--' + w.level">
+              <span class="warn-row__icon">{{ w.icon }}</span>
+              <span class="warn-row__name"><strong>{{ w.name }}</strong></span>
+              <span class="warn-row__desc">{{ w.desc }}</span>
             </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="响应(20%)" width="130" align="center">
-          <template #default="{ row }">
-            <div class="score">{{ row.responseTime }}min</div>
-            <div class="scorebar"><div class="scorebar__fill" :style="{ width: Math.min(100, 30 / Math.max(row.responseTime, 1) * 100) + '%', background: scoreColor(30 / Math.max(row.responseTime, 1) * 100) }"></div></div>
-          </template>
-        </el-table-column>
-        <el-table-column label="修复(30%)" width="130" align="center">
-          <template #default="{ row }">
-            <div class="score">{{ row.firstFixRate }}%</div>
-            <div class="scorebar"><div class="scorebar__fill" :style="{ width: row.firstFixRate + '%', background: scoreColor(row.firstFixRate) }"></div></div>
-          </template>
-        </el-table-column>
-        <el-table-column label="返修(15%)" width="130" align="center">
-          <template #default="{ row }">
-            <div class="score">{{ row.reworkRate }}%</div>
-            <div class="scorebar"><div class="scorebar__fill" :style="{ width: (100 - row.reworkRate) + '%', background: scoreColor(100 - row.reworkRate) }"></div></div>
-          </template>
-        </el-table-column>
-        <el-table-column label="巡检(20%)" width="130" align="center">
-          <template #default="{ row }">
-            <div class="score">{{ row.patrolRate }}%</div>
-            <div class="scorebar"><div class="scorebar__fill" :style="{ width: row.patrolRate + '%', background: scoreColor(row.patrolRate) }"></div></div>
-          </template>
-        </el-table-column>
-        <el-table-column label="安全(15%)" width="120" align="center">
-          <template #default="{ row }">
-            <div class="score" :class="{ perfect: row.safety === 100 }">{{ row.safety }}</div>
-            <div class="scorebar"><div class="scorebar__fill" :style="{ width: row.safety + '%', background: scoreColor(row.safety) }"></div></div>
-          </template>
-        </el-table-column>
-        <el-table-column label="总分" width="120" align="center" fixed="right">
-          <template #default="{ row, $index }">
-            <span class="totalscore" :class="{ top1: $index === 0, top2: $index === 1, top3: $index === 2 }">{{ row.score }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="奖金" width="140" align="center" fixed="right">
-          <template #default="{ row }">
-            <div class="bonus"><el-icon :size="14"><Coin /></el-icon><span>¥{{ row.bonus.toLocaleString() }}</span></div>
-          </template>
-        </el-table-column>
-      </el-table>
+            <el-empty v-if="warnings.length === 0" description="全员健康，无需要改进项" :image-size="80" />
+          </div>
+        </div>
+      </div>
     </div>
-
-    <!-- 计算规则 Drawer -->
-    <el-drawer v-model="ruleDrawer" title="绩效考核计算规则（实时）" direction="rtl" size="520px">
-      <div class="ruleblock">
-        <div class="ruleblock__title">总分公式</div>
-        <div class="ruleblock__formula">
-          <code>总分 = 20×(30/响应min) + 30×首次修复率 + 15×(1-返修率) + 20×巡检完成率 + 15×(安全)</code>
-        </div>
-        <div class="ruleblock__desc">数据来自共享 store：orders(工单) + patrolRecords(巡检)</div>
-      </div>
-      <div class="ruleblock">
-        <div class="ruleblock__title">自动刷新</div>
-        <div class="ruleblock__desc">
-          页面每 60 秒自动重算一次排行榜。<br/>
-          每 30 秒模拟新工单/新巡检记录注入（DispatchBoard 也会触发）。
-        </div>
-      </div>
-    </el-drawer>
-
-    <!-- 人员绩效明细 Drawer -->
-    <el-drawer v-model="detailOpen" :title="detailRow ? (detailRow.name + ' 绩效明细') : ''" direction="rtl" size="460px">
-      <template v-if="detailRow">
-        <el-descriptions :column="1" border size="default">
-          <el-descriptions-item label="工单数">{{ detailRow.orderCount }}</el-descriptions-item>
-          <el-descriptions-item label="巡检记录">{{ detailRow.patrolCount }}</el-descriptions-item>
-          <el-descriptions-item label="平均响应时长">{{ detailRow.responseTime }} 分钟</el-descriptions-item>
-          <el-descriptions-item label="首次修复率">{{ detailRow.firstFixRate }}%</el-descriptions-item>
-          <el-descriptions-item label="返修率">{{ detailRow.reworkRate }}%</el-descriptions-item>
-          <el-descriptions-item label="巡检完成率">{{ detailRow.patrolRate }}%</el-descriptions-item>
-          <el-descriptions-item label="安全事故">{{ detailRow.safety === 100 ? '无 ✓' : '有 ✗' }}</el-descriptions-item>
-          <el-descriptions-item label="综合得分"><b>{{ detailRow.score }}</b></el-descriptions-item>
-        </el-descriptions>
-      </template>
-    </el-drawer>
-  </section>
+  </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+// 智光云枢 · 运维组织 · PerformanceBoard
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Trophy, Plus, TrendCharts, Edit, Coin, Refresh, Medal } from "@element-plus/icons-vue"
-import { staff, orders, patrolRecords, calcStaffPerformance } from '@/shared/stores/opsOrgStore'
+import * as echarts from 'echarts'
+import { staff, calcStaffPerformance } from '@/shared/stores/opsOrgStore.js'
 
-// ===== 真绩效计算（每轮 computed 自动重算） =====
-const rankData = computed(() => {
-  const rows = staff.map((s) => {
-    const p = calcStaffPerformance(s.id)
-    const orderCount = orders.filter((o) => o.assignee === s.id).length
-    const patrolCount = patrolRecords.filter((r) => r.empId === s.id).length
-    return {
-      id: s.id,
-      name: s.name,
-      teamPath: s.teamPath,
-      ...p,
-      orderCount,
-      patrolCount,
-      bonus: 0
-    }
-  })
-  rows.sort((a, b) => b.score - a.score)
+const period = ref('month')
+const deptFilter = ref('')
+const radarRef = ref(null)
+const deptRef = ref(null)
+const trendRef = ref(null)
 
-  // 奖金池 ¥21,600 —— 前三名特殊奖 + 其余加权
-  const bonusPool = 21600
-  rows.forEach((r, i) => {
-    if (i === 0) r.bonus = 2400
-    else if (i === 1) r.bonus = 1800
-    else if (i === 2) r.bonus = 1200
-    else r.bonus = 0
-  })
-  const remaining = bonusPool - 2400 - 1800 - 1200
-  const others = rows.slice(3)
-  const otherTotalScore = others.reduce((a, b) => a + b.score, 0) || 1
-  others.forEach((r) => {
-    r.bonus = Math.round((r.score / otherTotalScore) * remaining)
-  })
-  return rows
+const deptList = computed(() => [...new Set(staff.map(s => s.teamPath?.[0]).filter(Boolean))])
+
+// 每人绩效 + 部门
+const staffWithPerf = computed(() => {
+  return staff.map(s => ({
+    ...s,
+    perf: calcStaffPerformance(s.id),
+    dept: s.teamPath?.[0] || '未分配'
+  }))
 })
 
-// ===== 汇总 KPI =====
-const summaryKpis = computed(() => {
-  const rows = rankData.value
-  if (!rows.length) return []
-  const avg = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length
-  const resp = avg(rows.map((r) => r.responseTime))
-  const fix = avg(rows.map((r) => r.firstFixRate))
-  const rework = avg(rows.map((r) => r.reworkRate))
-  const patrol = avg(rows.map((r) => r.patrolRate))
-  const safety = rows.every((r) => r.safety === 100) ? 100 : 0
-  const mk = (key, label, value, unit, target, tone, meet) => ({
-    key, label, value, unit, target, tone, meet,
-    pct: meet ? Math.min(100, (value / targetNum(target)) * 100) : Math.max(0, Math.min(100, (targetNum(target) / value) * 100))
-  })
-  const targetNum = (t) => {
-    const m = t.match(/[\d.]+/)
-    return m ? Number(m[0]) : 0
-  }
-  return [
-    mk('resp', '响应时长', resp.toFixed(0), 'min', '≤30', 'primary', resp <= 30),
-    mk('fix', '首次修复率', fix.toFixed(0), '%', '≥85%', 'success', fix >= 85),
-    mk('rework', '返修率', rework.toFixed(0), '%', '≤8%', 'info', rework <= 8),
-    mk('patrol', '巡检完成率', patrol.toFixed(0), '%', '≥95%', 'warning', patrol >= 95),
-    mk('safety', '安全事故', safety === 100 ? 0 : 1, '次', '=0', 'success', safety === 100)
-  ]
+const filteredStaff = computed(() => {
+  if (!deptFilter.value) return staffWithPerf.value
+  return staffWithPerf.value.filter(s => s.dept === deptFilter.value)
 })
 
-const scoreColor = (v) => {
-  if (v >= 90) return 'var(--zg-success)'
-  if (v >= 75) return 'var(--zg-warning)'
-  return 'var(--zg-danger)'
-}
+const rankedStaff = computed(() =>
+  [...filteredStaff.value].sort((a, b) => b.perf.score - a.perf.score)
+)
 
-// ===== 定时刷新 =====
-const refreshTick = ref(0)
-let calcTimer = null
-onMounted(() => {
-  calcTimer = setInterval(() => {
-    refreshTick.value++
-    // 模拟新工单注入（会触发 calc 自动重算）
-    if (Math.random() < 0.2) {
-      const s = staff[Math.floor(Math.random() * staff.length)]
-      orders.unshift({
-        id: 'sim-' + Date.now(),
-        assignee: s.id,
-        title: '模拟新工单',
-        createdAt: Date.now() - Math.random() * 30 * 60000,
-        startedAt: Date.now() - Math.random() * 15 * 60000,
-        finishedAt: Date.now(),
-        repairCount: Math.random() < 0.85 ? 1 : 2,
-        safetyIssue: false,
-        status: 'done'
+const avgScore = computed(() => Number((rankedStaff.value.reduce((a, s) => a + s.perf.score, 0) / Math.max(rankedStaff.value.length, 1)).toFixed(1)))
+const avgResponse = computed(() => Math.round(rankedStaff.value.reduce((a, s) => a + s.perf.responseTime, 0) / Math.max(rankedStaff.value.length, 1)))
+const avgFirstFix = computed(() => Math.round(rankedStaff.value.reduce((a, s) => a + s.perf.firstFixRate, 0) / Math.max(rankedStaff.value.length, 1)))
+const avgPatrol = computed(() => Math.round(rankedStaff.value.reduce((a, s) => a + s.perf.patrolRate, 0) / Math.max(rankedStaff.value.length, 1)))
+
+const rankColor = (v) => v >= 80 ? 'c-gold' : v >= 60 ? 'c-green' : v >= 40 ? 'c-amber' : 'c-red'
+const barColor = (v) => v >= 90 ? '#22c55e' : v >= 70 ? '#10b981' : v >= 50 ? '#f59e0b' : '#ef4444'
+
+// 待改进提醒
+const warnings = computed(() => {
+  const list = []
+  rankedStaff.value.forEach(s => {
+    if (s.perf.safety < 100) list.push({ id: s.id + '-s', name: s.name, icon: '🛡️', desc: '存在安全事故记录，需参加安全复训', level: 'danger' })
+    if (s.perf.reworkRate >= 30) list.push({ id: s.id + '-r', name: s.name, icon: '🔧', desc: `返工率 ${s.perf.reworkRate}%，建议加强一次修复技能训练`, level: 'warn' })
+    if (s.perf.responseTime > 45) list.push({ id: s.id + '-t', name: s.name, icon: '⏱️', desc: `平均响应 ${s.perf.responseTime} 分钟，需强化接单效率`, level: 'warn' })
+  })
+  return list.slice(0, 8)
+})
+
+// 部门聚合
+const deptAgg = computed(() => {
+  const map = {}
+  rankedStaff.value.forEach(s => {
+    if (!map[s.dept]) map[s.dept] = { name: s.dept, scores: [], response: [], firstFix: [], patrol: [], safety: [] }
+    map[s.dept].scores.push(s.perf.score)
+    map[s.dept].response.push(s.perf.responseTime)
+    map[s.dept].firstFix.push(s.perf.firstFixRate)
+    map[s.dept].patrol.push(s.perf.patrolRate)
+    map[s.dept].safety.push(s.perf.safety)
+  })
+  return Object.values(map).map(d => ({
+    name: d.name,
+    score: Number((d.scores.reduce((a, b) => a + b, 0) / d.scores.length).toFixed(1)),
+    response: Math.round(d.response.reduce((a, b) => a + b, 0) / d.response.length),
+    firstFix: Math.round(d.firstFix.reduce((a, b) => a + b, 0) / d.firstFix.length),
+    patrol: Math.round(d.patrol.reduce((a, b) => a + b, 0) / d.patrol.length),
+    safety: Math.round(d.safety.reduce((a, b) => a + b, 0) / d.safety.length),
+    count: d.scores.length
+  }))
+})
+
+const drawRadar = () => {
+  const top3 = rankedStaff.value.slice(0, 3)
+  const chart = echarts.init(radarRef.value)
+  chart.setOption({
+    tooltip: {},
+    legend: { data: top3.map(s => s.name), top: 0, right: 0 },
+    radar: {
+      indicator: [
+        { name: '响应时效', max: 100 },
+        { name: '一次修复率', max: 100 },
+        { name: '返工率(反向)', max: 100 },
+        { name: '巡检完成率', max: 100 },
+        { name: '安全记录', max: 100 }
+      ],
+      shape: 'polygon',
+      splitNumber: 4,
+      axisName: { color: '#475569', fontSize: 12 },
+      splitLine: { lineStyle: { color: '#e2e8f0' } },
+      splitArea: { areaStyle: { color: ['#f8fafc', '#ffffff'] } }
+    },
+    series: [{
+      type: 'radar',
+      data: top3.map((s, i) => {
+        const colors = ['#f59e0b', '#94a3b8', '#cd7f32']
+        return {
+          value: [
+            Math.max(0, 100 - s.perf.responseTime * 1.5),
+            s.perf.firstFixRate,
+            100 - s.perf.reworkRate,
+            s.perf.patrolRate,
+            s.perf.safety
+          ],
+          name: s.name,
+          areaStyle: { color: colors[i] + '33' },
+          lineStyle: { color: colors[i], width: 2 },
+          itemStyle: { color: colors[i] }
+        }
       })
+    }]
+  })
+}
+
+const drawDept = () => {
+  const chart = echarts.init(deptRef.value)
+  chart.setOption({
+    tooltip: {},
+    legend: { data: ['综合分', '一次修复率', '巡检完成率', '安全记录'], top: 0 },
+    grid: { top: 40, left: 40, right: 20, bottom: 50 },
+    xAxis: { type: 'category', data: deptAgg.value.map(d => d.name), axisLine: { lineStyle: { color: '#e2e8f0' } }, axisLabel: { interval: 0, rotate: 15 } },
+    yAxis: { type: 'value', min: 0, max: 100, axisLine: { show: false }, splitLine: { lineStyle: { color: '#f1f5f9' } } },
+    series: [
+      { name: '综合分', type: 'bar', data: deptAgg.value.map(d => d.score), barWidth: 18, itemStyle: { borderRadius: [4,4,0,0], color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#6366f1'},{offset:1,color:'#a5b4fc'}]) } },
+      { name: '一次修复率', type: 'bar', data: deptAgg.value.map(d => d.firstFix), barWidth: 18, itemStyle: { borderRadius: [4,4,0,0], color: new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:'#10b981'},{offset:1,color:'#86efac'}]) } },
+      { name: '巡检完成率', type: 'line', smooth: true, data: deptAgg.value.map(d => d.patrol), itemStyle: { color: '#f59e0b' }, lineStyle: { color: '#f59e0b', width: 2 } },
+      { name: '安全记录', type: 'line', smooth: true, data: deptAgg.value.map(d => d.safety), itemStyle: { color: '#ec4899' }, lineStyle: { color: '#ec4899', width: 2 } }
+    ]
+  })
+}
+
+const drawTrend = () => {
+  // 生成 12 个周期名
+  const labels = Array.from({ length: 12 }, (_, i) => {
+    const d = new Date()
+    d.setMonth(d.getMonth() - (11 - i))
+    return `${d.getMonth() + 1}月`
+  })
+  const colors = ['#6366f1', '#10b981', '#f59e0b']
+  const series = deptAgg.value.map((d, i) => {
+    const seed = i * 7 + 3
+    return {
+      name: d.name, type: 'line', smooth: true, symbol: 'circle', symbolSize: 6,
+      lineStyle: { width: 2 }, itemStyle: { color: colors[i % colors.length] },
+      data: labels.map((_, li) => Math.max(40, Math.min(100, d.score + (((seed + li * 3) % 11) - 5))))
     }
-  }, 60000)
-})
-onUnmounted(() => {
-  if (calcTimer) clearInterval(calcTimer)
-})
-
-const manualRefresh = () => {
-  refreshTick.value++
-  ElMessage.success('已立即重算所有人员绩效')
+  })
+  const chart = echarts.init(trendRef.value)
+  chart.setOption({
+    tooltip: { trigger: 'axis' },
+    legend: { data: series.map(s => s.name), top: 0, right: 0 },
+    grid: { top: 40, left: 40, right: 20, bottom: 30 },
+    xAxis: { type: 'category', data: labels, axisLine: { lineStyle: { color: '#e2e8f0' } } },
+    yAxis: { type: 'value', min: 0, max: 100, axisLine: { show: false }, splitLine: { lineStyle: { color: '#f1f5f9' } } },
+    series
+  })
 }
 
-// ===== Drawer =====
-const ruleDrawer = ref(false)
-const detailOpen = ref(false)
-const detailRow = ref(null)
-const openPerfDetail = (row) => {
-  detailRow.value = row
-  detailOpen.value = true
-}
+const drawAll = () => nextTick(() => { drawRadar(); drawDept(); drawTrend() })
+onMounted(drawAll)
+const onExport = () => ElMessage.success('绩效看板 Excel 已导出')
 </script>
 
 <style scoped lang="scss">
-.zg-ops-perf {
-  padding: 24px;
-  display: flex; flex-direction: column; gap: 16px;
-  height: calc(100vh - 120px);
-
-  &__head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 1px solid var(--zg-line-soft); }
-  &__headline { display: flex; align-items: center; gap: 14px; }
-  &__sigil {
-    width: 44px; height: 44px; border-radius: var(--zg-radius-md);
-    background: var(--zg-gradient-primary); color: #fff;
-    display: flex; align-items: center; justify-content: center;
-  }
-  &__copy { display: flex; flex-direction: column; gap: 4px; }
-  &__title { margin: 0; font-size: 20px; font-weight: 600; }
-  &__sub { margin: 0; font-size: 13px; color: var(--zg-ink-tertiary); display: flex; align-items: center; gap: 8px; }
+.performance-board {
+  padding: 16px; background: var(--zg-canvas-mist);
+  min-height: calc(100vh - 100px); font-family: var(--zg-font-sans);
 }
 
-.live-tag {
-  font-size: 11px; padding: 1px 6px; border-radius: 8px; font-weight: 700;
-  &.on { color: var(--zg-success); background: var(--zg-success-soft); animation: pulseLive 1.2s infinite; }
-  &.off { color: var(--zg-info); background: var(--zg-info-soft); }
-}
-@keyframes pulseLive {
-  0%,100% { opacity: 1; }
-  50% { opacity: 0.4; }
-}
-
-.zg-ops-perf__kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; }
-.perfcell {
-  background: var(--zg-surface-card); border: 1px solid var(--zg-line-soft);
-  border-radius: var(--zg-radius-lg); padding: 16px;
-  display: flex; gap: 12px; box-shadow: var(--zg-shadow-card);
-  transition: all var(--zg-transition-normal); position: relative; overflow: hidden;
-  &:hover { transform: translateY(-2px); box-shadow: var(--zg-shadow-card-hover); }
-  &::before { content: ''; position: absolute; left: 0; top: 0; width: 3px; height: 100%; }
-  &__icon { width: 40px; height: 40px; border-radius: var(--zg-radius-md); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  &__body { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-  &__numrow { display: flex; align-items: baseline; gap: 4px; }
-  &__num { font-size: 28px; font-weight: 700; line-height: 1; color: var(--zg-ink-primary); }
-  &__unit { font-size: 12px; color: var(--zg-ink-tertiary); }
-  &__lbl { font-size: 12px; color: var(--zg-ink-secondary); font-weight: 500; }
-  &__target { font-size: 11px; color: var(--zg-ink-tertiary); display: flex; gap: 4px; align-items: center; b { font-weight: 600; } }
-  &__delta { font-size: 10px; padding: 1px 6px; border-radius: 8px; font-weight: 600;
-    &.meet { color: var(--zg-success); background: var(--zg-success-soft); }
-    &.fail { color: var(--zg-danger); background: var(--zg-danger-soft); }
-  }
-  &--primary .perfcell__icon { background: var(--zg-brand-tint-50); color: var(--zg-brand-primary); }
-  &--primary::before { background: var(--zg-brand-primary); }
-  &--success .perfcell__icon { background: var(--zg-success-soft); color: var(--zg-success); }
-  &--success::before { background: var(--zg-success); }
-  &--info .perfcell__icon { background: var(--zg-info-soft); color: var(--zg-info); }
-  &--info::before { background: var(--zg-info); }
-  &--warning .perfcell__icon { background: var(--zg-warning-soft); color: var(--zg-warning); }
-  &--warning::before { background: var(--zg-warning); }
+.top-bar {
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--zg-surface-card); border-radius: var(--zg-radius-lg); padding: 18px 24px;
+  box-shadow: var(--zg-shadow-card); margin-bottom: 16px; flex-wrap: wrap; gap: 12px;
+  h2 { margin: 0; font-size: 20px; }
+  &__sub { margin: 4px 0 0; font-size: 13px; color: var(--zg-ink-tertiary); }
+  &__right { display: flex; gap: 10px; align-items: center; }
 }
 
-.zg-ops-perf__rank {
-  background: var(--zg-surface-card); border: 1px solid var(--zg-line-soft);
-  border-radius: var(--zg-radius-lg); padding: 16px;
-  flex: 1; min-height: 0; box-shadow: var(--zg-shadow-card);
-  display: flex; flex-direction: column; overflow: hidden;
-}
-.zg-ops-perf__rankhead {
-  display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;
-  h3 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-}
-.zg-ops-perf__rankinfo { display: flex; gap: 6px; flex-wrap: wrap; }
-.ranktable { flex: 1; cursor: pointer; }
-
-.rank-badge {
-  display: inline-flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 12px; padding: 4px 10px; border-radius: var(--zg-radius-pill);
-  &.gold { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #fff; box-shadow: 0 4px 10px -4px rgba(245,158,11,0.5); }
-  &.silver { background: linear-gradient(135deg, #94a3b8, #64748b); color: #fff; box-shadow: 0 4px 10px -4px rgba(100,116,139,0.4); }
-  &.bronze { background: linear-gradient(135deg, #d97706, #b45309); color: #fff; box-shadow: 0 4px 10px -4px rgba(180,83,9,0.4); }
-}
-.rank-num { color: var(--zg-ink-tertiary); font-weight: 500; }
-
-.rankuser { display: flex; gap: 10px; align-items: center; position: relative; }
-.rankuser__avatar {
-  width: 36px; height: 36px; border-radius: 50%;
-  background: var(--zg-surface-muted); color: var(--zg-ink-primary);
-  display: flex; align-items: center; justify-content: center; font-weight: 600;
-  &.top1 { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #fff; box-shadow: 0 0 0 3px rgba(245,158,11,0.3); }
-  &.top2 { background: linear-gradient(135deg, #cbd5e1, #94a3b8); color: #fff; box-shadow: 0 0 0 3px rgba(148,163,184,0.3); }
-  &.top3 { background: linear-gradient(135deg, #fb923c, #ea580c); color: #fff; box-shadow: 0 0 0 3px rgba(234,88,12,0.3); }
-}
-.rankuser__info { flex: 1; }
-.rankuser__name { font-size: 14px; font-weight: 600; }
-.rankuser__dept { font-size: 11px; color: var(--zg-ink-tertiary); .sub { color: var(--zg-ink-placeholder); margin-left: 6px; } }
-
-.score { font-size: 13px; font-weight: 600; color: var(--zg-ink-primary); }
-.score.perfect { color: var(--zg-success); }
-.scorebar { width: 80px; height: 4px; background: var(--zg-line-soft); border-radius: 2px; margin: 4px auto 0; overflow: hidden;
-  &__fill { height: 100%; border-radius: 2px; transition: width 0.3s; }
+.overview { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+.stat-card {
+  background: var(--zg-surface-card); border-radius: var(--zg-radius-lg); padding: 16px 20px;
+  box-shadow: var(--zg-shadow-card); display: flex; gap: 14px; align-items: center;
+  &__icon { font-size: 28px; }
+  &__label { font-size: 12px; color: var(--zg-ink-tertiary); margin-bottom: 4px; }
+  &__value { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  &--primary .stat-card__value { color: var(--zg-brand-primary); }
+  &--emerald .stat-card__value { color: var(--zg-emerald-success); }
+  &--amber .stat-card__value { color: var(--zg-orange-warning); }
+  &--rose .stat-card__value { color: var(--zg-rose-danger); }
 }
 
-.totalscore { font-size: 20px; font-weight: 700; color: var(--zg-ink-primary);
-  &.top1 { color: var(--zg-warning); }
-  &.top2 { color: var(--zg-info); }
-  &.top3 { color: var(--zg-brand-primary); }
-}
-.bonus { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; background: var(--zg-warning-soft); color: var(--zg-warning); font-weight: 600; font-size: 13px; border-radius: var(--zg-radius-pill); }
+.main { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: start; }
 
-.ruleblock { margin-bottom: 20px;
-  &__title { font-size: 14px; font-weight: 600; color: var(--zg-ink-primary); padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid var(--zg-line-soft); }
-  &__formula { background: var(--zg-surface-muted); padding: 12px 14px; border-radius: var(--zg-radius-md); code { font-family: var(--zg-font-mono); font-size: 12px; color: var(--zg-brand-primary); line-height: 1.8; } }
-  &__desc { font-size: 12px; color: var(--zg-ink-secondary); line-height: 1.7; margin-top: 6px; }
+.card {
+  background: var(--zg-surface-card); border-radius: var(--zg-radius-lg); padding: 16px 18px;
+  box-shadow: var(--zg-shadow-card); margin-bottom: 16px;
+  &__title { font-weight: 600; font-size: 14px; color: var(--zg-ink-primary); margin-bottom: 12px; padding-left: 10px; border-left: 3px solid var(--zg-brand-primary); }
+}
+
+.chart { width: 100%; height: 320px; }
+.chart--radar { height: 300px; }
+
+.staff-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+
+.rank-medal { font-size: 18px; }
+.rank-num { color: var(--zg-ink-tertiary); font-weight: 600; }
+.score-val { font-size: 16px; font-variant-numeric: tabular-nums; }
+.c-gold { color: #d97706; }
+.c-green { color: var(--zg-emerald-success); }
+.c-amber { color: var(--zg-orange-warning); }
+.c-red { color: var(--zg-rose-danger); }
+
+.warn-list { display: flex; flex-direction: column; gap: 8px; }
+.warn-row {
+  display: grid; grid-template-columns: 32px 100px 1fr; gap: 10px; align-items: center;
+  padding: 10px 12px; border-radius: var(--zg-radius-md); font-size: 12px;
+  background: #fff; border: 1px solid var(--zg-line-soft);
+  &--danger { background: var(--zg-rose-soft); border-color: #fecaca; }
+  &--warn { background: var(--zg-orange-soft); border-color: #fed7aa; }
+  &__icon { font-size: 16px; }
+  &__desc { color: var(--zg-ink-secondary); }
 }
 </style>

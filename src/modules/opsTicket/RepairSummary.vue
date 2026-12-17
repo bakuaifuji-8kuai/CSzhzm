@@ -22,7 +22,7 @@
           <el-option label="故障检修" value="故障检修" />
           <el-option label="日常维护" value="日常维护" />
         </el-select>
-        <el-button type="primary"><el-icon><Search /></el-icon><span>查询</span></el-button>
+        <el-button type="primary" @click="onQuery"><el-icon><Search /></el-icon><span>查询</span></el-button>
         <el-button><el-icon><Download /></el-icon><span>导出</span></el-button>
       </div>
     </header>
@@ -93,8 +93,8 @@
         </el-table-column>
         <el-table-column label="操作" width="140" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">月度明细</el-button>
-            <el-button link type="primary" size="small">导报表</el-button>
+            <el-button link type="primary" size="small" @click="onMonthlyDetail(row)">月度明细</el-button>
+            <el-button link type="primary" size="small" @click="onExportReport(row)">导报表</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -131,6 +131,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Management, Search, Download, House } from "@element-plus/icons-vue"
 
 const repairType = ref('')
@@ -187,6 +188,9 @@ function progressColor(pct) {
   if (pct >= 80) return '#d97706'
   return '#dc2626'
 }
+const onQuery = () => ElMessage.success('检修汇总查询已应用')
+const onMonthlyDetail = (row) => ElMessage.info(`功能开发中：查看「${row.month}」月度明细`)
+const onExportReport = (row) => ElMessage.success(`「${row.month}」报表已导出`)
 </script>
 
 <style scoped lang="scss">

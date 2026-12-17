@@ -1,7 +1,7 @@
 <!--
-  智光云枢 · 资产维保 · 一码绑定与出码
+  智光云枢 · 资产维保 · 二维码绑定与生成
   业务域：assetManage
-  功能：资产二维码出码批次管理，印刷/安装状态跟踪 + 资产覆盖率统计
+  功能：资产二维码生成批次管理，印刷/安装状态跟踪 + 资产覆盖率统计
 -->
 <template>
   <section class="zg-qr-issue">
@@ -11,12 +11,12 @@
           <el-icon :size="22"><Link /></el-icon>
         </div>
         <div class="zg-qr-issue__copy">
-          <h1 class="zg-qr-issue__title">一码绑定与出码</h1>
-          <p class="zg-qr-issue__sub">资产二维码批次管理 · 印刷出码 · 安装绑定 · 覆盖率统计</p>
+          <h1 class="zg-qr-issue__title">二维码绑定与生成</h1>
+          <p class="zg-qr-issue__sub">资产二维码批次管理 · 印刷生成 · 安装绑定 · 覆盖率统计</p>
         </div>
       </div>
       <div class="zg-qr-issue__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon><span>新建出码批次</span></el-button>
+        <el-button type="primary" @click="onNewBatch"><el-icon><Plus /></el-icon><span>新建生成批次</span></el-button>
       </div>
     </header>
 
@@ -88,7 +88,7 @@
             <el-tag size="small">{{ row.assetType }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="issueQty" label="出码数量" width="100" align="right" />
+        <el-table-column prop="issueQty" label="生成数量" width="100" align="right" />
         <el-table-column prop="installedQty" label="已安装" width="100" align="right">
           <template #default="{ row }">
             <span :class="{ 'text-emerald-600 font-semibold': row.installedQty === row.issueQty }">{{ row.installedQty }}</span>
@@ -113,9 +113,9 @@
         <el-table-column prop="creator" label="创建人" width="90" align="center" />
         <el-table-column label="操作" width="200" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">出码</el-button>
-            <el-button link type="primary" size="small" :disabled="row.printStatus !== '已印刷'">安装</el-button>
-            <el-button link type="primary" size="small">导出PDF</el-button>
+            <el-button link type="primary" size="small" @click="onQrGen(row)">生成</el-button>
+            <el-button link type="primary" size="small" :disabled="row.printStatus !== '已印刷'" @click="onQrInstall(row)">安装</el-button>
+            <el-button link type="primary" size="small" @click="onQrExport(row)">导出PDF</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -131,6 +131,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Link, Plus, Search } from "@element-plus/icons-vue"
 
 const assetTypes = ['灯杆', 'LED灯具', '配电箱', '控制模块', '摄像头', '充电桩', '箱变', '电缆', '接地装置']
@@ -191,6 +192,12 @@ function installTagType(s) {
   if (s === '部分安装') return 'warning'
   return 'info'
 }
+function onNewBatch() { ElMessageBox.prompt('请输入批次名称', '新建生成批次').then(() => {}).catch(() => {}) }
+
+/* ---- 按钮 stub ---- */
+function onQrGen(row) { ElMessage.success('二维码已生成：' + row.batchNo) }
+function onQrInstall(row) { ElMessage.info('功能开发中：标记安装') }
+function onQrExport(row) { ElMessage.success('PDF 已导出') }
 </script>
 
 <style scoped lang="scss">

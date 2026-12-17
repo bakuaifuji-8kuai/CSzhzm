@@ -13,7 +13,7 @@
           <el-icon :size="22"><Cpu /></el-icon>
         </div>
         <div class="zg-edge__copy">
-          <h1 class="zg-edge__title">边缘主机</h1>
+          <h1 class="zg-edge__title">本地边缘设备</h1>
           <p class="zg-edge__sub">
             城市照明边缘计算节点 · 在役 {{ activeEdgeCount }} 台 ·
             离线 {{ offlineEdgeCount }} 台 · 累计链路 {{ totalCircuitCount }} 条
@@ -23,7 +23,7 @@
       <div class="zg-edge__cta">
         <el-button type="primary" @click="edgeForm.openComposer()">
           <el-icon><Plus /></el-icon>
-          <span>登记边缘主机</span>
+          <span>登记边缘设备</span>
         </el-button>
       </div>
     </header>
@@ -103,14 +103,14 @@
             </el-select>
             <el-select
               v-model="edgeCtl.typeBucket"
-              placeholder="所属馈电柜"
+              placeholder="所属配电箱"
               clearable
               class="zg-filterband__select"
             >
-              <el-option label="先导路1号馈电柜" value="先导路1号馈电柜" />
-              <el-option label="先导路2号馈电柜" value="先导路2号馈电柜" />
-              <el-option label="先导路1栋1号馈电柜" value="先导路1栋1号馈电柜" />
-              <el-option label="先导路1栋2号馈电柜" value="先导路1栋2号馈电柜" />
+              <el-option label="先导路1号配电箱" value="先导路1号配电箱" />
+              <el-option label="先导路2号配电箱" value="先导路2号配电箱" />
+              <el-option label="先导路1栋1号配电箱" value="先导路1栋1号配电箱" />
+              <el-option label="先导路1栋2号配电箱" value="先导路1栋2号配电箱" />
             </el-select>
             <el-input
               v-model="edgeCtl.filterLexicon"
@@ -190,7 +190,7 @@
             </el-table-column>
             <el-table-column prop="scene" label="当前预案" min-width="140" />
             <el-table-column prop="lastOnline" label="最后在线时间" min-width="160" />
-            <el-table-column prop="cabinetName" label="所属馈电柜" min-width="140" />
+            <el-table-column prop="cabinetName" label="所属配电箱" min-width="140" />
             <el-table-column label="处置" width="260" align="center" fixed="right">
               <template #default="{ row }">
                 <el-button type="primary" size="small" @click="edgeInspector.openInspector(row)">详情</el-button>
@@ -219,7 +219,7 @@
     <!-- 详情抽屉 -->
     <el-drawer
       v-model="edgeInspector.drawerOpen"
-      :title="'边缘主机详情 · ' + (focusedEdge?.deviceName || '')"
+      :title="'边缘设备详情 · ' + (focusedEdge?.deviceName || '')"
       :direction="edgeInspector.drawerDirection"
       :size="edgeInspector.drawerSize"
     >
@@ -249,7 +249,7 @@
               <span class="val">{{ focusedEdge.model || '-' }}</span>
             </div>
             <div class="zg-inspector__cell">
-              <span class="lbl">所属馈电柜</span>
+              <span class="lbl">所属配电箱</span>
               <span class="val">{{ focusedEdge.cabinetName || '-' }}</span>
             </div>
             <div class="zg-inspector__cell">
@@ -323,7 +323,7 @@
     <!-- 新建/修订抽屉 -->
     <el-drawer
       v-model="edgeForm.drawerOpen"
-      :title="edgeForm.editMode === 'compose' ? '登记边缘主机' : '修订边缘主机'"
+      :title="edgeForm.editMode === 'compose' ? '登记边缘设备' : '修订边缘设备'"
       direction="rtl"
       size="560px"
     >
@@ -340,12 +340,12 @@
         <el-form-item label="IP地址">
           <el-input v-model="edgeForm.draftPayload.ip" placeholder="请输入IP地址，如：10.80.91.139" />
         </el-form-item>
-        <el-form-item label="所属馈电柜" required>
-          <el-select v-model="edgeForm.draftPayload.cabinetName" placeholder="请选择所属馈电柜" style="width: 100%">
-            <el-option label="先导路1号馈电柜" value="先导路1号馈电柜" />
-            <el-option label="先导路2号馈电柜" value="先导路2号馈电柜" />
-            <el-option label="先导路1栋1号馈电柜" value="先导路1栋1号馈电柜" />
-            <el-option label="先导路1栋2号馈电柜" value="先导路1栋2号馈电柜" />
+        <el-form-item label="所属配电箱" required>
+          <el-select v-model="edgeForm.draftPayload.cabinetName" placeholder="请选择所属配电箱" style="width: 100%">
+            <el-option label="先导路1号配电箱" value="先导路1号配电箱" />
+            <el-option label="先导路2号配电箱" value="先导路2号配电箱" />
+            <el-option label="先导路1栋1号配电箱" value="先导路1栋1号配电箱" />
+            <el-option label="先导路1栋2号配电箱" value="先导路1栋2号配电箱" />
           </el-select>
         </el-form-item>
         <el-form-item label="设备型号">
@@ -435,7 +435,7 @@ const initialEdges = [
     networkStatus: 'online',
     scene: '先导路夜间照明',
     lastOnline: '2026-05-14 09:30:00',
-    cabinetName: '先导路1号馈电柜',
+    cabinetName: '先导路1号配电箱',
     model: 'EXC-GLA0605E-P20',
     softwareVersion: '3.1.9',
     projectCoords: '113.930463,22.735108',
@@ -452,7 +452,7 @@ const initialEdges = [
     networkStatus: 'online',
     scene: '先导路节能模式',
     lastOnline: '2026-05-14 09:28:00',
-    cabinetName: '先导路2号馈电柜',
+    cabinetName: '先导路2号配电箱',
     model: 'G420A',
     softwareVersion: '3.2.1',
     projectCoords: '113.930563,22.735208',
@@ -469,7 +469,7 @@ const initialEdges = [
     networkStatus: 'offline',
     scene: '力唯中天1栋照明',
     lastOnline: '2026-05-14 08:15:00',
-    cabinetName: '先导路1栋1号馈电柜',
+    cabinetName: '先导路1栋1号配电箱',
     model: 'EXC-GLA0605E-P20',
     softwareVersion: '3.1.8',
     projectCoords: '113.930663,22.735308',
@@ -486,7 +486,7 @@ const initialEdges = [
     networkStatus: 'online',
     scene: '力唯中天1栋节能',
     lastOnline: '2026-05-14 09:32:00',
-    cabinetName: '先导路1栋2号馈电柜',
+    cabinetName: '先导路1栋2号配电箱',
     model: 'G420A',
     softwareVersion: '3.2.0',
     projectCoords: '113.930763,22.735408',
@@ -538,7 +538,7 @@ const edgeForm = useFormDraft(
         return false
       }
       if (!draft.cabinetName) {
-        ElMessage.warning('请选择所属馈电柜')
+        ElMessage.warning('请选择所属配电箱')
         return false
       }
       return true
@@ -568,11 +568,11 @@ const onCommitEdgeDraft = async () => {
       projectCoords: '-',
       deviceCoords: '-'
     })
-    ElMessage.success('边缘主机登记成功，已并入设备台账')
+    ElMessage.success('边缘设备登记成功，已并入设备台账')
   } else {
     const origin = edgeForm.originRecord
     edgeCtl.reviseRecord(origin.id, { ...snapshot })
-    ElMessage.success('边缘主机档案已更新')
+    ElMessage.success('边缘设备档案已更新')
   }
 }
 
@@ -656,7 +656,7 @@ const onRetireEdge = (edge) => {
   )
     .then(() => {
       edgeCtl.retireRecord(edge.id)
-      ElMessage.success('边缘主机已废止，台账已同步')
+      ElMessage.success('边缘设备已废止，台账已同步')
     })
     .catch(() => {})
 }

@@ -1,6 +1,6 @@
 <!--
   LightingAcceptance.vue — 夜间照明效果验收（全新）
-  目标：EMC 合同能源管理验收刚需 —— 甲方付钱要证明"装了之后路面真亮了"
+  目标：节能 合同能源管理验收刚需 —— 甲方付钱要证明"装了之后路面真亮了"
 -->
 <template>
   <section class="zg-la-accept">
@@ -8,7 +8,7 @@
       <div class="zg-la-head__sigil"><el-icon :size="22"><ReadingLamp /></el-icon></div>
       <div class="zg-la-head__copy">
         <h1 class="zg-la-head__title">🌃 夜间照明效果 AI 验收</h1>
-        <p class="zg-la-head__sub">EMC 合同能源管理验收刚需 · 路面照度 · 均匀度 · 盲区 · 眩光</p>
+        <p class="zg-la-head__sub">节能 合同能源管理验收刚需 · 路面亮度 · 均匀度 · 盲区 · 眩光</p>
       </div>
       <div class="zg-la-head__badge">
         <el-tag type="success" effect="dark" size="small">AI 引擎在线</el-tag>
@@ -31,7 +31,7 @@
       <el-steps :active="4" align-center simple finish-status="success">
         <el-step title="1. 选项目" />
         <el-step title="2. 夜间摄像头上车巡逻" />
-        <el-step title="3. AI 生成照度热力图" />
+        <el-step title="3. AI 生成亮度热力图" />
         <el-step title="4. 系统打分（均匀度/盲区/眩光/达标率）" />
         <el-step title="5. 生成验收报告 PDF" />
       </el-steps>
@@ -39,7 +39,7 @@
 
     <!-- 主区：左画面 + 右评分 -->
     <div class="zg-la-main">
-      <!-- 左：夜间画面 + 照度热力图 overlay -->
+      <!-- 左：夜间画面 + 亮度热力图 overlay -->
       <div class="zg-la-left">
         <div class="zg-la-scene">
           <!-- 夜间道路渐变底 -->
@@ -66,7 +66,7 @@
                 <circle :cx="r.x+2" :cy="r.y" r="6" fill="#fde68a" />
                 <ellipse :cx="r.x+2" :cy="r.y+20" rx="40" ry="60" fill="rgba(253,224,71,0.25)" />
               </g>
-              <!-- 照度热力图 overlay（半透明） -->
+              <!-- 亮度热力图 overlay（半透明） -->
               <g>
                 <!-- 盲区（红色 <15 lux）-->
                 <ellipse cx="330" cy="330" rx="45" ry="25" fill="rgba(239,68,68,0.55)" />
@@ -83,7 +83,7 @@
                 <polygon points="0,0 -20,-6 0,6 0,0 6,-20 -6,0 0,0 0,-6 20,0 0,6 -20,0 0,0 6,20 -6,0" fill="#f97316" opacity="0.6" />
                 <text x="0" y="35" text-anchor="middle" fill="#f97316" font-size="10" font-weight="600">眩光 63 G 值</text>
               </g>
-              <!-- 照度标尺 -->
+              <!-- 亮度标尺 -->
               <g transform="translate(570,360)">
                 <rect x="0" y="0" width="140" height="12" fill="#fff" opacity="0.3" />
                 <rect x="0" y="0" width="46" height="12" fill="#ef4444" />
@@ -104,9 +104,9 @@
           </div>
         </div>
 
-        <!-- 照度数据表 -->
+        <!-- 亮度数据表 -->
         <div class="zg-la-table">
-          <div class="zg-la-table__title">关键点位照度数据</div>
+          <div class="zg-la-table__title">关键点位亮度数据</div>
           <el-table :data="samplePoints" size="small" stripe>
             <el-table-column prop="point" label="位置" width="120" />
             <el-table-column prop="lux" label="实测(lux)" width="100">
@@ -152,7 +152,7 @@
         </div>
 
         <div class="zg-la-actions">
-          <el-button type="primary" size="default" class="zg-la-actions__btn">
+          <el-button type="primary" size="default" class="zg-la-actions__btn" @click="onGenAcceptReport">
             <el-icon><ReadingLamp /></el-icon> 生成验收报告（PDF）
           </el-button>
           <el-button type="warning" size="default" plain>
@@ -175,12 +175,12 @@
     <div class="zg-la-reports">
       <div class="zg-la-reports__head">
         <span class="zg-la-reports__title">📋 历史验收报告</span>
-        <el-button type="primary" size="small" plain>新建验收</el-button>
+        <el-button type="primary" size="small" plain @click="onNewAccept">新建验收</el-button>
       </div>
       <el-table :data="reports" stripe border>
         <el-table-column prop="project" label="项目名称" width="180" />
         <el-table-column prop="date" label="验收日期" width="120" />
-        <el-table-column label="平均照度" width="120">
+        <el-table-column label="平均亮度" width="120">
           <template #default="{ row }">
             <strong>{{ row.avgLux }}</strong> / 30 lux
           </template>
@@ -210,13 +210,13 @@
         </el-table-column>
         <el-table-column label="节能关联" width="140">
           <template #default="{ row }">
-            <el-tag v-if="row.pass" type="success" size="small">节能数据已计入 EMC</el-tag>
+            <el-tag v-if="row.pass" type="success" size="small">节能数据已计入 节能</el-tag>
             <el-tag v-else type="warning" size="small">整改后重新验收</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
           <template #default>
-            <el-button type="primary" link size="small">查看报告</el-button>
+            <el-button type="primary" link size="small" @click="onViewReport(row)">查看报告</el-button>
             <el-button link size="small">PDF 下载</el-button>
             <el-button link size="small" :disabled="row.pass">整改跟踪</el-button>
           </template>
@@ -228,13 +228,14 @@
 
 <script setup>
 import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { ReadingLamp, Warning, TrendCharts, DataAnalysis, Timer, Tickets, Bell, Monitor } from '@element-plus/icons-vue'
 
 const kpis = [
   { label: '已验收项目', value: '8', icon: DataAnalysis, bg: '#eef2ff', color: '#6366f1' },
   { label: '通过率', value: '7/8', icon: Bell, bg: '#dcfce7', color: '#22c55e' },
   { label: '不合格', value: '1', icon: Warning, bg: '#fee2e2', color: '#ef4444' },
-  { label: '平均照度', value: '34.2 lux', icon: Monitor, bg: '#dbeafe', color: '#3b82f6' },
+  { label: '平均亮度', value: '34.2 lux', icon: Monitor, bg: '#dbeafe', color: '#3b82f6' },
   { label: '达标要求', value: '30 lux', icon: TrendCharts, bg: '#f1f5f9', color: '#475569' }
 ]
 
@@ -257,8 +258,8 @@ const samplePoints = ref([
 
 // 评分维度
 const dimensions = ref([
-  { label: '平均照度', ratio: '114%', pct: 100, pass: true, meta: '34.2 / 30 lux · 充足' },
-  { label: '照度均匀度', ratio: '89%', pct: 89, pass: false, meta: '0.62 / 0.7 · 暗点 12.8 lux 导致' },
+  { label: '平均亮度', ratio: '114%', pct: 100, pass: true, meta: '34.2 / 30 lux · 充足' },
+  { label: '亮度均匀度', ratio: '89%', pct: 89, pass: false, meta: '0.62 / 0.7 · 暗点 12.8 lux 导致' },
   { label: '盲区覆盖', ratio: '100%', pct: 100, pass: true, meta: '除 1 个小盲区外全覆盖' },
   { label: '眩光 GR 值', ratio: '137%', pct: 73, pass: false, meta: '63 / 30 · 3 盏灯角度错了晃眼' }
 ])
@@ -280,6 +281,11 @@ const reports = ref([
   { project: '先导路（南段）', date: '2026-08-10', avgLux: '35.5', uniformity: 0.74, blindSpot: '无', glare: 27, score: 91, pass: true },
   { project: '麓谷产业园二期', date: '2026-07-28', avgLux: '36.0', uniformity: 0.76, blindSpot: '无', glare: 28, score: 92, pass: true }
 ])
+
+/* ---- 按钮 stub ---- */
+function onGenAcceptReport() { ElMessage.success('验收报告已生成，正在下载...') }
+function onNewAccept() { ElMessage.info('功能开发中：新建验收任务') }
+function onViewReport(row) { ElMessage.info('功能开发中：查看 ' + row.project + ' 验收报告') }
 </script>
 
 <style lang="scss" scoped>

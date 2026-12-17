@@ -18,7 +18,7 @@
       <div class="zg-vehicle-perf__cta">
         <el-date-picker v-model="dateRange" type="daterange" range-separator="至"
           start-placeholder="开始日期" end-placeholder="结束日期" style="width: 260px" />
-        <el-button type="primary"><el-icon><Search /></el-icon><span>查询</span></el-button>
+        <el-button type="primary" @click="onQuery"><el-icon><Search /></el-icon><span>查询</span></el-button>
       </div>
     </header>
 
@@ -176,6 +176,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Monitor, Search, List, Connection, Warning } from "@element-plus/icons-vue"
 
 const dateRange = ref(null)
@@ -251,6 +252,7 @@ function radarDataPoints() {
     return `${120 + r * Math.cos(angle)},${120 - r * Math.sin(angle)}`
   }).join(' ')
 }
+const onQuery = () => ElMessage.success('车辆轨迹查询已应用')
 </script>
 
 <style scoped lang="scss">

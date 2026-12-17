@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="zg-age-alert__cta">
-        <el-button type="primary"><el-icon><Bell /></el-icon><span>订阅预警</span></el-button>
+        <el-button type="primary" @click="onSubscribeAlert"><el-icon><Bell /></el-icon><span>订阅预警</span></el-button>
         <el-button><el-icon><Download /></el-icon><span>导出清单</span></el-button>
       </div>
     </header>
@@ -61,7 +61,7 @@
           <el-option label="检测" value="检测" />
         </el-select>
         <div class="zg-filterband__actions">
-          <el-button type="primary" size="small">筛选</el-button>
+          <el-button type="primary" size="small" @click="onFilter">筛选</el-button>
           <el-button size="small">重置</el-button>
         </div>
       </div>
@@ -137,6 +137,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Clock, Bell, Download, Search } from "@element-plus/icons-vue"
 
 const deviceTypes = ['灯杆', 'LED灯具', '配电箱', '控制模块', '摄像头', '充电桩', '箱变', '电缆', '接地装置']
@@ -160,7 +161,7 @@ const alerts = ref([
   { deviceCode: 'CHG-YH005', deviceType: '充电桩', installDate: '2019-06-15', designLife: 8, currentAge: 7.4, ageNode: 10, ageStage: 'NORMAL', alertType: '保养', suggestion: '检查功率模块散热、充电枪磨损', suggestDate: '2027-02-28', status: '已完成' },
   { deviceCode: 'GD-XD065', deviceType: '灯杆', installDate: '2005-08-20', designLife: 15, currentAge: 21.2, ageNode: 15, ageStage: 'CRITICAL', alertType: '更换', suggestion: '杆体弯曲变形，安全隐患极高', suggestDate: '2026-12-31', status: '待处理' },
   { deviceCode: 'DBX-LG008', deviceType: '配电箱', installDate: '2012-12-05', designLife: 15, currentAge: 13.9, ageNode: 10, ageStage: 'WARNING', alertType: '检测', suggestion: '开展全面绝缘检测和元器件更换', suggestDate: '2026-11-28', status: '处理中' },
-  { deviceCode: 'LMP-XD012', deviceType: 'LED灯具', installDate: '2020-10-10', designLife: 5, currentAge: 6.1, ageNode: 10, ageStage: 'NORMAL', alertType: '保养', suggestion: '常规照度检测，关注光衰', suggestDate: '2027-04-10', status: '已完成' },
+  { deviceCode: 'LMP-XD012', deviceType: 'LED灯具', installDate: '2020-10-10', designLife: 5, currentAge: 6.1, ageNode: 10, ageStage: 'NORMAL', alertType: '保养', suggestion: '常规亮度检测，关注光衰', suggestDate: '2027-04-10', status: '已完成' },
   { deviceCode: 'TXT-FR004', deviceType: '箱变', installDate: '2004-03-28', designLife: 25, currentAge: 22.6, ageNode: 15, ageStage: 'CRITICAL', alertType: '更换', suggestion: '建议纳入2027年箱变增容改造计划', suggestDate: '2027-06-30', status: '待处理' }
 ])
 
@@ -185,6 +186,14 @@ function alertTagType(t) {
   if (t === '保养') return 'warning'
   return 'info'
 }
+
+/* ---- 按钮 stub ---- */
+function onSubscribeAlert() {
+  ElMessageBox.prompt('请输入订阅邮箱', '订阅预警', {
+    confirmButtonText: '订阅', cancelButtonText: '取消', inputValue: 'ops@example.com',
+  }).then(({ value }) => { ElMessage.success('订阅成功：' + value) }).catch(() => {})
+}
+function onFilter() { ElMessage.success('筛选已应用') }
 </script>
 
 <style scoped lang="scss">

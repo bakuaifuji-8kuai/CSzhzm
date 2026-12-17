@@ -51,7 +51,7 @@
         </el-select>
       </div>
       <div class="zg-filterband__actions">
-        <el-button type="primary" :icon="Search">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="onQuery">查询</el-button>
         <el-button :icon="Refresh">重置</el-button>
         <el-button :icon="Download">导出 Excel</el-button>
       </div>
@@ -158,6 +158,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Clock, Search, Refresh, Download, Warning, Connection, CircleCheck, CircleClose } from "@element-plus/icons-vue"
 
 const dateRange = ref([])
@@ -204,6 +205,7 @@ const handledRate = computed(() => {
   const total = filteredList.value.length || 1
   return Math.round(filteredList.value.filter(i => i.handled).length / total * 100)
 })
+function onQuery() { ElMessage.success('漏电历史查询已应用筛选条件') }
 </script>
 
 <style scoped lang="scss">

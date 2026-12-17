@@ -1,4 +1,4 @@
-<!--
+﻿<!--
   智光云枢 · 财务结算中心 · 结算总览
   - KPI 四卡：本月应收、本月应付、待结算单数、逾期未结
   - Tab：运维服务费 / 电费 / 工程款 / 外包服务费
@@ -20,7 +20,7 @@
         </div>
       </div>
       <div class="zg-fc-center__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>发起结算</el-button>
+        <el-button type="primary" :icon="Plus" @click="onNewSettlement">发起结算</el-button>
         <el-dropdown trigger="click">
           <el-button plain><el-icon><Download /></el-icon>导出</el-button>
           <template #dropdown>
@@ -221,7 +221,7 @@ const typeTabs = ref([
   { key: 'ops',       label: '运维服务费',   count: 0, icon: Tools },
   { key: 'power',     label: '电费',         count: 0, icon: Lightning },
   { key: 'project',   label: '工程款',       count: 0, icon: Brush },
-  { key: 'outsource', label: '外包服务费',   count: 0, icon: Truck },
+  { key: 'outsource', label: '外包服务费',   count: 0, icon: Promotion },
 ])
 
 // ============================================================

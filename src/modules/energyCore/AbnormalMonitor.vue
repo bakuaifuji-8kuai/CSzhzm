@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Star">重新跑模型</el-button>
+        <el-button type="primary" :icon="Star" @click="onRerunModel">重新跑模型</el-button>
         <el-button :icon="Document">导出异常清单</el-button>
       </div>
     </header>
@@ -60,7 +60,7 @@
             <el-option label="处理中" value="处理中" />
             <el-option label="已解决" value="已解决" />
           </el-select>
-          <el-button type="primary" :icon="Search" size="small">查询</el-button>
+          <el-button type="primary" :icon="Search" size="small" @click="onQueryAbnormal">查询</el-button>
           <el-button :icon="Setting" size="small">批量处置</el-button>
         </div>
         <el-table :data="filteredEvents" stripe size="small" height="520">
@@ -99,8 +99,8 @@
           </el-table-column>
           <el-table-column label="操作" width="130" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" size="small">详情</el-button>
-              <el-button link type="primary" size="small">派单</el-button>
+              <el-button link type="primary" size="small" @click="onEventDetail(row)">详情</el-button>
+              <el-button link type="primary" size="small" @click="onDispatch(row)">派单</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -111,6 +111,7 @@
 
 <script setup>
 import { ref, computed, reactive } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Coin, Document, Star, Search, Setting, Cpu, Warning, Connection, Bell } from "@element-plus/icons-vue"
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -169,6 +170,12 @@ const pieOption = computed(() => ({
     ]
   }]
 }))
+
+/* ---- 按钮 stub ---- */
+function onRerunModel() { ElMessage.info('功能开发中：重新跑 AI 异常识别模型') }
+function onQueryAbnormal() { ElMessage.success('查询已应用') }
+function onEventDetail(row) { ElMessage.info('功能开发中：查看 ' + row.device + ' 详情') }
+function onDispatch(row) { ElMessage.info('功能开发中：对 ' + row.device + ' 派单') }
 </script>
 
 <style lang="scss" scoped>

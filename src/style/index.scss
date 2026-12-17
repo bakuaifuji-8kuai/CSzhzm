@@ -337,6 +337,77 @@ body {
   }
 }
 
+// ---- 全局按钮增强（二次优化） ----
+.el-button {
+  // 表格行内"操作按钮组"微间距
+  .el-button + .el-button { margin-left: 4px; }
+
+  // 大号主按钮
+  &.el-button--primary.is-large {
+    padding: 0 20px;
+    height: 40px;
+    font-size: 15px;
+    letter-spacing: 0.3px;
+  }
+
+  // 行内小按钮（操作列）
+  &.el-button--small {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 13px;
+    border-radius: 6px;
+  }
+}
+
+// 表格操作列按钮组（紧凑、等距、无冗余边框）
+.zg-action-group {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  .el-button--small { margin-left: 0; }
+}
+
+// 主操作按钮区（页面顶部"新增/批量/导出"等）
+.zg-toolbar-actions {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+// ---- 标签页（用电申请中心等） ----
+.zg-tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+.zg-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  color: #fff;
+  background: var(--zg-gradient-primary);
+  border-radius: 9px;
+  line-height: 1;
+  box-shadow: 0 1px 3px rgba(99, 102, 241, 0.3);
+}
+
+// el-tabs 整体美化
+.el-tabs__item {
+  font-weight: 500;
+  transition: color var(--zg-transition-fast);
+}
+.el-tabs__item.is-active .zg-tab-count {
+  box-shadow: 0 2px 6px rgba(99, 102, 241, 0.45);
+  transform: scale(1.06);
+}
+
 // ---- 标签 ----
 .el-tag {
   border-radius: var(--zg-radius-sm);
@@ -770,3 +841,138 @@ body {
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
 }
+
+// =============================================================
+// Tailwind 常用类 Fallback 补丁
+// 项目未装 tailwindcss，但 13 个页面散落了零散的 Tailwind 类名
+// 这里补齐最常用的类，让它们真能生效；不覆盖 Element Plus 内部 class
+// 注意：这是安全补丁——flex/grid/items-center 等是页面布局语义类
+// Element Plus 内部组件不会用这些裸 class 名
+// =============================================================
+
+// ---- 布局 ----
+.flex { display: flex !important; }
+.inline-flex { display: inline-flex !important; }
+.grid { display: grid !important; }
+.grid-cols-2 { grid-template-columns: repeat(2, 1fr) !important; }
+.grid-cols-3 { grid-template-columns: repeat(3, 1fr) !important; }
+.grid-cols-4 { grid-template-columns: repeat(4, 1fr) !important; }
+
+// ---- Flex / Grid 子对齐 ----
+.items-center { align-items: center !important; }
+.items-start { align-items: flex-start !important; }
+.items-end { align-items: flex-end !important; }
+.justify-center { justify-content: center !important; }
+.justify-between { justify-content: space-between !important; }
+.justify-end { justify-content: flex-end !important; }
+
+// ---- 间距 ----
+.gap-1 { gap: 4px !important; }
+.gap-2 { gap: 8px !important; }
+.gap-3 { gap: 12px !important; }
+.gap-4 { gap: 16px !important; }
+.gap-5 { gap: 20px !important; }
+.gap-6 { gap: 24px !important; }
+.gap-8 { gap: 32px !important; }
+.space-y-1 > * + * { margin-top: 4px; }
+.space-y-2 > * + * { margin-top: 8px; }
+.space-y-3 > * + * { margin-top: 12px; }
+.space-y-4 > * + * { margin-top: 16px; }
+.space-y-6 > * + * { margin-top: 24px; }
+.p-2 { padding: 8px !important; }
+.p-3 { padding: 12px !important; }
+.p-4 { padding: 16px !important; }
+.p-5 { padding: 20px !important; }
+.p-6 { padding: 24px !important; }
+.px-4 { padding-left: 16px !important; padding-right: 16px !important; }
+.px-6 { padding-left: 24px !important; padding-right: 24px !important; }
+.py-3 { padding-top: 12px !important; padding-bottom: 12px !important; }
+.py-4 { padding-top: 16px !important; padding-bottom: 16px !important; }
+.py-5 { padding-top: 20px !important; padding-bottom: 20px !important; }
+.py-6 { padding-top: 24px !important; padding-bottom: 24px !important; }
+.mb-1 { margin-bottom: 4px !important; }
+.mb-2 { margin-bottom: 8px !important; }
+.mb-3 { margin-bottom: 12px !important; }
+.mb-4 { margin-bottom: 16px !important; }
+.mb-6 { margin-bottom: 24px !important; }
+.mt-1 { margin-top: 4px !important; }
+.mt-2 { margin-top: 8px !important; }
+.mt-3 { margin-top: 12px !important; }
+.mt-4 { margin-top: 16px !important; }
+.mr-2 { margin-right: 8px !important; }
+.ml-2 { margin-left: 8px !important; }
+.ml-auto { margin-left: auto !important; }
+.flex-1 { flex: 1 !important; min-width: 0; }
+
+// ---- 尺寸 ----
+.w-80 { width: 320px !important; }
+.w-36 { width: 144px !important; }
+.w-10 { width: 40px !important; }
+.w-8 { width: 32px !important; }
+.h-10 { height: 40px !important; }
+.h-8 { height: 32px !important; }
+.w-full { width: 100% !important; }
+.h-full { height: 100% !important; }
+
+// ---- 背景 ----
+.bg-white { background-color: #ffffff !important; }
+.bg-slate-50 { background-color: #f8fafc !important; }
+.bg-slate-100 { background-color: #f1f5f9 !important; }
+.bg-gradient-to-br { background-image: linear-gradient(135deg, var(--tw-gradient-stops)); }
+.from-indigo-500 { --tw-gradient-from: #6366f1; --tw-gradient-to: #6366f100; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.from-emerald-500 { --tw-gradient-from: #10b981; --tw-gradient-to: #10b98100; --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.to-purple-600 { --tw-gradient-to: #7c3aed; }
+.to-teal-600 { --tw-gradient-to: #0d9488; }
+.bg-emerald-500 { background-color: #10b981 !important; }
+.bg-indigo-500 { background-color: #6366f1 !important; }
+.bg-amber-500 { background-color: #f59e0b !important; }
+.bg-red-500 { background-color: #ef4444 !important; }
+
+// ---- 边框 & 圆角 ----
+.border-b { border-bottom-width: 1px; border-bottom-style: solid; }
+.border-t { border-top-width: 1px; border-top-style: solid; }
+.border-slate-200 { border-color: #e2e8f0 !important; }
+.border-slate-100 { border-color: #f1f5f9 !important; }
+.rounded-lg { border-radius: 8px !important; }
+.rounded-xl { border-radius: 12px !important; }
+.rounded-2xl { border-radius: 16px !important; }
+.rounded-full { border-radius: 9999px !important; }
+
+// ---- 阴影 ----
+.shadow-sm { box-shadow: 0 1px 2px 0 rgba(15, 23, 42, 0.05) !important; }
+.shadow-md { box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.1) !important; }
+.shadow-lg { box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.1) !important; }
+.hover\:shadow-md:hover { box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.1) !important; }
+.hover\:shadow-lg:hover { box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.1) !important; }
+.transition-shadow { transition: box-shadow 200ms ease-in-out; }
+
+// ---- 文字 ----
+.text-slate-800 { color: #1e293b !important; }
+.text-slate-700 { color: #334155 !important; }
+.text-slate-600 { color: #475569 !important; }
+.text-slate-500 { color: #64748b !important; }
+.text-slate-400 { color: #94a3b8 !important; }
+.text-sm { font-size: 14px !important; line-height: 1.25rem; }
+.text-xs { font-size: 12px !important; line-height: 1rem; }
+.text-xl { font-size: 20px !important; line-height: 1.25rem; }
+.text-2xl { font-size: 24px !important; line-height: 1.5rem; }
+.font-bold { font-weight: 700 !important; }
+.font-medium { font-weight: 500 !important; }
+.font-mono { font-family: var(--zg-font-mono) !important; }
+.text-indigo-500 { color: #6366f1 !important; }
+.text-indigo-600 { color: #4f46e5 !important; }
+.text-emerald-500 { color: #10b981 !important; }
+.text-emerald-600 { color: #059669 !important; }
+.text-amber-500 { color: #f59e0b !important; }
+.text-red-500 { color: #ef4444 !important; }
+.text-center { text-align: center !important; }
+.text-right { text-align: right !important; }
+.overflow-hidden { overflow: hidden !important; }
+.min-h-screen { min-height: 100vh !important; }
+
+// ---- Element Plus el-tag / el-button 上用 !important 覆盖默认 ----
+.\!bg-emerald-500 { background-color: #10b981 !important; }
+.\!bg-indigo-500 { background-color: #6366f1 !important; }
+.\!bg-amber-500 { background-color: #f59e0b !important; }
+.\!ml-2 { margin-left: 8px !important; }
+.\!my-2 { margin-top: 8px !important; margin-bottom: 8px !important; }

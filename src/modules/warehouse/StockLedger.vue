@@ -14,7 +14,7 @@
       </div>
       <div class="zg-wh-ledger__cta">
         <el-button @click="scanVisible = true"><el-icon><Refresh /></el-icon>扫码出入库</el-button>
-        <el-button type="primary"><el-icon><Plus /></el-icon>新建 SKU</el-button>
+        <el-button type="primary" @click="onNewSku"><el-icon><Plus /></el-icon>新建 SKU</el-button>
       </div>
     </header>
 
@@ -273,6 +273,7 @@ function exportCsv() {
   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
   ElMessage.success('CSV 已导出')
 }
+const onNewSku = () => ElMessage.success('功能开发中：新建 SKU')
 </script>
 
 <style lang="scss" scoped>

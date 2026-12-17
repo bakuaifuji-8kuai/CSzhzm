@@ -19,7 +19,7 @@
       <div class="zg-ct-detail__cta">
         <el-button plain><el-icon><Download /></el-icon>下载合同 PDF</el-button>
         <el-button plain><el-icon><Printer /></el-icon>打印</el-button>
-        <el-button type="primary"><el-icon><Edit /></el-icon>编辑合同</el-button>
+        <el-button type="primary" @click="onEditContract"><el-icon><Edit /></el-icon>编辑合同</el-button>
       </div>
     </header>
 
@@ -198,8 +198,8 @@
                 <div class="zg-ct-attach-card__meta">{{ att.size }} · {{ att.uploadTime }} · {{ att.uploader }}</div>
               </div>
               <div class="zg-ct-attach-card__actions">
-                <el-button link type="primary" size="small"><el-icon><Monitor /></el-icon>预览</el-button>
-                <el-button link type="primary" size="small"><el-icon><Download /></el-icon>下载</el-button>
+                <el-button link type="primary" size="small" @click="onPreviewAtt(att)"><el-icon><Monitor /></el-icon>预览</el-button>
+                <el-button link type="primary" size="small" @click="onDownloadAtt(att)"><el-icon><Download /></el-icon>下载</el-button>
               </div>
             </div>
           </div>
@@ -229,7 +229,7 @@
  */
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, Download, Edit, Printer, ArrowRight, Monitor, Document, Picture } from '@element-plus/icons-vue'
 
 const route = useRoute()
@@ -330,6 +330,15 @@ function typeTagType(typeKey: string): '' | 'info' | 'warning' | 'danger' | 'suc
   }
   return map[typeKey] || ''
 }
+
+/* ---- 按钮 stub ---- */
+function onEditContract() {
+  ElMessageBox.prompt('请输入合同备注', '编辑合同', {
+    confirmButtonText: '保存', cancelButtonText: '取消', inputValue: '合同条款调整',
+  }).then(({ value }) => { ElMessage.success('合同已保存：' + value) }).catch(() => {})
+}
+function onPreviewAtt(att) { ElMessage.info('功能开发中：预览 ' + att.name) }
+function onDownloadAtt(att) { ElMessage.success('附件已下载：' + att.name) }
 </script>
 
 <style scoped lang="scss">

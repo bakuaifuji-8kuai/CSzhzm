@@ -24,7 +24,7 @@
           <div class="zg-tab-content">
             <div class="zg-tab-toolbar">
               <span class="zg-tab-desc">面向一线运维处置，按故障规模 / 影响范围 / 处置紧迫性分级</span>
-              <el-button type="primary" size="default" :icon="Plus">新增规则</el-button>
+              <el-button type="primary" size="default" :icon="Plus" @click="onAddRule('leak')">新增规则</el-button>
             </div>
             <el-table :data="opsRules" stripe size="default" style="width: 100%">
               <el-table-column prop="code" label="级别代码" width="120">
@@ -101,7 +101,7 @@
               </el-table-column>
               <el-table-column label="操作" width="120" align="center" fixed="right">
                 <template #default="{ row }">
-                  <el-button link type="primary" size="small">编辑</el-button>
+                  <el-button link type="primary" size="small" @click="onEditRule(rule)">编辑</el-button>
                   <el-button link type="danger" size="small">删除</el-button>
                 </template>
               </el-table-column>
@@ -113,7 +113,7 @@
           <div class="zg-tab-content">
             <div class="zg-tab-toolbar">
               <span class="zg-tab-desc">面向技术系统对接推送，按事件类型 / 推送级别 / 接收方系统分级</span>
-              <el-button type="primary" size="default" :icon="Plus">新增规则</el-button>
+              <el-button type="primary" size="default" :icon="Plus" @click="onAddRule('leak')">新增规则</el-button>
             </div>
             <el-table :data="techRules" stripe size="default" style="width: 100%">
               <el-table-column prop="code" label="级别代码" width="120">
@@ -190,7 +190,7 @@
               </el-table-column>
               <el-table-column label="操作" width="120" align="center" fixed="right">
                 <template #default="{ row }">
-                  <el-button link type="primary" size="small">编辑</el-button>
+                  <el-button link type="primary" size="small" @click="onEditRule(rule)">编辑</el-button>
                   <el-button link type="danger" size="small">删除</el-button>
                 </template>
               </el-table-column>

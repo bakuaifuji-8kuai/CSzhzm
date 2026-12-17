@@ -13,7 +13,7 @@
         </div>
       </div>
       <div class="zg-wh-overview__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>登记 SKU</el-button>
+        <el-button type="primary" @click="onRegisterSku"><el-icon><Plus /></el-icon>登记 SKU</el-button>
         <el-button @click="exportCsv"><el-icon><Download /></el-icon>导出盘点</el-button>
       </div>
     </header>
@@ -113,7 +113,7 @@
           <el-tag :type="a.urgency === 'urgent' ? 'danger' : 'warning'" effect="dark" round size="small">{{ a.current }} / {{ Math.round(a.safetyStock) }}</el-tag>
           <span class="gap">缺口 {{ Math.round(a.safetyStock - a.current) }}</span>
           <span class="suggest">建议采购 <strong>{{ a.suggestQty }}</strong> 件</span>
-          <el-button size="small" type="primary" link>立即补货</el-button>
+          <el-button size="small" type="primary" link @click="onSuggestPurchase(a)">立即补货</el-button>
         </div>
       </div>
     </div>
@@ -298,6 +298,8 @@ function exportCsv() {
   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
   ElMessage.success('盘点 CSV 已导出')
 }
+const onRegisterSku = () => ElMessage.success('功能开发中：登记新 SKU')
+const onSuggestPurchase = (a) => ElMessage.success(`功能开发中：提交「${a.sku}」采购申请 ${a.suggestQty} 件`)
 </script>
 
 <style lang="scss" scoped>

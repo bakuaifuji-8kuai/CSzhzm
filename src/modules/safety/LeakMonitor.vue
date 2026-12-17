@@ -8,8 +8,8 @@
           <el-icon :size="22"><Warning /></el-icon>
         </div>
         <div class="zg-leakmon__copy">
-          <h1 class="zg-leakmon__title">双轨漏电监测</h1>
-          <p class="zg-leakmon__sub">单灯自带传感器 + 回路电流比对 · 双轨并行实时监测</p>
+          <h1 class="zg-leakmon__title">双回路漏电监测</h1>
+          <p class="zg-leakmon__sub">单灯自带传感器 + 回路电流比对 · 双回路并行实时监测</p>
         </div>
       </div>
       <div class="zg-leakmon__pulse">
@@ -155,7 +155,7 @@
             <el-option label="重要" value="重要" />
             <el-option label="一般" value="一般" />
           </el-select>
-          <el-button type="primary" size="small" :icon="Download">导出</el-button>
+          <el-button type="primary" size="small" :icon="Download" @click="onExportLeak">导出</el-button>
         </div>
       </div>
       <el-table :data="filteredAlarms" stripe size="default" style="width: 100%">
@@ -208,6 +208,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Warning, Cpu, Connection, Refresh, Download, CircleCheck, CircleClose } from "@element-plus/icons-vue"
 
 const alarmFilter = ref('')
@@ -247,6 +248,7 @@ const alarmList = ref([
 const filteredAlarms = computed(() => alarmFilter.value
   ? alarmList.value.filter(a => a.level === alarmFilter.value)
   : alarmList.value)
+function onExportLeak() { ElMessage.success('漏电监测数据已导出') }
 </script>
 
 <style scoped lang="scss">

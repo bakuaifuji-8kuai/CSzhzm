@@ -74,7 +74,7 @@
           size="default" style="width: 360px" />
       </div>
       <div class="zg-filterband__actions">
-        <el-button type="primary" :icon="Search">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="onQuery">查询</el-button>
         <el-button :icon="Download">导出</el-button>
       </div>
     </div>
@@ -141,6 +141,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Document, Connection, CircleCheck, Timer, Warning, ArrowDown, Search, Download } from "@element-plus/icons-vue"
 
 const dirFilter = ref('')
@@ -300,6 +301,7 @@ const avgLatency = computed(() => {
 })
 const p99Latency = computed(() => 1856)
 const failCount = computed(() => logList.value.filter(i => i.status === '失败').length)
+function onQuery() { ElMessage.success('12345 热线查询已应用筛选条件') }
 </script>
 
 <style scoped lang="scss">

@@ -13,7 +13,7 @@
           <el-icon :size="22"><Lightning /></el-icon>
         </div>
         <div class="zg-cabinet__copy">
-          <h1 class="zg-cabinet__title">馈电柜监测</h1>
+          <h1 class="zg-cabinet__title">配电箱监控</h1>
           <p class="zg-cabinet__sub">
             城市照明供电中枢 · 在役 {{ activeCabinetCount }} 台 ·
             离线 {{ offlineCabinetCount }} 台 · 累计链路 {{ totalCircuitCount }} 条

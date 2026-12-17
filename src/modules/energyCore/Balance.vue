@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Download">导出平衡报表</el-button>
+        <el-button type="primary" :icon="Download" @click="onExportBalance">导出平衡报表</el-button>
         <el-button :icon="Document">线损治理方案</el-button>
       </div>
     </header>
@@ -69,6 +69,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Coin, Download, Document, Connection, Box, TrendCharts, Warning } from "@element-plus/icons-vue"
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -153,6 +154,9 @@ const abnormalLoop = ref([
   { loop: 'L1-016', box: '先导路 1', mainMeter: 16800, subSum: 14680, loss: 2120, rate: 12.62, status: '待处置' },
   { loop: 'L3-020', box: '麓谷 3', mainMeter: 15600, subSum: 13680, loss: 1920, rate: 12.31, status: '处置中' }
 ])
+
+/* ---- 按钮 stub ---- */
+function onExportBalance() { ElMessage.success('平衡报表已生成，正在下载...') }
 </script>
 
 <style lang="scss" scoped>

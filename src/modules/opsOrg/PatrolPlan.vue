@@ -17,7 +17,7 @@
       <div class="zg-ops-patrolplan__cta">
         <el-button v-if="routeChanged" type="warning" :icon="Check" @click="saveRouteOrder">保存路线</el-button>
         <el-button v-if="routeChanged" :icon="Refresh" @click="revertRouteOrder">恢复原始顺序</el-button>
-        <el-button type="primary"><el-icon><Plus /></el-icon>新建计划</el-button>
+        <el-button type="primary" @click="onNewPlan"><el-icon><Plus /></el-icon>新建计划</el-button>
       </div>
     </header>
 
@@ -295,6 +295,7 @@ const rateClass = (v) => {
 const selectPlan = (p) => { activePlan.value = p }
 const onEdit = (p) => ElMessage.info(`编辑计划：${p.area}`)
 const onStart = (p) => ElMessage.success(`开始执行 ${p.area} 巡检`)
+const onNewPlan = () => ElMessage.success('功能开发中：新建巡检计划')
 
 // ===== Checklist =====
 const checklist = ref([

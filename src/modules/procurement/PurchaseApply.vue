@@ -14,7 +14,7 @@
         </div>
       </div>
       <div class="zg-pm-apply__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>新建申请</el-button>
+        <el-button type="primary" @click="onNewApply"><el-icon><Plus /></el-icon>新建申请</el-button>
         <el-button plain><el-icon><Download /></el-icon>导出</el-button>
       </div>
     </header>
@@ -65,7 +65,7 @@
               start-placeholder="开始日期" end-placeholder="结束日期" value-format="YYYY-MM-DD" />
           </div>
           <div class="zg-filter-item zg-filter-item--actions">
-            <el-button type="primary"><el-icon><Search /></el-icon>查询</el-button>
+            <el-button type="primary" @click="onQuery"><el-icon><Search /></el-icon>查询</el-button>
             <el-button @click="onReset"><el-icon><Refresh /></el-icon>重置</el-button>
           </div>
         </div>
@@ -100,8 +100,8 @@
           <el-table-column prop="createTime" label="创建时间" width="160" />
           <el-table-column label="操作" width="240" fixed="right">
             <template #default="{ row }">
-              <el-button v-if="row.statusKey === 'pending'" type="primary" link size="small">审批</el-button>
-              <el-button type="primary" link size="small">详情</el-button>
+              <el-button v-if="row.statusKey === 'pending'" type="primary" link size="small" @click="onApplyApprove(row)">审批</el-button>
+              <el-button type="primary" link size="small" @click="onApplyDetail(row)">详情</el-button>
               <el-button v-if="row.statusKey === 'approved'" type="success" link size="small">转采购订单</el-button>
               <el-button v-if="row.statusKey === 'draft'" link size="small">编辑</el-button>
             </template>
@@ -120,6 +120,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import {
   DocumentAdd, Plus, Download, Search, Refresh, User,
   List, Clock, CircleCheck, Warning
@@ -221,6 +222,10 @@ function onReset() {
   filters.dateRange = []
   activeTab.value = 'all'
 }
+const onNewApply = () => ElMessage.success('功能开发中：新建采购申请')
+const onQuery = () => ElMessage.success('采购申请查询已应用')
+const onApplyApprove = (row) => ElMessage.info(`功能开发中：审批「${row.applyNo}」`)
+const onApplyDetail = (row) => ElMessage.info(`功能开发中：查看「${row.applyNo}」详情`)
 </script>
 
 <style scoped lang="scss">

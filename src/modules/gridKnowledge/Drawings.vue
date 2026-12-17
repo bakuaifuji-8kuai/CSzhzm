@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="zg-drawings__cta">
-        <el-button type="primary"><el-icon><Upload /></el-icon><span>上传图纸</span></el-button>
+        <el-button type="primary" @click="onUploadDrawing"><el-icon><Upload /></el-icon><span>上传图纸</span></el-button>
         <el-button><el-icon><FolderAdd /></el-icon><span>新建目录</span></el-button>
       </div>
     </header>
@@ -82,9 +82,9 @@
         <el-table-column prop="uploader" label="上传人" width="90" align="center" />
         <el-table-column label="操作" width="200" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small"><el-icon><Monitor /></el-icon>预览</el-button>
-            <el-button link type="primary" size="small"><el-icon><Download /></el-icon>下载</el-button>
-            <el-button link type="primary" size="small"><el-icon><Clock /></el-icon>历史</el-button>
+            <el-button link type="primary" size="small" @click="onPreviewDrawing(row)"><el-icon><Monitor /></el-icon>预览</el-button>
+            <el-button link type="primary" size="small" @click="onDownloadDrawing(row)"><el-icon><Download /></el-icon>下载</el-button>
+            <el-button link type="primary" size="small" @click="onDrawingHistory(row)"><el-icon><Clock /></el-icon>历史</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -108,7 +108,7 @@
             </div>
           </div>
           <div class="zg-file-card__actions">
-            <el-button size="small" type="primary" round><el-icon><Monitor /></el-icon>在线预览</el-button>
+            <el-button size="small" type="primary" round @click="onPreviewDrawing(row)"><el-icon><Monitor /></el-icon>在线预览</el-button>
           </div>
         </div>
       </div>
@@ -133,7 +133,7 @@
         </div>
         <div class="zg-pdf-preview__actions">
           <el-button round><el-icon><Download /></el-icon>下载 PDF</el-button>
-          <el-button type="primary" round><el-icon><Printer /></el-icon>打印</el-button>
+          <el-button type="primary" round @click="onPrintDrawing"><el-icon><Printer /></el-icon>打印</el-button>
         </div>
       </div>
     </el-drawer>
@@ -142,6 +142,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Document, Upload, FolderAdd, Search, List, Grid, Monitor, Download, Clock, Printer } from "@element-plus/icons-vue"
 
 const filter = reactive({ type: '', keyword: '' })
@@ -196,6 +197,12 @@ function typeClass(t) {
   const map = { '电缆敷设': 'primary', '接地': 'success', '安装': 'info', '原理图': 'warning', '台账': 'amber', '接线': 'primary' }
   return map[t] || ''
 }
+
+const onUploadDrawing = () => { ElMessage.success('功能开发中：上传图纸文件') }
+const onPreviewDrawing = (row) => { previewFile.value = row; previewOpen.value = true }
+const onDownloadDrawing = (row) => { ElMessage.success(`开始下载「${row.name}」`) }
+const onDrawingHistory = (row) => { ElMessage.info(`功能开发中：查看「${row.name}」版本历史`) }
+const onPrintDrawing = () => { ElMessage.success('功能开发中：打印当前图纸') }
 </script>
 
 <style scoped lang="scss">

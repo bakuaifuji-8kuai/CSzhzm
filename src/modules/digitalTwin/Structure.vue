@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 数字孪生 · 灯杆构件级 3D 拆解
+  智光云枢 · 3D 可视化 · 灯杆部件 3D 拆解
   业务域：digitalTwin
   功能：纯 CSS 3D transforms 拆解单根智慧灯杆的 10 个构件，点击联动遥测详情
   @version 1.0.0
@@ -13,7 +13,7 @@
           <el-icon :size="20"><MagicStick /></el-icon>
         </div>
         <div class="zg-ts__copy">
-          <h1 class="zg-ts__title">数字孪生 · 灯杆构件级 3D 拆解</h1>
+          <h1 class="zg-ts__title">3D 可视化 · 灯杆部件 3D 拆解</h1>
           <p class="zg-ts__subtitle">
             先导路 #23 · YD-LG-023 · 岳麓区先导路与金星大道交叉口
           </p>

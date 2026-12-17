@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="TrendCharts">峰谷套利建议</el-button>
+        <el-button type="primary" :icon="TrendCharts" @click="onPeakValleySuggest">峰谷套利建议</el-button>
         <el-button :icon="Download">导出峰谷报表</el-button>
       </div>
     </header>
@@ -81,6 +81,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Coin, Download, TrendCharts, Connection, Timer } from "@element-plus/icons-vue"
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -157,6 +158,9 @@ const peakValleySave = computed(() => {
   const shift = billingDetail.value[0].kwh * 0.05
   return shift * (0.98 - 0.46)
 })
+
+/* ---- 按钮 stub ---- */
+function onPeakValleySuggest() { ElMessage.success('峰谷套利建议已生成') }
 </script>
 
 <style lang="scss" scoped>

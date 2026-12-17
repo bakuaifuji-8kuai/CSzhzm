@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Sunny">生成碳证书</el-button>
+        <el-button type="primary" :icon="Sunny" @click="onGenCarbonCert">生成碳证书</el-button>
         <el-button :icon="Download">碳资产报表</el-button>
       </div>
     </header>
@@ -68,6 +68,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Coin, Download, Sunny, Document, WindPower, Connection } from "@element-plus/icons-vue"
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -128,6 +129,9 @@ const equivalents = ref([
   { item: '标煤节约量', formula: '节电量 × 供电煤耗率', coef: '305 g/kWh', result: '2,087 吨', desc: '国家发改委公开数据' },
   { item: '家用轿车停驶等效', formula: '减碳量 ÷ 单车年排放', coef: '1.8 吨/辆·年', result: '2,208 辆', desc: '每辆小轿车年平均排放 1.8 吨 CO₂' }
 ])
+
+/* ---- 按钮 stub ---- */
+function onGenCarbonCert() { ElMessage.success('碳证书已生成，正在下载...') }
 </script>
 
 <style lang="scss" scoped>

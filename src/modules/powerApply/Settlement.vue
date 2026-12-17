@@ -20,7 +20,7 @@
           <el-option label="2026 年" value="2026" />
           <el-option label="2025 年" value="2025" />
         </el-select>
-        <el-button type="primary"><el-icon><Plus /></el-icon><span>创建结算单</span></el-button>
+        <el-button type="primary" @click="onCreateSettle"><el-icon><Plus /></el-icon><span>创建结算单</span></el-button>
       </div>
     </header>
 
@@ -118,9 +118,9 @@
         <el-table-column prop="invoiceDate" label="开票日期" width="120" />
         <el-table-column label="操作" width="180" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
-            <el-button link type="primary" size="small" :disabled="row.status === '已付清'">付款</el-button>
-            <el-button link type="primary" size="small">开票</el-button>
+            <el-button link type="primary" size="small" @click="onSettleDetail(row)">详情</el-button>
+            <el-button link type="primary" size="small" :disabled="row.status === '已付清'" @click="onSettlePay(row)">付款</el-button>
+            <el-button link type="primary" size="small" @click="onSettleInvoice(row)">开票</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -135,6 +135,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Coin, Plus, Search } from "@element-plus/icons-vue"
 
 const year = ref('2026')
@@ -188,6 +189,10 @@ function payColor(row) {
   if (pct === 0) return '#dc2626'
   return '#f59e0b'
 }
+const onCreateSettle = () => ElMessage.success('功能开发中：创建结算单')
+const onSettleDetail = (row) => ElMessage.info(`功能开发中：查看「${row.settlementNo}」详情`)
+const onSettlePay = (row) => ElMessage.success(`功能开发中：发起付款`)
+const onSettleInvoice = (row) => ElMessage.success(`功能开发中：「${row.settlementNo}」申请开票`)
 </script>
 
 <style scoped lang="scss">

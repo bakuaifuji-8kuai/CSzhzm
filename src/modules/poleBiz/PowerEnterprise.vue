@@ -234,6 +234,7 @@ const roleColor = (role) => ({
 const roleIcon = (role) => ({
   '管理员': '🔑', '经办人': '👷', '财务': '💰'
 }[role] || '👤')
+function onQuery() { ElMessage.success('用电企业查询已应用筛选条件') }
 </script>
 
 <template>
@@ -475,7 +476,7 @@ const roleIcon = (role) => ({
             <el-option label="已开" value="已开" />
             <el-option label="待开票" value="待开票" />
           </el-select>
-          <el-button type="primary" :icon="Search">查询</el-button>
+          <el-button type="primary" :icon="Search" @click="onQuery">查询</el-button>
           <el-button :icon="Refresh">重置</el-button>
           <el-button type="success" :icon="Download" @click="exportCSV">导出 Excel</el-button>
           <el-button v-if="downloadVisible" type="warning" :icon="Download" @click="exportCSV">↓ 再次下载</el-button>

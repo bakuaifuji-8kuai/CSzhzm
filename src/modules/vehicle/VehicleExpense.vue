@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="zg-vh-expense__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>登记费用</el-button>
+        <el-button type="primary" @click="onNewExpense"><el-icon><Plus /></el-icon>登记费用</el-button>
         <el-dropdown trigger="click">
           <el-button plain><el-icon><Download /></el-icon>导出</el-button>
           <template #dropdown>
@@ -132,7 +132,7 @@
           </el-table-column>
           <el-table-column label="操作" width="150" align="center" fixed="right">
             <template #default="{ row }">
-              <el-button type="primary" link size="small">查看</el-button>
+              <el-button type="primary" link size="small" @click="onDetail(row)">查看</el-button>
               <el-button link size="small">编辑</el-button>
               <el-button link size="small">凭证</el-button>
             </template>
@@ -156,7 +156,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Wallet, Plus, Download, Document, Files, Filter, Refresh, Link, Promotion, Tools, FirstAidKit, Ticket, Monitor, More } from '@element-plus/icons-vue'
 
 interface ExpenseRow {
@@ -265,6 +265,8 @@ function onReset() {
   filters.date = []; filters.plate = ''; filters.handler = ''; filters.contract = ''
   pager.page = 1; ElMessage.info('已重置')
 }
+function onNewExpense() { ElMessageBox.prompt('请输入费用类型', '登记车辆费用').then(() => {}).catch(() => {}) }
+function onDetail(row: any) { ElMessage.info(`查看费用详情：${row.expenseType || '-'}`) }
 </script>
 
 <style scoped lang="scss">

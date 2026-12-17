@@ -1,4 +1,4 @@
-<!--
+﻿<!--
   智光云枢 · 车辆管理 · 车辆台账
   车辆作为固定资产（资产类别=车辆），纳入统一资产账本
 -->
@@ -6,7 +6,7 @@
   <section class="zg-vh-ledger">
     <header class="zg-vh-ledger__head">
       <div class="zg-vh-ledger__headline">
-        <div class="zg-vh-ledger__sigil"><el-icon :size="22"><Truck /></el-icon></div>
+        <div class="zg-vh-ledger__sigil"><el-icon :size="22"><Promotion /></el-icon></div>
         <div class="zg-vh-ledger__copy">
           <h1 class="zg-vh-ledger__title">车辆台账</h1>
           <p class="zg-vh-ledger__sub">
@@ -17,9 +17,9 @@
         </div>
       </div>
       <div class="zg-vh-ledger__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>新增车辆登记</el-button>
+        <el-button type="primary" @click="onNewVehicle"><el-icon><Plus /></el-icon>新增车辆登记</el-button>
         <el-dropdown trigger="click">
-          <el-button plain><el-icon><Download /></el-icon>导出</el-button>
+          <el-button plain @click="onExport"><el-icon><Download /></el-icon>导出</el-button>
           <template #dropdown>
             <el-dropdown-menu>
               <el-dropdown-item><el-icon><Document /></el-icon>导出 Excel</el-dropdown-item>
@@ -139,9 +139,9 @@
           </el-table-column>
           <el-table-column label="操作" width="180" align="center" fixed="right">
             <template #default="{ row }">
-              <el-button type="primary" link size="small">详情</el-button>
-              <el-button link size="small">编辑</el-button>
-              <el-button link size="small" :disabled="row.statusKey === 'scrapped'">维保</el-button>
+              <el-button type="primary" link size="small" @click="onDetail(row)">详情</el-button>
+              <el-button link size="small" @click="onEdit(row)">编辑</el-button>
+              <el-button link size="small" :disabled="row.statusKey === 'scrapped'" @click="onMaintenance(row)">维保</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -159,7 +159,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Promotion, Plus, Download, Document, Files, Filter, Refresh, Search, Setting, List, TrendCharts } from '@element-plus/icons-vue'
 
 interface VehicleRow {
@@ -201,7 +201,7 @@ const MOCK_LIST: VehicleRow[] = [
 // 类型 Tab 配置
 // ============================================================
 const allTypes = [
-  { key: 'all',     label: '全部',    icon: Truck },
+  { key: 'all',     label: '全部',    icon: Promotion },
   { key: 'pickup',  label: '皮卡车',  icon: Promotion },
   { key: 'engineer',label: '工程车',  icon: Setting },
   { key: 'patrol',  label: '巡检车',  icon: List },
@@ -256,7 +256,7 @@ const kpiAgg = computed(() => {
   return { total, inUse, repairing, idle, totalAmount, inServiceRate }
 })
 const kpiCells = computed(() => [
-  { key: 'total',     label: '车辆总数', value: kpiAgg.value.total,       icon: Truck,          theme: '' },
+  { key: 'total',     label: '车辆总数', value: kpiAgg.value.total,       icon: Promotion,          theme: '' },
   { key: 'inUse',     label: '在用',     value: kpiAgg.value.inUse,       icon: TrendCharts,  theme: 'success' },
   { key: 'repairing', label: '维修中',   value: kpiAgg.value.repairing,   icon: Setting,      theme: 'warn' },
   { key: 'idle',      label: '闲置',     value: kpiAgg.value.idle,        icon: List,         theme: 'info' },
@@ -270,6 +270,18 @@ function onReset() {
   filters.plate = ''; filters.brand = ''; filters.dept = ''; filters.status = ''
   pager.page = 1; ElMessage.info('已重置')
 }
+function onNewVehicle() {
+  ElMessageBox.prompt('请输入车牌号', '新增车辆登记', {
+    inputPlaceholder: '如：湘A·12345',
+    confirmButtonText: '创建'
+  }).then(({ value }) => {
+    ElMessage.success(`车辆「${value}」已登记，完整表单功能开发中`)
+  }).catch(() => {})
+}
+function onExport() { ElMessage.success('车辆台账已导出 Excel') }
+function onDetail(row: VehicleRow) { ElMessage.info(`查看车辆详情 ${row.plate} · VIN ${row.vin}`) }
+function onEdit(row: VehicleRow) { ElMessageBox.prompt('请输入新车牌号', `编辑车辆 · ${row.plate}`, { inputValue: row.plate }).then(({ value }) => { row.plate = value; ElMessage.success('已更新') }).catch(() => {}) }
+function onMaintenance(row: VehicleRow) { ElMessage.success(`车辆 ${row.plate} 维保工单已发起`) }
 
 // 日期到期样式：60 天内黄色，30 天内红色，过期也是红色
 function expiryClass(dateStr: string) {

@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Monitor">新建巡检任务</el-button>
+        <el-button type="primary" :icon="Monitor" @click="onNewPatrolTask">新建巡检任务</el-button>
         <el-button :icon="Download">导出巡检报告</el-button>
       </div>
     </header>
@@ -48,9 +48,9 @@
         </el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">轨迹</el-button>
-            <el-button link type="primary" size="small">报告</el-button>
-            <el-button link type="primary" size="small">预警</el-button>
+            <el-button link type="primary" size="small" @click="onShowTrack(row)">轨迹</el-button>
+            <el-button link type="primary" size="small" @click="onShowReport(row)">报告</el-button>
+            <el-button link type="primary" size="small" @click="onShowWarn(row)">预警</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -105,6 +105,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Download, Monitor, List, Warning } from "@element-plus/icons-vue"
 
 const tasks = ref([
@@ -136,6 +137,16 @@ const warnList = ref([
   { location: '万家丽路高架下', type: 'LED 80W 第一代', years: 7, initLux: 200, currLux: 124, decay: 38 },
   { location: '先导路 K1+000 起点', type: 'LED 50W 第二代', years: 4, initLux: 130, currLux: 90, decay: 31 }
 ])
+
+/* ---- 按钮 stub ---- */
+function onNewPatrolTask() {
+  ElMessageBox.prompt('请输入巡检路线名称', '新建巡检任务', {
+    confirmButtonText: '创建', cancelButtonText: '取消', inputValue: '新巡检路线',
+  }).then(({ value }) => { ElMessage.success('已创建：' + value) }).catch(() => {})
+}
+function onShowTrack(row) { ElMessage.info('功能开发中：查看轨迹') }
+function onShowReport(row) { ElMessage.info('功能开发中：查看巡检报告') }
+function onShowWarn(row) { ElMessage.info('功能开发中：查看预警') }
 </script>
 
 <style lang="scss" scoped>

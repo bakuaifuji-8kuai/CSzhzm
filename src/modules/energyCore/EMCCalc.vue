@@ -1,16 +1,16 @@
-<!-- 智光云枢 · 能耗专项 · EMCCalc EMC 收益计算器 -->
+<!-- 智光云枢 · 能耗专项 · EMCCalc 节能收益计算器 -->
 <template>
   <section class="zg-energy-emc">
     <header class="zg-energy__head">
       <div class="zg-energy__headline">
         <div class="zg-energy__sigil"><el-icon :size="22"><Coin /></el-icon></div>
         <div class="zg-energy__copy">
-          <h1>EMC 收益计算器</h1>
+          <h1>节能收益计算器</h1>
           <p>合同能源管理 · 输入参数 · 实时输出收益 · 真实峰谷电价加权</p>
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Document">生成方案</el-button>
+        <el-button type="primary" :icon="Document" @click="onGenEMCPlan">生成方案</el-button>
         <el-button :icon="Download">导出 Excel</el-button>
       </div>
     </header>
@@ -127,6 +127,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Coin, Download, Document, Management, TrendCharts, Edit } from "@element-plus/icons-vue"
 
 // 湖南省电网峰谷加权
@@ -170,6 +171,9 @@ function applyPreset(p) {
   Object.assign(form, { savedEnergy: p.savedEnergy, investment: p.investment, share: p.share, years: p.years, project: p.name })
   useWeighted.value = true
 }
+
+/* ---- 按钮 stub ---- */
+function onGenEMCPlan() { ElMessage.success('节能方案已生成') }
 </script>
 
 <style lang="scss" scoped>

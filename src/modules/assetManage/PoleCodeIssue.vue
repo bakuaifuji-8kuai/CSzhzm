@@ -1,7 +1,7 @@
 <!--
-  智光云枢 · 资产维保 · 灯杆码批量出码
+  智光云枢 · 资产维保 · 灯杆码批量生成
   业务域：assetManage
-  功能：灯杆码批量出码流程（选区域→选灯杆→生成码→下载印刷文件）+ 灯杆码台账
+  功能：灯杆码批量生成流程（选区域→选灯杆→生成码→下载印刷文件）+ 灯杆码台账
 -->
 <template>
   <section class="zg-pole-code">
@@ -11,19 +11,19 @@
           <el-icon :size="22"><Postcard /></el-icon>
         </div>
         <div class="zg-pole-code__copy">
-          <h1 class="zg-pole-code__title">灯杆码批量出码</h1>
-          <p class="zg-pole-code__sub">GD 编号体系 · 区域筛选 · 批量出码印刷 · 台账管理</p>
+          <h1 class="zg-pole-code__title">灯杆码批量生成</h1>
+          <p class="zg-pole-code__sub">GD 编号体系 · 区域筛选 · 批量生成印刷 · 台账管理</p>
         </div>
       </div>
       <div class="zg-pole-code__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon><span>新建出码任务</span></el-button>
+        <el-button type="primary" @click="onNewTask"><el-icon><Plus /></el-icon><span>新建生成任务</span></el-button>
       </div>
     </header>
 
-    <!-- 批量出码流程卡 -->
+    <!-- 批量生成流程卡 -->
     <div class="zg-flow-card">
       <div class="zg-flow-card__head">
-        <h3 class="zg-flow-card__title">批量出码流程</h3>
+        <h3 class="zg-flow-card__title">批量生成流程</h3>
         <el-tag type="info" effect="plain">当前步骤 {{ currentStep }} / 4</el-tag>
       </div>
 
@@ -133,7 +133,7 @@
               <el-icon :size="32"><Files /></el-icon>
               <h4>批量印刷文件</h4>
               <p>PDF 格式 · A4 标签纸 · {{ selectedPoles.length }} 码</p>
-              <el-button type="primary" round>下载 PDF</el-button>
+              <el-button type="primary" round @click="onDownloadPdf(row)">下载 PDF</el-button>
             </div>
             <div class="zg-download-card">
               <el-icon :size="32"><Document /></el-icon>
@@ -159,9 +159,9 @@
           <el-input v-model="ledgerKeyword" placeholder="搜索 GD 编号 / 地址" clearable style="width: 260px">
             <template #prefix><el-icon><Search /></el-icon></template>
           </el-input>
-          <el-select v-model="filterIssue" placeholder="出码状态" style="width: 130px" clearable>
-            <el-option label="未出码" value="未出码" />
-            <el-option label="已出码" value="已出码" />
+          <el-select v-model="filterIssue" placeholder="生成状态" style="width: 130px" clearable>
+            <el-option label="未生成" value="未生成" />
+            <el-option label="已生成" value="已生成" />
           </el-select>
           <el-select v-model="filterInstall" placeholder="安装状态" style="width: 130px" clearable>
             <el-option label="未安装" value="未安装" />
@@ -177,9 +177,9 @@
           </template>
         </el-table-column>
         <el-table-column prop="address" label="地址/道路" min-width="200" show-overflow-tooltip />
-        <el-table-column label="出码状态" width="110" align="center">
+        <el-table-column label="生成状态" width="110" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.issueStatus === '已出码' ? 'success' : 'info'" size="small">{{ row.issueStatus }}</el-tag>
+            <el-tag :type="row.issueStatus === '已生成' ? 'success' : 'info'" size="small">{{ row.issueStatus }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="安装状态" width="110" align="center">
@@ -187,13 +187,13 @@
             <el-tag :type="row.installStatus === '已安装' ? 'success' : 'warning'" size="small">{{ row.installStatus }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="issueTime" label="出码时间" width="160" />
+        <el-table-column prop="issueTime" label="生成时间" width="160" />
         <el-table-column prop="installTime" label="安装时间" width="160" />
         <el-table-column prop="batchNo" label="批次号" width="160" />
         <el-table-column label="操作" width="120" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">查看</el-button>
-            <el-button link type="primary" size="small">打印</el-button>
+            <el-button link type="primary" size="small" @click="onCodeView(row)">查看</el-button>
+            <el-button link type="primary" size="small" @click="onCodePrint(row)">打印</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -203,6 +203,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Postcard, Plus, Location, Search, Files, Document, List } from "@element-plus/icons-vue"
 
 const currentStep = ref(1)
@@ -265,22 +266,22 @@ const ledgerKeyword = ref('')
 const filterIssue = ref('')
 const filterInstall = ref('')
 const ledger = ref([
-  { poleNo: 'GD-XD001', address: '先导路K0+020', issueStatus: '已出码', installStatus: '已安装', issueTime: '2026-08-15 10:30', installTime: '2026-08-18 14:20', batchNo: 'QR-20260815001' },
-  { poleNo: 'GD-XD002', address: '先导路K0+080', issueStatus: '已出码', installStatus: '已安装', issueTime: '2026-08-15 10:30', installTime: '2026-08-19 09:15', batchNo: 'QR-20260815001' },
-  { poleNo: 'GD-XD003', address: '先导路K0+150', issueStatus: '未出码', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' },
-  { poleNo: 'GD-LG001', address: '麓谷大道K0+100', issueStatus: '已出码', installStatus: '已安装', issueTime: '2026-09-10 09:00', installTime: '2026-09-12 16:30', batchNo: 'QR-20260910002' },
-  { poleNo: 'GD-LG002', address: '麓谷大道K0+200', issueStatus: '已出码', installStatus: '部分安装', issueTime: '2026-09-10 09:00', installTime: '2026-09-13 10:00', batchNo: 'QR-20260910002' },
-  { poleNo: 'GD-MX001', address: '梅溪湖环湖路K0+050', issueStatus: '已出码', installStatus: '已安装', issueTime: '2026-09-25 11:20', installTime: '2026-09-28 08:30', batchNo: 'QR-20260925003' },
-  { poleNo: 'GD-MX002', address: '梅溪湖环湖路K0+150', issueStatus: '未出码', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' },
-  { poleNo: 'GD-JX001', address: '金星大道K0+030', issueStatus: '已出码', installStatus: '已安装', issueTime: '2026-10-05 14:00', installTime: '2026-10-08 11:15', batchNo: 'QR-20261005004' },
-  { poleNo: 'GD-JX002', address: '金星大道K0+120', issueStatus: '未出码', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' },
-  { poleNo: 'GD-YL001', address: '岳麓大道K0+080', issueStatus: '已出码', installStatus: '已安装', issueTime: '2026-08-20 09:30', installTime: '2026-08-22 15:00', batchNo: 'QR-20260820005' },
-  { poleNo: 'GD-YL002', address: '岳麓大道K0+200', issueStatus: '已出码', installStatus: '已安装', issueTime: '2026-08-20 09:30', installTime: '2026-08-23 10:20', batchNo: 'QR-20260820005' },
-  { poleNo: 'GD-XJ001', address: '湘江路K0+050', issueStatus: '未出码', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' },
-  { poleNo: 'GD-TX001', address: '天心大道K0+100', issueStatus: '已出码', installStatus: '已安装', issueTime: '2026-10-15 10:00', installTime: '2026-10-18 09:45', batchNo: 'QR-20261015006' },
-  { poleNo: 'GD-TX002', address: '天心大道K0+250', issueStatus: '已出码', installStatus: '部分安装', issueTime: '2026-10-15 10:00', installTime: '2026-10-19 14:30', batchNo: 'QR-20261015006' },
-  { poleNo: 'GD-FR001', address: '芙蓉路K0+080', issueStatus: '已出码', installStatus: '已安装', issueTime: '2026-07-28 08:30', installTime: '2026-08-01 16:00', batchNo: 'QR-20260728007' },
-  { poleNo: 'GD-FR002', address: '芙蓉路K0+200', issueStatus: '未出码', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' }
+  { poleNo: 'GD-XD001', address: '先导路K0+020', issueStatus: '已生成', installStatus: '已安装', issueTime: '2026-08-15 10:30', installTime: '2026-08-18 14:20', batchNo: 'QR-20260815001' },
+  { poleNo: 'GD-XD002', address: '先导路K0+080', issueStatus: '已生成', installStatus: '已安装', issueTime: '2026-08-15 10:30', installTime: '2026-08-19 09:15', batchNo: 'QR-20260815001' },
+  { poleNo: 'GD-XD003', address: '先导路K0+150', issueStatus: '未生成', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' },
+  { poleNo: 'GD-LG001', address: '麓谷大道K0+100', issueStatus: '已生成', installStatus: '已安装', issueTime: '2026-09-10 09:00', installTime: '2026-09-12 16:30', batchNo: 'QR-20260910002' },
+  { poleNo: 'GD-LG002', address: '麓谷大道K0+200', issueStatus: '已生成', installStatus: '部分安装', issueTime: '2026-09-10 09:00', installTime: '2026-09-13 10:00', batchNo: 'QR-20260910002' },
+  { poleNo: 'GD-MX001', address: '梅溪湖环湖路K0+050', issueStatus: '已生成', installStatus: '已安装', issueTime: '2026-09-25 11:20', installTime: '2026-09-28 08:30', batchNo: 'QR-20260925003' },
+  { poleNo: 'GD-MX002', address: '梅溪湖环湖路K0+150', issueStatus: '未生成', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' },
+  { poleNo: 'GD-JX001', address: '金星大道K0+030', issueStatus: '已生成', installStatus: '已安装', issueTime: '2026-10-05 14:00', installTime: '2026-10-08 11:15', batchNo: 'QR-20261005004' },
+  { poleNo: 'GD-JX002', address: '金星大道K0+120', issueStatus: '未生成', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' },
+  { poleNo: 'GD-YL001', address: '岳麓大道K0+080', issueStatus: '已生成', installStatus: '已安装', issueTime: '2026-08-20 09:30', installTime: '2026-08-22 15:00', batchNo: 'QR-20260820005' },
+  { poleNo: 'GD-YL002', address: '岳麓大道K0+200', issueStatus: '已生成', installStatus: '已安装', issueTime: '2026-08-20 09:30', installTime: '2026-08-23 10:20', batchNo: 'QR-20260820005' },
+  { poleNo: 'GD-XJ001', address: '湘江路K0+050', issueStatus: '未生成', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' },
+  { poleNo: 'GD-TX001', address: '天心大道K0+100', issueStatus: '已生成', installStatus: '已安装', issueTime: '2026-10-15 10:00', installTime: '2026-10-18 09:45', batchNo: 'QR-20261015006' },
+  { poleNo: 'GD-TX002', address: '天心大道K0+250', issueStatus: '已生成', installStatus: '部分安装', issueTime: '2026-10-15 10:00', installTime: '2026-10-19 14:30', batchNo: 'QR-20261015006' },
+  { poleNo: 'GD-FR001', address: '芙蓉路K0+080', issueStatus: '已生成', installStatus: '已安装', issueTime: '2026-07-28 08:30', installTime: '2026-08-01 16:00', batchNo: 'QR-20260728007' },
+  { poleNo: 'GD-FR002', address: '芙蓉路K0+200', issueStatus: '未生成', installStatus: '未安装', issueTime: '-', installTime: '-', batchNo: '-' }
 ])
 
 const filteredLedger = computed(() => {
@@ -294,6 +295,12 @@ const filteredLedger = computed(() => {
 
 function nextStep() { if (currentStep.value < 4) currentStep.value++ }
 function prevStep() { if (currentStep.value > 1) currentStep.value-- }
+function onNewTask() { ElMessageBox.prompt('请输入生成任务名称', '新建生成任务').then(() => {}).catch(() => {}) }
+function onDownloadPdf() { ElMessage.success('PDF 已生成，正在下载...') }
+
+/* ---- 按钮 stub ---- */
+function onCodeView(row) { ElMessage.info('功能开发中：查看 ' + row.batchNo) }
+function onCodePrint(row) { ElMessage.info('功能开发中：打印 ' + row.batchNo) }
 </script>
 
 <style scoped lang="scss">

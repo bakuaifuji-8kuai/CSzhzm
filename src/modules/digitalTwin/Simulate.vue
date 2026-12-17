@@ -5,7 +5,7 @@
       <div class="zg-ts__brand">
         <el-icon :size="22" color="var(--brand-color)"><Connection /></el-icon>
         <div>
-          <h1>数字孪生 · 光照推演模拟器</h1>
+          <h1>3D 可视化 · 光照推演模拟器</h1>
           <span class="zg-ts__sub">{{ segment.name }} · {{ segment.length }}m · {{ segment.lamps }} 灯杆 · {{ segment.buildings }} 建筑</span>
         </div>
       </div>
@@ -231,7 +231,7 @@
       </div>
       <div class="zg-ts__tl-info">
         <span class="zg-ts__tl-time">{{ formatTime(time) }}</span>
-        <span class="zg-ts__tl-amp">{{ isDay ? '☀ 昼' : '🌙 夜' }} · 照度 {{ lux }} lux</span>
+        <span class="zg-ts__tl-amp">{{ isDay ? '☀ 昼' : '🌙 夜' }} · 亮度 {{ lux }} lux</span>
         <span class="zg-ts__tl-power">开灯 {{ lampCount }} / 30 · 功率 {{ round(currentPower, 0) }} W</span>
       </div>
     </footer>
@@ -287,7 +287,7 @@ const presetPlans = [
   },
   {
     key: 'b', title: '舒适模式', mode: '光感优先', tagType: 'warning',
-    openTime: '18:30', closeTime: '05:30', brightness: 100, desc: '照度保底 20lux',
+    openTime: '18:30', closeTime: '05:30', brightness: 100, desc: '亮度保底 20lux',
     annualKwh: 19260, annualCost: 15408, saveRate: 7, comfort: 9, alarm: 2,
     openHour: 18.5, closeHour: 5.5, brightnessLevel: 1.0
   },
@@ -530,7 +530,7 @@ const annualSave = computed(() => {
 })
 
 const kpis = computed(() => [
-  { key: 'lux',   label: '当前平均照度', value: lux.value,   unit: 'lux',  color: '#5b8def', trend: isDay.value ? 'up' : 'down', trendText: isDay.value ? '日照充足' : '人工补光' },
+  { key: 'lux',   label: '当前平均亮度', value: lux.value,   unit: 'lux',  color: '#5b8def', trend: isDay.value ? 'up' : 'down', trendText: isDay.value ? '日照充足' : '人工补光' },
   { key: 'lamp',  label: '需开灯杆数',   value: lampCount.value, unit: '根', color: '#f59e0b', trend: 'flat', trendText: `/ ${segment.value.lamps}` },
   { key: 'power', label: '预估实时能耗', value: round(currentPower.value, 0), unit: 'W', color: '#10b981', trend: lampRatio.value > 0.5 ? 'up' : 'down', trendText: `亮度 ${Math.round(brightnessFactor.value*100)}%` },
   { key: 'save',  label: '年度节能',     value: annualSave.value, unit: '万元', color: '#a855f7', trend: 'up', trendText: `节能率 ${presetPlans.find(x=>x.key===activePlan.value)?.saveRate || 0}%` }

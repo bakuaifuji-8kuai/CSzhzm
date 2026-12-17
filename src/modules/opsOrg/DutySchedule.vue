@@ -1,160 +1,89 @@
-<!--
-  智光云枢 · 运维组织 · 值班表（DutySchedule）
--->
+<!-- 智光云枢 · 运维组织 · 值班排班表 -->
 <template>
-  <section class="zg-duty">
-    <!-- 顶部 -->
-    <header class="zg-duty__head">
-      <div class="zg-duty__headline">
-        <div class="zg-duty__sigil"><el-icon :size="22"><Calendar /></el-icon></div>
-        <div class="zg-duty__copy">
-          <h1 class="zg-duty__title">值班排班表</h1>
-          <p class="zg-duty__sub">{{ currentMonthLabel }} · 运维部三班轮值 · 含领导值周</p>
-        </div>
+  <div class="duty-schedule">
+    <div class="top-bar">
+      <div>
+        <h2>值班排班表</h2>
+        <p class="top-bar__sub">日历排班 · 换班审批 · 冲突检测 · 导出 PDF</p>
       </div>
-      <div class="zg-duty__cta">
-        <el-date-picker
-          v-model="selectedMonth"
-          type="month"
-          placeholder="选择月份"
-          value-format="YYYY-MM"
-          size="default"
-        />
-        <el-radio-group v-model="viewMode" size="default">
-          <el-radio-button value="week">本周</el-radio-button>
-          <el-radio-button value="month">本月</el-radio-button>
+      <div class="top-bar__right">
+        <el-radio-group v-model="viewMode">
+          <el-radio-button value="week">周视图</el-radio-button>
+          <el-radio-button value="day">日视图</el-radio-button>
         </el-radio-group>
-        <el-button type="primary" :icon="Plus" @click="openScheduleDialog">调整排班</el-button>
+        <el-button :disabled="!canPrev" @click="prevWeek">← 上一周</el-button>
+        <el-button :disabled="!canNext" @click="nextWeek">下一周 →</el-button>
+        <el-button type="primary" @click="exportPdf">📄 导出 PDF</el-button>
       </div>
-    </header>
+    </div>
 
-    <!-- KPI 指标卡 -->
-    <div class="zg-duty__kpis">
-      <div class="cell cell--primary">
-        <div class="cell__icon"><el-icon :size="20"><User /></el-icon></div>
-        <div class="cell__body">
-          <span class="num">{{ todayCount }}</span>
-          <span class="lbl">今日值班人数</span>
+    <!-- 周视图 -->
+    <div v-if="viewMode === 'week'" class="week-wrap">
+      <div class="week-header">
+        <div class="shift-cell shift-cell--empty"></div>
+        <div v-for="d in weekDays" :key="d.dateStr" class="day-cell" :class="{ 'day-cell--today': d.isToday }">
+          <div class="day-cell__weekday">{{ d.weekday }}</div>
+          <div class="day-cell__date">{{ d.dateStr.slice(5) }}</div>
         </div>
       </div>
-      <div class="cell cell--warning">
-        <div class="cell__icon"><el-icon :size="20"><Cpu /></el-icon></div>
-        <div class="cell__body">
-          <span class="num">{{ todayChief }}</span>
-          <span class="lbl">今日值班班长</span>
-        </div>
-      </div>
-      <div class="cell cell--success">
-        <div class="cell__icon"><el-icon :size="20"><CircleCheck /></el-icon></div>
-        <div class="cell__body">
-          <span class="num">{{ monthAttendance }}</span>
-          <span class="lbl">本月出勤人次</span>
-        </div>
-      </div>
-      <div class="cell cell--danger">
-        <div class="cell__icon"><el-icon :size="20"><Warning /></el-icon></div>
-        <div class="cell__body">
-          <span class="num">{{ monthSub }}</span>
-          <span class="lbl">请假 / 代班人次</span>
+
+      <div v-for="team in teamRows" :key="team.id" class="week-row">
+        <div class="team-label">{{ team.name }}</div>
+        <div v-for="d in weekDays" :key="team.id + '-' + d.dateStr" class="day-shift-cell">
+          <div
+            v-for="sh in shiftsPerDay(team.id, d.dateStr)"
+            :key="sh.shift"
+            class="shift-block"
+            :class="'shift-block--' + shiftClass(sh.shift)"
+          >
+            <div class="shift-block__top">
+              <span class="shift-block__name">{{ sh.shift }}</span>
+              <el-dropdown trigger="click" @command="(cmd) => onShiftCmd(cmd, sh)">
+                <span class="shift-block__more">⋮</span>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="edit">调整值班人</el-dropdown-item>
+                    <el-dropdown-item command="swap">申请换班</el-dropdown-item>
+                    <el-dropdown-item command="delete">删除班次</el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+            <div class="shift-block__avatars">
+              <template v-for="sid in sh.staffIds" :key="sid">
+                <div
+                  class="staff-badge"
+                  :style="{ background: getStaffById(sid)?.color }"
+                  :title="getStaffById(sid)?.name"
+                >{{ getStaffById(sid)?.name?.slice(0, 1) }}</div>
+              </template>
+              <span v-if="sh.staffIds.length === 0" class="no-duty">—</span>
+            </div>
+            <div class="shift-block__backup" v-if="sh.backupIds?.length">
+              备: <span v-for="bid in sh.backupIds" :key="bid">{{ getStaffById(bid)?.name }}</span>
+            </div>
+          </div>
+          <!-- 冲突标记 -->
+          <div v-if="hasConflict(team.id, d.dateStr)" class="conflict-badge" title="同一人此日被排两班以上">⚠️ 冲突</div>
         </div>
       </div>
     </div>
 
-    <!-- 日历主体 -->
-    <div class="zg-duty__main">
-      <div class="zg-duty__calendar">
-        <div class="cal-head">
-          <el-button :icon="ArrowLeft" circle size="small" @click="shiftMonth(-1)" />
-          <span class="cal-title">{{ selectedMonthLabel }}</span>
-          <el-button :icon="ArrowRight" circle size="small" @click="shiftMonth(1)" />
-          <span class="cal-legend">
-            <span class="lg"><i class="lg-dot lg-day"></i>白班</span>
-            <span class="lg"><i class="lg-dot lg-night"></i>夜班</span>
-            <span class="lg"><i class="lg-dot lg-chief"></i>班长</span>
-            <span class="lg"><i class="lg-dot lg-lead"></i>领导值周</span>
-            <span class="lg"><i class="lg-dot lg-leave"></i>请假</span>
-            <span class="lg"><i class="lg-dot lg-bak"></i>备班</span>
-          </span>
-        </div>
-
-        <!-- 周视图 -->
-        <div v-if="viewMode === 'week'" class="cal-week">
-          <div class="week-days">
-            <div v-for="d in weekDays" :key="d.day" class="week-cell" :class="{ today: d.isToday, weekend: d.weekend }">
-              <div class="week-cell__head">
-                <span class="weekday">{{ d.weekday }}</span>
-                <span class="weekdate">{{ d.month }}/{{ d.day }}</span>
-              </div>
-              <div class="week-cell__lead" v-if="d.leadOn">
-                <el-tag size="small" type="danger" effect="light">
-                  <el-icon :size="12"><User /></el-icon>{{ d.leadOn }} 值周
-                </el-tag>
-              </div>
-              <div class="shift shift--day">
-                <div class="shift__label">☀️ 白班</div>
-                <div class="shift__people">
-                  <div
-                    v-for="p in d.dayShift"
-                    :key="p.name"
-                    class="person-chip"
-                    :class="{ chief: p.isChief, leave: p.status === 'leave', sub: p.status === 'sub', backup: p.status === 'backup' }"
-                  >
-                    {{ p.name }}
-                    <span v-if="p.isChief" class="chief-badge">★</span>
-                    <span v-if="p.status === 'leave'" class="tag-leave">请假</span>
-                    <span v-if="p.status === 'sub'" class="tag-sub">代</span>
-                    <span v-if="p.status === 'backup'" class="tag-bak">备</span>
-                  </div>
-                </div>
-              </div>
-              <div class="shift shift--night">
-                <div class="shift__label">🌙 夜班</div>
-                <div class="shift__people">
-                  <div
-                    v-for="p in d.nightShift"
-                    :key="p.name"
-                    class="person-chip"
-                    :class="{ chief: p.isChief, leave: p.status === 'leave', sub: p.status === 'sub', backup: p.status === 'backup' }"
-                  >
-                    {{ p.name }}
-                    <span v-if="p.isChief" class="chief-badge">★</span>
-                    <span v-if="p.status === 'leave'" class="tag-leave">请假</span>
-                    <span v-if="p.status === 'sub'" class="tag-sub">代</span>
-                    <span v-if="p.status === 'backup'" class="tag-bak">备</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 月视图 -->
-        <div v-else class="cal-month">
-          <div class="month-grid">
-            <div class="month-grid__head">
-              <span v-for="w in ['一','二','三','四','五','六','日']" :key="w" class="weekname">{{ w }}</span>
-            </div>
-            <div class="month-grid__body">
-              <div
-                v-for="(cell, idx) in monthCells"
-                :key="idx"
-                class="month-cell"
-                :class="{ 'other-month': !cell.inMonth, today: cell.isToday, weekend: cell.weekend }"
-              >
-                <div class="month-cell__date">{{ cell.day }}</div>
-                <div class="month-cell__lead" v-if="cell.leadOn">
-                  <el-icon :size="10"><User /></el-icon>{{ cell.leadOn }}
-                </div>
-                <div class="month-cell__shifts" v-if="cell.inMonth">
-                  <div class="ms ms--day">
-                    <span class="ms-dot"></span>
-                    <span class="ms-text">{{ cell.dayShift?.map(p => p.name + (p.isChief ? '★' : '')).join('·') || '—' }}</span>
-                  </div>
-                  <div class="ms ms--night">
-                    <span class="ms-dot"></span>
-                    <span class="ms-text">{{ cell.nightShift?.map(p => p.name + (p.isChief ? '★' : '')).join('·') || '—' }}</span>
-                  </div>
-                </div>
+    <!-- 日视图 -->
+    <div v-else class="day-wrap">
+      <el-date-picker v-model="dayDate" type="date" value-format="YYYY-MM-DD" style="margin-bottom:12px" />
+      <div class="day-detail">
+        <div class="day-detail__col day-detail__col--shift">
+          <div v-for="sh in shiftTypes" :key="sh" class="shift-block-large" :class="'shift-block-large--' + shiftClass(sh)">
+            <div class="shift-block-large__title">{{ sh }}</div>
+            <div class="shift-block-large__crew">
+              <div v-for="t in teamRows" :key="t.id + sh" class="team-duty">
+                <span class="team-duty__name">{{ t.name }}：</span>
+                <template v-for="sid in getStaffOnShift(t.id, dayDate, sh).staffIds" :key="sid">
+                  <div class="staff-badge" :style="{ background: getStaffById(sid)?.color }">{{ getStaffById(sid)?.name?.slice(0, 1) }}</div>
+                  <span class="staff-name-inline">{{ getStaffById(sid)?.name }}</span>
+                </template>
+                <span v-if="getStaffOnShift(t.id, dayDate, sh).staffIds.length === 0" class="muted">未排</span>
               </div>
             </div>
           </div>
@@ -162,477 +91,310 @@
       </div>
     </div>
 
-    <!-- 底部值班人员列表 -->
-    <div class="zg-duty__table">
-      <div class="zg-duty__tablehead">
-        <div class="zg-duty__ttitle">
-          <el-icon :size="18"><Tickets /></el-icon>
-          <span>本月值班明细 · {{ dutyTableData.length }} 条</span>
-        </div>
-        <div class="zg-duty__tactions">
-          <el-select v-model="tableShiftFilter" placeholder="班次" clearable size="default" style="width:130px">
-            <el-option label="白班" value="day" />
-            <el-option label="夜班" value="night" />
-          </el-select>
-          <el-select v-model="tableStatusFilter" placeholder="状态" clearable size="default" style="width:130px">
-            <el-option label="正常" value="normal" />
-            <el-option label="请假" value="leave" />
-            <el-option label="代班" value="sub" />
-            <el-option label="备班" value="backup" />
-          </el-select>
-        </div>
+    <!-- 换班申请 -->
+    <div class="card">
+      <div class="card__title">🔄 换班申请</div>
+      <div class="card__toolbar">
+        <el-button type="primary" @click="openSwap">+ 发起换班</el-button>
       </div>
-
-      <el-table :data="filteredDutyTable" stripe height="calc(100% - 120px)">
-        <el-table-column prop="date" label="日期" width="110" />
-        <el-table-column label="星期" width="80">
-          <template #default="{ row }">{{ row.weekday }}</template>
-        </el-table-column>
-        <el-table-column label="班次" width="100">
+      <el-table :data="swapList" border stripe>
+        <el-table-column label="申请" width="120">
           <template #default="{ row }">
-            <el-tag :type="row.shift === 'day' ? 'warning' : 'info'" effect="light" size="small">
-              {{ row.shift === 'day' ? '☀️ 白班' : '🌙 夜班' }}
+            <span class="staff-dot" :style="{ background: getStaffById(row.from)?.color }"></span>
+            {{ getStaffById(row.from)?.name }}
+          </template>
+        </el-table-column>
+        <el-table-column label="↔" width="40" align="center">↔</el-table-column>
+        <el-table-column label="换给谁" width="120">
+          <template #default="{ row }">
+            <span class="staff-dot" :style="{ background: getStaffById(row.to)?.color }"></span>
+            {{ getStaffById(row.to)?.name }}
+          </template>
+        </el-table-column>
+        <el-table-column label="日期" prop="date" width="120" />
+        <el-table-column label="班次" prop="shift" width="100" />
+        <el-table-column label="原因" prop="reason" min-width="160" />
+        <el-table-column label="状态" width="120">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 'approved' ? 'success' : row.status === 'rejected' ? 'danger' : 'warning'" size="small" effect="dark">
+              {{ { approved: '已批准', rejected: '已驳回', pending: '待审批' }[row.status] }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="班长" width="100">
+        <el-table-column label="审批" width="160" fixed="right">
           <template #default="{ row }">
-            <span v-if="row.isChief" class="chief-mark">★ {{ row.person }}</span>
-            <span v-else class="sub-person">{{ row.person }}</span>
+            <el-button v-if="row.status === 'pending'" link type="success" size="small" @click="approveSwap(row)">批准</el-button>
+            <el-button v-if="row.status === 'pending'" link type="danger" size="small" @click="rejectSwap(row)">驳回</el-button>
           </template>
         </el-table-column>
-        <el-table-column label="班组" width="140">
-          <template #default="{ row }">
-            <el-tag size="small" effect="plain">{{ row.team }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="phone" label="联系电话" width="130" />
-        <el-table-column label="状态" width="100">
-          <template #default="{ row }">
-            <span class="statuschip" :class="'statuschip--' + row.status">
-              <span class="statusdot"></span>{{ statusText(row.status) }}
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="160" />
       </el-table>
     </div>
 
-    <!-- 调整排班抽屉 -->
-    <el-drawer v-model="drawerOpen" title="调整值班排班" direction="rtl" size="480px">
-      <el-form :model="form" label-width="90px">
+    <!-- 新增 / 换班 Dialog -->
+    <el-dialog v-model="swapVisible" title="发起换班申请" width="420px">
+      <el-form :model="swapForm" label-width="80px">
+        <el-form-item label="申请人">
+          <el-select v-model="swapForm.from" style="width:100%">
+            <el-option v-for="s in staff" :key="s.id" :label="s.name" :value="s.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="换给">
+          <el-select v-model="swapForm.to" style="width:100%">
+            <el-option v-for="s in staff" :key="s.id" :label="s.name" :value="s.id" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="日期">
-          <el-date-picker v-model="form.date" type="date" value-format="YYYY-MM-DD" style="width:100%" />
+          <el-date-picker v-model="swapForm.date" type="date" value-format="YYYY-MM-DD" style="width:100%" />
         </el-form-item>
         <el-form-item label="班次">
-          <el-select v-model="form.shift" style="width:100%">
-            <el-option label="白班" value="day" />
-            <el-option label="夜班" value="night" />
+          <el-select v-model="swapForm.shift" style="width:100%">
+            <el-option v-for="s in shiftTypes" :key="s" :label="s" :value="s" />
           </el-select>
         </el-form-item>
-        <el-form-item label="人员">
-          <el-select v-model="form.person" placeholder="选择人员" filterable style="width:100%">
-            <el-option v-for="p in allPersonnel" :key="p.name" :label="p.name + ' (' + p.team + ')'" :value="p.name" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="状态">
-          <el-select v-model="form.status" style="width:100%">
-            <el-option label="正常值班" value="normal" />
-            <el-option label="请假" value="leave" />
-            <el-option label="代班" value="sub" />
-            <el-option label="备班" value="backup" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="是否班长">
-          <el-switch v-model="form.isChief" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="如：病假、年假、替班原因等" />
+        <el-form-item label="原因">
+          <el-input v-model="swapForm.reason" type="textarea" :rows="2" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="drawerOpen = false">取消</el-button>
-        <el-button type="primary" @click="commitSchedule">保存</el-button>
+        <el-button @click="swapVisible = false">取消</el-button>
+        <el-button type="primary" @click="submitSwap">提交申请</el-button>
       </template>
-    </el-drawer>
-  </section>
+    </el-dialog>
+  </div>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+// 智光云枢 · 运维组织 · DutySchedule
+import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Calendar, Plus, ArrowLeft, ArrowRight, User, Cpu, CircleCheck, Warning, Tickets } from '@element-plus/icons-vue'
-import { staff } from '@/shared/stores/opsOrgStore'
+import { staff, dutySchedule, dutySwapRequests } from '@/shared/stores/opsOrgStore.js'
 
-// ============ 基础状态 ============
-const now = new Date()
-const selectedMonth = ref(now.toISOString().slice(0, 7)) // YYYY-MM
 const viewMode = ref('week')
-const drawerOpen = ref(false)
+const dayDate = ref(new Date().toISOString().slice(0, 10))
+const weekOffset = ref(0)
 
-const selectedMonthLabel = computed(() => {
-  const [y, m] = selectedMonth.value.split('-').map(Number)
-  return `${y} 年 ${m} 月`
-})
-const shiftMonth = (delta) => {
-  const [y, m] = selectedMonth.value.split('-').map(Number)
-  const d = new Date(y, m - 1 + delta, 1)
-  selectedMonth.value = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+const shiftTypes = ['早班', '中班', '晚班', '应急班']
+const shiftColors = {
+  '早班': 'morning',
+  '中班': 'midday',
+  '晚班': 'evening',
+  '应急班': 'emergency'
 }
 
-// ============ 值班人员池（来自 OrgChart 的 team-1/team-2/team-3） ============
-const teamMap = { 'team-1': '一分队', 'team-2': '二分队', 'team-3': '隧道专项组', 'mgmt': '管理层' }
-const allPersonnel = computed(() => {
-  return staff
-    .filter((s) => !['engineer', 'team_leader', 'manager', 'director', 'ceo'].includes(s.leadLevel) || s.teamId !== 'mgmt' || true)
-    .map((s) => ({ name: s.name, team: teamMap[s.teamId] || '运维部' }))
-})
+const swapVisible = ref(false)
+const swapForm = reactive({ from: null, to: null, date: '', shift: '早班', reason: '' })
 
-// ============ 领导值周表（本月固定排） ============
-// 每 4 天轮一次：陈经理 → 李副总 → 王总 → 陈经理...
-const getLeadForDate = (dateStr) => {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  const dayOfYear = Math.floor((new Date(y, m - 1, d) - new Date(y, 0, 0)) / 86400000)
-  const cycle = dayOfYear % 4
-  return ['陈经理', '李副总', '王总', '陈经理'][cycle]
-}
-
-// ============ 生成每日值班数据（月视图用） ============
-const generateMonthSchedule = () => {
-  const [y, m] = selectedMonth.value.split('-').map(Number)
-  const firstDay = new Date(y, m - 1, 1)
-  const daysInMonth = new Date(y, m, 0).getDate()
-  const startWeekDay = (firstDay.getDay() + 6) % 7 // 周一=0
-
-  const team1 = staff.filter((s) => s.teamId === 'team-1')
-  const team2 = staff.filter((s) => s.teamId === 'team-2')
-  const team3 = staff.filter((s) => s.teamId === 'team-3')
-  const engineers = staff.filter((s) => s.leadLevel === 'engineer')
-  const chiefs = staff.filter((s) => s.leadLevel === 'team_leader')
-
-  const cells = []
-  // 前置填充
-  const prevMonthDays = new Date(y, m - 1, 0).getDate()
-  for (let i = startWeekDay - 1; i >= 0; i--) {
-    cells.push({
-      day: prevMonthDays - i, inMonth: false,
-      date: `${y}-${String(m - 1).padStart(2, '0')}-${String(prevMonthDays - i).padStart(2, '0')}`,
-      month: m - 1, leadOn: null
-    })
-  }
-
-  // 本月每天
-  const todayStr = now.toISOString().slice(0, 10)
-  for (let d = 1; d <= daysInMonth; d++) {
-    const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-    const dow = new Date(y, m - 1, d).getDay()
-    const weekend = dow === 0 || dow === 6
-    const leadOn = getLeadForDate(dateStr)
-
-    // 白班 2 人 + 夜班 2 人，班长轮流
-    const chiefIdx = d % 3
-    const dayChief = chiefs[chiefIdx % chiefs.length]
-    const nightChief = chiefs[(chiefIdx + 1) % chiefs.length]
-
-    const eIdx = d % engineers.length
-    const dayShift = [
-      { name: dayChief.name, isChief: true, status: 'normal' },
-      { name: engineers[eIdx].name, isChief: false, status: d === 15 ? 'leave' : d === 22 ? 'backup' : 'normal' }
-    ]
-    const nightShift = [
-      { name: nightChief.name, isChief: true, status: d === 8 ? 'sub' : 'normal' },
-      { name: engineers[(eIdx + 3) % engineers.length].name, isChief: false, status: 'normal' }
-    ]
-
-    cells.push({
-      day: d, inMonth: true, date: dateStr, month: m,
-      isToday: dateStr === todayStr, weekend,
-      leadOn, dayShift, nightShift
-    })
-  }
-
-  return cells
-}
-
-const monthCells = computed(() => generateMonthSchedule())
-
-// 补足月视图最后一周
-watch(monthCells, () => {})
-
-// ============ 周视图数据 ============
+// 计算本周的日期范围
 const weekDays = computed(() => {
   const today = new Date()
-  const result = []
+  const dayOfWeek = today.getDay() || 7 // 周一=1
+  const monday = new Date(today.getTime() - (dayOfWeek - 1) * 86400000 + weekOffset.value * 7 * 86400000)
+  const days = []
+  const weekdays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
   for (let i = 0; i < 7; i++) {
-    const d = new Date(today)
-    d.setDate(today.getDate() - today.getDay() + 1 + i)
-    const dateStr = d.toISOString().slice(0, 10)
-    const cell = monthCells.value.find((c) => c.date === dateStr && c.inMonth)
-    result.push({
-      day: d.getDate(),
-      month: d.getMonth() + 1,
-      weekday: ['一', '二', '三', '四', '五', '六', '日'][i],
-      weekend: i >= 5,
-      isToday: dateStr === today.toISOString().slice(0, 10),
-      date: dateStr,
-      leadOn: cell?.leadOn,
-      dayShift: cell?.dayShift || [],
-      nightShift: cell?.nightShift || []
+    const d = new Date(monday.getTime() + i * 86400000)
+    days.push({
+      dateStr: d.toISOString().slice(0, 10),
+      weekday: weekdays[i],
+      isToday: d.toISOString().slice(0, 10) === today.toISOString().slice(0, 10)
     })
   }
-  return result
+  return days
 })
 
-// ============ KPI ============
-const todayStr = now.toISOString().slice(0, 10)
-const todayCell = computed(() => monthCells.value.find((c) => c.date === todayStr))
-const todayCount = computed(() => {
-  const c = todayCell.value
-  return c ? (c.dayShift.length + c.nightShift.length + 1) : 4 // +1 领导值周
-})
-const todayChief = computed(() => {
-  const c = todayCell.value
-  if (!c) return '—'
-  const dayChief = c.dayShift.find((p) => p.isChief)
-  return dayChief?.name || '—'
-})
-const monthAttendance = computed(() => {
-  return monthCells.value.filter((c) => c.inMonth).reduce((sum, c) => {
-    return sum + c.dayShift.length + c.nightShift.length
-  }, 0)
-})
-const monthSub = computed(() => {
-  return monthCells.value.filter((c) => c.inMonth).reduce((sum, c) => {
-    const all = [...c.dayShift, ...c.nightShift]
-    return sum + all.filter((p) => p.status === 'leave' || p.status === 'sub').length
-  }, 0)
-})
+const teamIds = ['mgmt', 'team-1', 'team-2', 'team-3']
+const teamNames = { mgmt: '管理层', 'team-1': '一分队', 'team-2': '二分队', 'team-3': '隧道专项组' }
+const teamRows = computed(() => teamIds.map(id => ({ id, name: teamNames[id] })))
 
-// ============ 底部表格 ============
-const statusText = (s) => ({ normal: '正常', leave: '请假', sub: '代班', backup: '备班' }[s] || s)
+const canPrev = computed(() => true)
+const canNext = computed(() => weekOffset.value < 1)
+const prevWeek = () => { weekOffset.value = Math.max(-2, weekOffset.value - 1) }
+const nextWeek = () => { weekOffset.value = Math.min(2, weekOffset.value + 1) }
 
-const dutyTableData = computed(() => {
-  const data = []
-  monthCells.value.forEach((c) => {
-    if (!c.inMonth) return
-    const [y, m, d] = c.date.split('-').map(Number)
-    const dow = new Date(y, m - 1, d).getDay()
-    const weekday = ['日', '一', '二', '三', '四', '五', '六'][dow]
-    const addRow = (shift, person) => {
-      // 找班组
-      const emp = staff.find((s) => s.name === person.name)
-      data.push({
-        date: `${m}/${d}`,
-        weekday,
-        shift,
-        person: person.name,
-        team: emp ? teamMap[emp.teamId] || '运维部' : '运维部',
-        phone: emp?.phone || '138****0000',
-        isChief: person.isChief,
-        status: person.status,
-        remark: person.status === 'leave' ? '病假/年假' : person.status === 'sub' ? '临时代班' : person.status === 'backup' ? '备班待命' : '正常值班'
-      })
-    }
-    c.dayShift.forEach((p) => addRow('day', p))
-    c.nightShift.forEach((p) => addRow('night', p))
-  })
-  return data
-})
+const getStaffById = (id) => staff.find(s => s.id === id)
 
-const tableShiftFilter = ref('')
-const tableStatusFilter = ref('')
-const filteredDutyTable = computed(() => {
-  return dutyTableData.value.filter((r) => {
-    if (tableShiftFilter.value && r.shift !== tableShiftFilter.value) return false
-    if (tableStatusFilter.value && r.status !== tableStatusFilter.value) return false
-    return true
-  })
-})
-
-// ============ 排班抽屉 ============
-const form = ref({ date: '', shift: 'day', person: '', status: 'normal', isChief: false, remark: '' })
-const openScheduleDialog = () => {
-  form.value = { date: new Date().toISOString().slice(0, 10), shift: 'day', person: '', status: 'normal', isChief: false, remark: '' }
-  drawerOpen.value = true
+const shiftsPerDay = (teamId, dateStr) => {
+  return dutySchedule.filter(ds => ds.teamId === teamId && ds.date === dateStr)
 }
-const commitSchedule = () => {
-  ElMessage.success(`✅ 已保存排班：${form.value.date} ${form.value.shift === 'day' ? '白班' : '夜班'} ${form.value.person}`)
-  drawerOpen.value = false
+
+const getStaffOnShift = (teamId, dateStr, shift) => {
+  return dutySchedule.find(ds => ds.teamId === teamId && ds.date === dateStr && ds.shift === shift) || { staffIds: [], backupIds: [] }
+}
+
+const shiftClass = (s) => shiftColors[s] || 'default'
+
+// 冲突检测：同一人当日是否被排 ≥ 2 次
+const hasConflict = (teamId, dateStr) => {
+  const sameDate = dutySchedule.filter(ds => ds.date === dateStr)
+  const counter = {}
+  sameDate.forEach(ds => ds.staffIds.forEach(sid => { counter[sid] = (counter[sid] || 0) + 1 }))
+  return Object.values(counter).some(c => c >= 2)
+}
+
+// 换班列表
+const swapList = computed(() => [...dutySwapRequests].sort((a, b) => b.createdAt - a.createdAt))
+
+const openSwap = () => {
+  Object.assign(swapForm, { from: staff[0]?.id, to: staff[1]?.id, date: dayDate.value, shift: '早班', reason: '' })
+  swapVisible.value = true
+}
+
+const submitSwap = () => {
+  if (!swapForm.from || !swapForm.to || !swapForm.date) { ElMessage.warning('请完整填写'); return }
+  dutySwapRequests.push({
+    id: 'sw-' + Date.now().toString().slice(-6),
+    from: swapForm.from, to: swapForm.to,
+    date: swapForm.date, shift: swapForm.shift,
+    reason: swapForm.reason, status: 'pending', createdAt: Date.now()
+  })
+  ElMessage.success('已提交换班申请，等待班长审批')
+  swapVisible.value = false
+}
+
+const approveSwap = (row) => {
+  row.status = 'approved'
+  ElMessage.success('已批准')
+}
+const rejectSwap = (row) => {
+  row.status = 'rejected'
+  ElMessage.warning('已驳回')
+}
+
+const onShiftCmd = (cmd, sh) => {
+  if (cmd === 'edit') {
+    ElMessage.info('调整值班人功能开发中')
+  } else if (cmd === 'swap') {
+    openSwap()
+  } else if (cmd === 'delete') {
+    const idx = dutySchedule.indexOf(sh)
+    if (idx >= 0) dutySchedule.splice(idx, 1)
+    ElMessage.success('已删除班次')
+  }
+}
+
+const exportPdf = () => {
+  // 简单的导出：用 window.print
+  ElMessage.success('已触发导出，可在打印对话框中选择"另存为 PDF"')
+  setTimeout(() => {
+    const w = window.open('', '_blank')
+    if (!w) return
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>值班排班表</title><style>
+      body{font-family:'Microsoft YaHei',sans-serif;padding:24px;color:#1e293b}
+      h1{margin:0 0 4px} .sub{color:#94a3b8;margin-bottom:20px}
+      table{width:100%;border-collapse:collapse;margin-bottom:24px}
+      th,td{border:1px solid #cbd5e1;padding:8px 10px;font-size:13px;text-align:center}
+      th{background:#f1f5f9;font-weight:600}
+      .morning{background:#dbeafe}.midday{background:#fef3c7}.evening{background:#ede9fe}.emergency{background:#fee2e2}
+    </style></head><body>
+      <h1>智光云枢运维部 · 值班排班表</h1>
+      <div class="sub">${weekDays.value[0].dateStr} ~ ${weekDays.value[6].dateStr}</div>
+      <table><thead><tr><th>班组</th>${weekDays.value.map(d => `<th>${d.weekday} ${d.dateStr.slice(5)}</th>`).join('')}</tr></thead><tbody>
+      ${teamRows.value.map(t => `<tr><td><strong>${t.name}</strong></td>${weekDays.value.map(d => {
+        const cell = shiftsPerDay(t.id, d.dateStr)
+        return `<td>${cell.map(c => `<div class="${shiftColors[c.shift]}">${c.shift} · ${c.staffIds.map(sid => getStaffById(sid)?.name).join('/')}</div>`).join('<br/>') || '-'}</td>`
+      }).join('')}</tr>`).join('')}
+      </tbody></table>
+    </body></html>`)
+    w.document.close()
+    setTimeout(() => w.print(), 300)
+  }, 100)
 }
 </script>
 
 <style scoped lang="scss">
-.zg-duty {
-  padding: 24px;
-  display: flex; flex-direction: column; gap: 14px;
-  height: calc(100vh - 120px);
-
-  &__head {
-    display: flex; justify-content: space-between; align-items: center;
-    padding-bottom: 14px; border-bottom: 1px solid var(--zg-line-soft);
-  }
-  &__headline { display: flex; align-items: center; gap: 14px; }
-  &__sigil {
-    width: 44px; height: 44px; border-radius: var(--zg-radius-md);
-    background: var(--zg-gradient-primary); color: #fff;
-    display: flex; align-items: center; justify-content: center;
-  }
-  &__copy { display: flex; flex-direction: column; gap: 4px; }
-  &__title { margin: 0; font-size: 20px; font-weight: 600; }
-  &__sub { margin: 0; font-size: 13px; color: var(--zg-ink-tertiary); }
-  &__cta { display: flex; gap: 10px; align-items: center; }
+.duty-schedule {
+  padding: 16px; background: var(--zg-canvas-mist);
+  min-height: calc(100vh - 100px); font-family: var(--zg-font-sans);
 }
 
-.zg-duty__kpis {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
-  .cell {
-    background: var(--zg-surface-card);
-    border: 1px solid var(--zg-line-soft);
-    border-radius: var(--zg-radius-lg);
-    padding: 14px 18px;
-    display: flex; align-items: center; gap: 14px;
-    box-shadow: var(--zg-shadow-card);
-    &__icon {
-      width: 44px; height: 44px; border-radius: var(--zg-radius-md);
-      display: flex; align-items: center; justify-content: center; color: #fff;
-    }
-    &__body { display: flex; flex-direction: column; }
-    .num { font-size: 24px; font-weight: 700; line-height: 1.1; }
-    .lbl { font-size: 12px; color: var(--zg-ink-tertiary); margin-top: 2px; }
-    &--primary .cell__icon { background: var(--zg-gradient-primary); }
-    &--primary .num { color: var(--zg-brand-primary); }
-    &--warning .cell__icon { background: linear-gradient(135deg,#f59e0b,#d97706); }
-    &--warning .num { color: var(--zg-warning); }
-    &--success .cell__icon { background: linear-gradient(135deg,#10b981,#059669); }
-    &--success .num { color: var(--zg-success); }
-    &--danger .cell__icon { background: linear-gradient(135deg,#ef4444,#dc2626); }
-    &--danger .num { color: var(--zg-danger); }
-  }
+.top-bar {
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--zg-surface-card); border-radius: var(--zg-radius-lg); padding: 18px 24px;
+  box-shadow: var(--zg-shadow-card); margin-bottom: 16px; flex-wrap: wrap; gap: 12px;
+  h2 { margin: 0; font-size: 20px; }
+  &__sub { margin: 4px 0 0; font-size: 13px; color: var(--zg-ink-tertiary); }
+  &__right { display: flex; gap: 10px; align-items: center; }
 }
 
-.zg-duty__main {
-  background: var(--zg-surface-card);
-  border: 1px solid var(--zg-line-soft);
-  border-radius: var(--zg-radius-lg);
-  padding: 14px;
-  box-shadow: var(--zg-shadow-card);
-  display: flex; flex-direction: column; gap: 14px;
-  min-height: 0;
+.week-wrap .week-header {
+  display: grid; grid-template-columns: 120px repeat(7, 1fr);
+  gap: 2px; margin-bottom: 6px;
+}
+.shift-cell--empty { background: transparent; }
+.day-cell {
+  background: var(--zg-surface-card); border: 1px solid var(--zg-line-soft);
+  border-radius: var(--zg-radius-md); padding: 8px; text-align: center;
+  &--today { border-color: var(--zg-brand-primary); box-shadow: 0 0 0 2px rgba(99,102,241,0.15); }
+  &__weekday { font-size: 11px; color: var(--zg-ink-tertiary); }
+  &__date { font-size: 16px; font-weight: 700; color: var(--zg-ink-primary); }
 }
 
-.zg-duty__calendar { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
-
-.cal-head {
-  display: flex; align-items: center; gap: 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--zg-line-soft); margin-bottom: 12px;
-  .cal-title { font-size: 16px; font-weight: 600; color: var(--zg-ink-primary); flex: 1; text-align: center; }
-  .cal-legend { display: flex; gap: 14px; font-size: 11px; color: var(--zg-ink-secondary); }
-  .lg { display: flex; align-items: center; gap: 4px; }
-  .lg-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; &--day { background: #f59e0b; } &--night { background: #6366f1; } &--chief { background: #f97316; } &--lead { background: #dc2626; } &--leave { background: #fca5a5; } &--bak { background: #a7f3d0; } }
+.week-row {
+  display: grid; grid-template-columns: 120px repeat(7, 1fr);
+  gap: 2px; margin-bottom: 6px;
+  align-items: start;
 }
-
-// ===== 周视图 =====
-.cal-week { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
-.week-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; flex: 1; }
-.week-cell {
-  border: 1px solid var(--zg-line-soft);
-  border-radius: var(--zg-radius-md);
-  padding: 10px;
-  display: flex; flex-direction: column; gap: 6px;
-  background: #fff;
-  min-height: 220px;
-  &.today { border-color: var(--zg-brand-primary); box-shadow: 0 0 0 2px var(--zg-brand-tint-50); }
-  &.weekend { background: #fffbeb; }
-  &__head { display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
-  .weekday { font-size: 13px; color: var(--zg-ink-primary); }
-  .weekdate { font-size: 12px; color: var(--zg-ink-tertiary); }
-  &__lead { margin-top: 2px; }
+.team-label {
+  background: var(--zg-surface-card); border: 1px solid var(--zg-line-soft);
+  border-radius: var(--zg-radius-md); padding: 10px; text-align: center;
+  font-weight: 600; color: var(--zg-ink-primary); font-size: 13px;
 }
-
-.shift {
-  background: var(--zg-surface-muted);
-  border-radius: var(--zg-radius-sm);
-  padding: 6px 8px;
-  &--day { border-left: 3px solid #f59e0b; }
-  &--night { border-left: 3px solid #6366f1; }
-  &__label { font-size: 11px; color: var(--zg-ink-secondary); margin-bottom: 4px; }
-  &__people { display: flex; flex-direction: column; gap: 4px; }
-}
-
-.person-chip {
-  font-size: 12px; padding: 4px 8px; background: #fff; border-radius: 6px;
-  display: flex; align-items: center; gap: 4px; border: 1px solid var(--zg-line-soft);
-  &.chief { border-color: #f97316; background: #fff7ed; font-weight: 600; color: #c2410c; }
-  &.leave { background: #fef2f2; border-color: #fca5a5; color: #dc2626; text-decoration: line-through; }
-  &.sub { background: #fef3c7; border-color: #fcd34d; color: #b45309; }
-  &.backup { background: #ecfdf5; border-color: #a7f3d0; color: #059669; }
-  .chief-badge { color: #f97316; font-size: 11px; }
-  .tag-leave { font-size: 10px; padding: 1px 4px; background: #fee2e2; border-radius: 4px; margin-left: auto; }
-  .tag-sub { font-size: 10px; padding: 1px 4px; background: #fef3c7; border-radius: 4px; margin-left: auto; color: #b45309; }
-  .tag-bak { font-size: 10px; padding: 1px 4px; background: #ecfdf5; border-radius: 4px; margin-left: auto; color: #059669; }
-}
-
-// ===== 月视图 =====
-.cal-month { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
-.month-grid { display: flex; flex-direction: column; }
-.month-grid__head {
-  display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-bottom: 4px;
-  .weekname { text-align: center; font-size: 12px; font-weight: 600; color: var(--zg-ink-secondary); padding: 6px 0; }
-}
-.month-grid__body {
-  display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
-}
-.month-cell {
-  border: 1px solid var(--zg-line-soft);
-  border-radius: var(--zg-radius-sm);
-  padding: 6px;
-  min-height: 100px;
-  background: #fff;
+.day-shift-cell {
+  position: relative;
+  background: var(--zg-surface-card); border: 1px solid var(--zg-line-soft);
+  border-radius: var(--zg-radius-md); padding: 6px; min-height: 80px;
   display: flex; flex-direction: column; gap: 4px;
-  font-size: 11px;
-  &.other-month { opacity: 0.35; }
-  &.today { border-color: var(--zg-brand-primary); box-shadow: 0 0 0 2px var(--zg-brand-tint-50); }
-  &.weekend { background: #fffbeb; }
-  &__date { font-size: 13px; font-weight: 600; color: var(--zg-ink-primary); }
-  &__lead {
-    font-size: 10px; color: #dc2626; background: #fef2f2;
-    padding: 1px 4px; border-radius: 4px; display: inline-flex; align-items: center; gap: 2px; width: fit-content;
-  }
-  &__shifts { display: flex; flex-direction: column; gap: 2px; margin-top: auto; }
-}
-.ms {
-  display: flex; align-items: center; gap: 4px; font-size: 10px;
-  &--day .ms-dot { width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; }
-  &--night .ms-dot { width: 6px; height: 6px; border-radius: 50%; background: #6366f1; }
-  &--day .ms-text { color: #92400e; }
-  &--night .ms-text { color: #3730a3; }
-  .ms-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
-// ===== 底部表格 =====
-.zg-duty__table {
-  background: var(--zg-surface-card);
-  border: 1px solid var(--zg-line-soft);
-  border-radius: var(--zg-radius-lg);
-  padding: 14px;
-  box-shadow: var(--zg-shadow-card);
-  display: flex; flex-direction: column;
-  height: 300px;
-}
-.zg-duty__tablehead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.zg-duty__ttitle { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--zg-ink-primary); }
-.zg-duty__tactions { display: flex; gap: 10px; }
+.shift-block {
+  border-radius: var(--zg-radius-sm); padding: 6px 8px; font-size: 12px;
+  position: relative;
+  &__top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  &__name { font-weight: 600; font-size: 11px; }
+  &__more { cursor: pointer; padding: 0 4px; }
+  &__avatars { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; }
+  &__backup { margin-top: 4px; font-size: 10px; color: var(--zg-ink-secondary); }
 
-.chief-mark { color: #c2410c; font-weight: 600; }
-.sub-person { color: var(--zg-ink-secondary); }
-
-.statuschip {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 3px 10px; border-radius: var(--zg-radius-pill);
-  font-size: 12px; font-weight: 500;
-  .statusdot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  &--normal { color: var(--zg-success); background: var(--zg-success-soft); }
-  &--leave { color: var(--zg-danger); background: var(--zg-danger-soft); }
-  &--sub { color: var(--zg-warning); background: var(--zg-warning-soft); }
-  &--backup { color: var(--zg-info); background: var(--zg-info-soft); }
+  &--morning { background: #dbeafe; color: #1e3a8a; border-left: 3px solid #3b82f6; }
+  &--midday { background: #fef3c7; color: #78350f; border-left: 3px solid #f59e0b; }
+  &--evening { background: #ede9fe; color: #4c1d95; border-left: 3px solid #8b5cf6; }
+  &--emergency { background: #fee2e2; color: #7f1d1d; border-left: 3px solid #ef4444; }
 }
+
+.staff-badge {
+  width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.no-duty { color: var(--zg-ink-tertiary); font-size: 11px; }
+.conflict-badge {
+  position: absolute; top: 2px; right: 2px;
+  background: var(--zg-rose-danger); color: #fff; font-size: 10px;
+  padding: 2px 6px; border-radius: 999px; font-weight: 700;
+}
+
+/* 日视图 */
+.day-wrap .day-detail { display: grid; gap: 12px; }
+.shift-block-large {
+  border-radius: var(--zg-radius-md); padding: 14px 18px; margin-bottom: 10px;
+  min-height: 80px;
+  &__title { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+  &__crew { display: flex; flex-direction: column; gap: 6px; }
+
+  &--morning { background: linear-gradient(135deg, #dbeafe, #eff6ff); border-left: 4px solid #3b82f6; }
+  &--midday { background: linear-gradient(135deg, #fef3c7, #fff7ed); border-left: 4px solid #f59e0b; }
+  &--evening { background: linear-gradient(135deg, #ede9fe, #faf5ff); border-left: 4px solid #8b5cf6; }
+  &--emergency { background: linear-gradient(135deg, #fee2e2, #fff1f2); border-left: 4px solid #ef4444; }
+}
+.team-duty { display: flex; align-items: center; gap: 6px; font-size: 13px; flex-wrap: wrap; }
+.team-duty__name { color: var(--zg-ink-secondary); font-size: 12px; margin-right: 4px; }
+.staff-name-inline { font-size: 12px; margin-right: 6px; }
+.muted { color: var(--zg-ink-tertiary); font-size: 11px; }
+
+.card {
+  background: var(--zg-surface-card); border-radius: var(--zg-radius-lg); padding: 16px 18px;
+  box-shadow: var(--zg-shadow-card); margin-bottom: 16px;
+  &__title { font-weight: 600; font-size: 14px; color: var(--zg-ink-primary); margin-bottom: 12px; padding-left: 10px; border-left: 3px solid var(--zg-brand-primary); display: flex; justify-content: space-between; align-items: center; }
+  &__toolbar { margin-bottom: 10px; }
+}
+.staff-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
 </style>

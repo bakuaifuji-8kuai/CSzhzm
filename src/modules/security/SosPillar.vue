@@ -1,4 +1,4 @@
-<!--
+﻿<!--
   智光云枢 · 安防中心 · 应急对讲 SOS
   业务域：security
   功能：SOS 应急柱台账 + 实时对讲事件流 + 应急响应轨迹时间线
@@ -19,7 +19,7 @@
         </div>
       </div>
       <div class="zg-sos__head-right">
-        <el-button type="primary" :icon="Microphone">对讲控制台</el-button>
+        <el-button type="primary" :icon="Microphone" @click="onOpenConsole">对讲控制台</el-button>
       </div>
     </header>
 
@@ -268,7 +268,7 @@ const sosTrajectory = ref([
   { title: 'SOS 触发', time: '14:22:08', desc: '游客在 SOS-018 按下紧急按钮', done: true, active: false, icon: Warning },
   { title: '调度中心接听', time: '14:22:15', desc: '值班员张工在 7 秒内接通对讲', done: true, active: false, icon: Headset },
   { title: '联动 110 / 120', time: '14:22:32', desc: '后台自动同步报警信息至岳麓区分局', done: true, active: false, icon: Monitor },
-  { title: '巡逻车派单', time: '14:23:10', desc: '岳麓区巡逻车（湘A·警 085）接单前往', done: true, active: true, icon: Truck },
+  { title: '巡逻车派单', time: '14:23:10', desc: '岳麓区巡逻车（湘A·警 085）接单前往', done: true, active: true, icon: Promotion },
   { title: '医护到场', time: '—', desc: '预计 14:28 到达现场', done: false, active: false, icon: CircleCheck },
   { title: '事件解决', time: '—', desc: '现场处置完毕，记录归档', done: false, active: false, icon: CircleCheckFilled },
 ])

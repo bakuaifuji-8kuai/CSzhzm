@@ -19,7 +19,7 @@
         </div>
       </div>
       <div class="zg-fc-plan__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>新建计划</el-button>
+        <el-button type="primary" @click="onNewPlan"><el-icon><Plus /></el-icon>新建计划</el-button>
         <el-button plain><el-icon><Bell /></el-icon>提醒设置</el-button>
         <el-dropdown trigger="click">
           <el-button plain><el-icon><Download /></el-icon>导出</el-button>
@@ -417,6 +417,7 @@ function onPostpone(row: PlanRow) {
     ElMessage.success('延期成功')
   }).catch(() => {})
 }
+function onNewPlan() { ElMessageBox.prompt('请输入计划名称', '新建收付款计划').then(() => {}).catch(() => {}) }
 </script>
 
 <style scoped lang="scss">

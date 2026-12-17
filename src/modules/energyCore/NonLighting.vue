@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Plus">新增点位</el-button>
+        <el-button type="primary" :icon="Plus" @click="onAddPoint">新增点位</el-button>
         <el-button :icon="Download">导出台账</el-button>
       </div>
     </header>
@@ -37,7 +37,7 @@
             <el-option v-for="r in regions" :key="r" :label="r" :value="r" />
           </el-select>
           <el-input v-model="filter.keyword" placeholder="搜索点位 / 权属单位" :prefix-icon="Search" style="width:220px" clearable />
-          <el-button type="primary" :icon="Search" size="small">查询</el-button>
+          <el-button type="primary" :icon="Search" size="small" @click="onQueryPoints">查询</el-button>
         </div>
         <el-table :data="filteredPoints" stripe size="small" height="520">
           <el-table-column type="index" width="48" />
@@ -59,7 +59,7 @@
             </template>
           </el-table-column>
           <el-table-column label="操作" width="120" fixed="right">
-            <template #default><el-button link type="primary" size="small">查看</el-button><el-button link type="primary" size="small">能耗</el-button></template>
+            <template #default><el-button link type="primary" size="small" @click="onPointDetail(row)">查看</el-button><el-button link type="primary" size="small" @click="onPointEnergy(row)">能耗</el-button></template>
           </el-table-column>
         </el-table>
       </div>
@@ -87,6 +87,7 @@
 
 <script setup>
 import { ref, computed, reactive } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Download, Plus, Search, Monitor, Camera, Box, House } from "@element-plus/icons-vue"
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -156,6 +157,16 @@ const pieOption = computed(() => ({
     ]
   }]
 }))
+
+/* ---- 按钮 stub ---- */
+function onAddPoint() {
+  ElMessageBox.prompt('请输入点位名称', '新增点位', {
+    confirmButtonText: '添加', cancelButtonText: '取消', inputValue: '新点位',
+  }).then(({ value }) => { ElMessage.success('已添加：' + value) }).catch(() => {})
+}
+function onQueryPoints() { ElMessage.success('查询已应用') }
+function onPointDetail(row) { ElMessage.info('功能开发中：查看 ' + row.name) }
+function onPointEnergy(row) { ElMessage.info('功能开发中：查看 ' + row.name + ' 能耗') }
 </script>
 
 <style lang="scss" scoped>

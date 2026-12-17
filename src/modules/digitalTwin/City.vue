@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 数字孪生城市 · 3D 可视化
+  智光云枢 · 3D 可视化城市 · 3D 可视化
   业务域：digitalTwin
   功能：纯 CSS 3D transform 实现立体城市，可视化灯杆/摄像头/无人机/告警热点
   会议 O-05：弱化建筑物细节，突出道路与路灯设备，仅重点区域做局部三维
@@ -44,7 +44,7 @@
           <el-icon :size="22"><Cpu /></el-icon>
         </div>
         <div class="zg-twin__brand-copy">
-          <h1 class="zg-twin__title">智光云枢 · 数字孪生城市</h1>
+          <h1 class="zg-twin__title">智光云枢 · 3D 可视化城市</h1>
           <p class="zg-twin__subtitle">City Light Grid · 3D Visual Twin · {{ liveClock }}</p>
         </div>
       </div>

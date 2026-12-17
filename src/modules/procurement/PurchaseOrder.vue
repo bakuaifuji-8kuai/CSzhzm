@@ -1,4 +1,4 @@
-<!--
+﻿<!--
   智光云枢 · 采购管理 · 采购订单
   订单 → 合同 → 供应商 → 到货 链路
 -->
@@ -14,7 +14,7 @@
         </div>
       </div>
       <div class="zg-pm-order__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>创建订单</el-button>
+        <el-button type="primary" @click="onNewOrder"><el-icon><Plus /></el-icon>创建订单</el-button>
         <el-button plain><el-icon><Download /></el-icon>导出</el-button>
       </div>
     </header>
@@ -51,7 +51,7 @@
             <el-input v-model="filters.contractNo" placeholder="HT-2026..." class="zg-filter-input" clearable />
           </div>
           <div class="zg-filter-item zg-filter-item--actions">
-            <el-button type="primary"><el-icon><Search /></el-icon>查询</el-button>
+            <el-button type="primary" @click="onQuery"><el-icon><Search /></el-icon>查询</el-button>
             <el-button @click="onReset"><el-icon><Refresh /></el-icon>重置</el-button>
           </div>
         </div>
@@ -98,8 +98,8 @@
           </el-table-column>
           <el-table-column label="操作" width="200" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" size="small">详情</el-button>
-              <el-button v-if="row.statusKey !== 'done' && row.statusKey !== 'cancelled'" link type="primary" size="small">跟踪</el-button>
+              <el-button link type="primary" size="small" @click="onOrderDetail(row)">详情</el-button>
+              <el-button v-if="row.statusKey !== 'done' && row.statusKey !== 'cancelled'" link type="primary" size="small" @click="onOrderTrack(row)">跟踪</el-button>
               <el-button v-if="row.statusKey === 'done'" link type="success" size="small">到货验收</el-button>
             </template>
           </el-table-column>
@@ -117,6 +117,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Tickets, Plus, Download, Search, Refresh, List, Document, Box, Promotion, CircleCheck, Close } from '@element-plus/icons-vue'
 
 interface OrderRow {
@@ -167,8 +168,8 @@ const statusTabs = computed(() => {
     { key: 'all',        label: '全部',     icon: List,         count: list.length },
     { key: 'pending',    label: '待下单',   icon: Document,     count: list.filter(r => r.statusKey === 'pending').length },
     { key: 'ordered',    label: '已下单',   icon: Box,          count: list.filter(r => r.statusKey === 'ordered').length },
-    { key: 'producing',  label: '生产中',   icon: Truck,          count: list.filter(r => r.statusKey === 'producing').length },
-    { key: 'shipped',    label: '已发货',   icon: Truck,          count: list.filter(r => r.statusKey === 'shipped').length },
+    { key: 'producing',  label: '生产中',   icon: Promotion,          count: list.filter(r => r.statusKey === 'producing').length },
+    { key: 'shipped',    label: '已发货',   icon: Promotion,          count: list.filter(r => r.statusKey === 'shipped').length },
     { key: 'arrived',    label: '已到货',   icon: BoxChecked,   count: list.filter(r => r.statusKey === 'arrived').length },
     { key: 'done',       label: '已完成',   icon: CircleCheck,  count: list.filter(r => r.statusKey === 'done').length },
   ]
@@ -198,6 +199,10 @@ function onReset() {
   filters.contractNo = ''
   activeTab.value = 'all'
 }
+const onNewOrder = () => ElMessage.success('功能开发中：创建采购订单')
+const onQuery = () => ElMessage.success('采购订单查询已应用')
+const onOrderDetail = (row) => ElMessage.info(`功能开发中：查看「${row.orderNo}」详情`)
+const onOrderTrack = (row) => ElMessage.info(`功能开发中：跟踪「${row.orderNo}」执行进度`)
 </script>
 
 <style scoped lang="scss">

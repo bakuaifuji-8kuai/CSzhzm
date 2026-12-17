@@ -93,7 +93,7 @@
     <section class="zg-vertiport__merchant">
       <header class="zg-vertiport__merchant-head">
         <h3>停机坪资源位招商</h3>
-        <el-button type="primary" link :icon="Plus">新增资源位</el-button>
+        <el-button type="primary" link :icon="Plus" @click="onAddSlot">新增资源位</el-button>
       </header>
       <el-table :data="merchantRows" stripe size="small" border>
         <el-table-column prop="code" label="停机坪" width="120" />
@@ -109,7 +109,7 @@
         <el-table-column label="操作" width="140">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openDetail(row)">查看</el-button>
-            <el-button link type="primary" size="small">签约</el-button>
+            <el-button link type="primary" size="small" @click="onSign(row)">签约</el-button>
           </template>
         </el-table-column>
       </el-table>

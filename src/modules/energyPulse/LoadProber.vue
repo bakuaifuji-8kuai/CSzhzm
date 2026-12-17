@@ -13,7 +13,7 @@
           <el-icon :size="22"><Odometer /></el-icon>
         </div>
         <div class="zg-prober__copy">
-          <h1 class="zg-prober__title">负载探测</h1>
+          <h1 class="zg-prober__title">负载监测</h1>
           <p class="zg-prober__sub">
             配电网络负载态势感知 · 已探测 {{ probedCount }} 处 ·
             待探测 {{ pendingCount }} 处 · 探测中 {{ probingCount }} 处

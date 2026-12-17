@@ -362,3 +362,128 @@ export function stopSimulation() {
     simTimer = null
   }
 }
+
+// ============ v3 扩展：获取资质信息 ============
+export function getCertInfo(staffIdOrObj, certKey) {
+  // 支持两种调用：getCertInfo(staffId, certKey) 或 getCertInfo(staffObj)
+  const s = typeof staffIdOrObj === 'object' ? staffIdOrObj : staff.find(x => x.id === staffIdOrObj)
+  if (!s || !s.certs) return certKey ? null : []
+  if (!certKey) {
+    // 返回所有有值的 cert 对象数组，供 OrgChart 等组件遍历
+    return Object.entries(s.certs)
+      .filter(([, v]) => v && v.valid !== false)
+      .map(([key, val]) => ({ cert: key, ...val }))
+  }
+  return s.certs[certKey] || null
+}
+
+// ============ v3 扩展：人员推荐（别名，兼容旧调用） ============
+export const recommendStaff = recommendScore
+
+// ============ v3 扩展：技能标签库 ============
+export const skillTags = reactive([
+  { name: '换LED', desc: '更换LED光源', certRequired: '登高证', level: 2 },
+  { name: '修摄像头', desc: '安防摄像头维修', certRequired: '', level: 2 },
+  { name: '380V', desc: '380V低压操作', certRequired: '380V操作证', level: 3 },
+  { name: '登高证', desc: '高空作业', certRequired: '登高证', level: 3 },
+  { name: '有限空间', desc: '隧道/地下作业', certRequired: '有限空间作业证', level: 4 },
+  { name: '焊工证', desc: '焊接作业', certRequired: '焊工证', level: 3 },
+  { name: '应急指挥', desc: '应急抢修指挥', certRequired: '', level: 'manager' },
+  { name: '调试', desc: '设备调试/参数配置', certRequired: '', level: 3 },
+  { name: '接线', desc: '线缆接驳/端子接线', certRequired: '380V操作证', level: 2 },
+  { name: '运维管理', desc: '班组/项目运维管理', certRequired: '', level: 'manager' }
+])
+
+// ============ v3 扩展：故障→技能→资质映射 ============
+export const ticketSkillMapping = reactive([
+  { type: '故障维修', skills: ['换LED', '修摄像头'], cert: '登高证' },
+  { type: '摄像头', skills: ['修摄像头'], cert: '' },
+  { type: '配电箱', skills: ['380V', '接线'], cert: '380V操作证' },
+  { type: '隧道灯', skills: ['换LED'], cert: '有限空间作业证' },
+  { type: '线缆', skills: ['380V', '接线'], cert: '380V操作证' },
+  { type: '安全隐患', skills: ['换LED'], cert: '登高证' },
+  { type: '亮度调整', skills: ['调试'], cert: '' },
+  { type: '设施损坏', skills: ['换LED'], cert: '登高证' }
+])
+
+// ============ v3 扩展：人员技能打分（1-5级） ============
+export const staffSkillLevels = reactive({
+  1: { '换LED': 5, '修摄像头': 4, '380V': 4, '登高证': 5, '应急指挥': 5 },
+  2: { '换LED': 4, '修摄像头': 5, '登高证': 4 },
+  3: { '换LED': 5, '有限空间': 4, '380V': 4, '登高证': 5 },
+  4: { '换LED': 4, '修摄像头': 3, '登高证': 4, '应急指挥': 2 },
+  5: { '换LED': 5, '380V': 4, '登高证': 4 },
+  6: { '换LED': 3, '380V': 5, '焊工证': 5 },
+  7: { '换LED': 4, '修摄像头': 4, '有限空间': 3, '登高证': 4 },
+  8: { '换LED': 4, '登高证': 4 },
+  9: { '运维管理': 5, '应急指挥': 5 },
+  10: { '战略决策': 5, '安全管理': 5 },
+  11: { '公司管理': 5, '应急总指挥': 5 }
+})
+
+// ============ v3 扩展：值班排班表 ============
+export const dutySchedule = reactive([])
+;(function initDutySchedule() {
+  const teamIds = ['team-1', 'team-2', 'team-3', 'mgmt']
+  const shifts = ['早班', '中班', '晚班', '应急班']
+  const today = new Date()
+  for (let d = 0; d < 14; d++) {
+    const date = new Date(today.getTime() + d * 86400000)
+    const dateStr = date.toISOString().slice(0, 10)
+    teamIds.forEach((team, ti) => {
+      shifts.forEach((s, si) => {
+        dutySchedule.push({
+          date: dateStr,
+          teamId: team,
+          shift: s,
+          staffIds: [staff[(ti * 3 + si) % staff.length].id],
+          backupIds: [staff[(ti * 3 + si + 1) % staff.length].id],
+          status: 'normal'
+        })
+      })
+    })
+  }
+})()
+
+// ============ v3 扩展：换班申请 ============
+export const dutySwapRequests = reactive([
+  { id: 'sw-001', from: 1, to: 2, date: dutySchedule[0]?.date, shift: '早班', reason: '家中有事', status: 'pending', createdAt: Date.now() - 3600e3 * 2 }
+])
+
+// ============ v3 扩展：组织树结构 ============
+export const orgTree = reactive([
+  {
+    id: 'root', name: '智光云枢运维公司', type: 'company',
+    children: [
+      {
+        id: 'mgmt', name: '高管层 / 管理层', type: 'dept',
+        children: [
+          { id: 's-9', name: '陈经理', type: 'staff' },
+          { id: 's-10', name: '李副总', type: 'staff' },
+          { id: 's-11', name: '王总', type: 'staff' }
+        ]
+      },
+      {
+        id: 'team-1', name: '运维部 · 一分队', type: 'dept',
+        children: [
+          { id: 's-1', name: '张建国', type: 'staff' },
+          { id: 's-5', name: '赵伟', type: 'staff' }
+        ]
+      },
+      {
+        id: 'team-2', name: '运维部 · 二分队', type: 'dept',
+        children: [
+          { id: 's-2', name: '李明', type: 'staff' },
+          { id: 's-4', name: '刘洋', type: 'staff' }
+        ]
+      },
+      {
+        id: 'team-3', name: '运维部 · 三分队', type: 'dept',
+        children: [
+          { id: 's-3', name: '王强', type: 'staff' },
+          { id: 's-7', name: '杨帆', type: 'staff' }
+        ]
+      }
+    ]
+  }
+])

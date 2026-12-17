@@ -9,8 +9,8 @@
       <div class="zg-lt-topo__headline">
         <div class="zg-lt-topo__sigil"><el-icon :size="22"><Connection /></el-icon></div>
         <div class="zg-lt-topo__copy">
-          <h1 class="zg-lt-topo__title">线路拓扑</h1>
-          <p class="zg-lt-topo__sub">3 条馈电线路 · 12 台配电箱 · 实时故障定位算法运行中</p>
+          <h1 class="zg-lt-topo__title">线路结构图</h1>
+          <p class="zg-lt-topo__sub">3 条供电线路 · 12 台配电箱 · 实时故障定位算法运行中</p>
         </div>
       </div>
       <div class="zg-lt-topo__head-meta">

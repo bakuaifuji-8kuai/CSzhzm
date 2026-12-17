@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="zg-maint-item__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon><span>新增保养项</span></el-button>
+        <el-button type="primary" @click="onAddMaintItem"><el-icon><Plus /></el-icon><span>新增保养项</span></el-button>
         <el-button><el-icon><Download /></el-icon><span>导入模板</span></el-button>
       </div>
     </header>
@@ -89,8 +89,8 @@
         </el-table-column>
         <el-table-column label="操作" width="160" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">编辑</el-button>
-            <el-button link type="primary" size="small">克隆</el-button>
+            <el-button link type="primary" size="small" @click="onEditItem(row)">编辑</el-button>
+            <el-button link type="primary" size="small" @click="onCloneItem(row)">克隆</el-button>
             <el-button link type="danger" size="small" :disabled="row.code.startsWith('STD')">删除</el-button>
           </template>
         </el-table-column>
@@ -101,6 +101,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Setting, Plus, Download, Search } from "@element-plus/icons-vue"
 
 const assetTypes = ['灯杆', 'LED灯具', '配电箱', '控制模块', '摄像头', '充电桩', '箱变', '电缆', '接地装置', '电缆井']
@@ -113,7 +114,7 @@ const monthlyDueCount = ref(32)
 // 10 项标准保养项
 const items = ref([
   { code: 'STD-001', name: '表面清洁保养', applyTo: ['灯杆', '配电箱', '摄像头', '充电桩'], frequencyMonths: 6, standard: 'GB/T 23241', description: '清除设备表面灰尘、油污、积水，检查排水孔通畅', toolList: '抹布、毛刷、高压水枪', estimatedHours: 0.5, enabled: true },
-  { code: 'STD-002', name: '照度检测与校准', applyTo: ['LED灯具'], frequencyMonths: 12, standard: 'GB/T 28204', description: '使用照度计在规定条件下测试灯具输出照度，偏差不超过±10%', toolList: '照度计、标准灯', estimatedHours: 1.0, enabled: true },
+  { code: 'STD-002', name: '亮度检测与校准', applyTo: ['LED灯具'], frequencyMonths: 12, standard: 'GB/T 28204', description: '使用亮度计在规定条件下测试灯具输出亮度，偏差不超过±10%', toolList: '亮度计、标准灯', estimatedHours: 1.0, enabled: true },
   { code: 'STD-003', name: '线路绝缘检查', applyTo: ['电缆', '配电箱', '箱变'], frequencyMonths: 12, standard: 'GB/T 16895', description: '用500V兆欧表测电缆对地绝缘电阻，应≥10MΩ', toolList: '兆欧表、相序表', estimatedHours: 1.5, enabled: true },
   { code: 'STD-004', name: '接线端子紧固检查', applyTo: ['配电箱', '箱变', '控制模块'], frequencyMonths: 6, standard: 'GB/T 14048', description: '检查所有接线端子力矩，电缆端子40N·m、导线端子12N·m', toolList: '力矩扳手、螺丝刀', estimatedHours: 1.0, enabled: true },
   { code: 'STD-005', name: '电容补偿装置检查', applyTo: ['配电箱', '箱变'], frequencyMonths: 12, standard: 'GB/T 12747', description: '检查电容容量偏差、漏液、鼓包情况，功率因数≥0.9', toolList: '电容表、万用表', estimatedHours: 0.5, enabled: true },
@@ -146,6 +147,15 @@ function assetTagColor(t) {
   }
   return map[t] || ''
 }
+
+/* ---- 按钮 stub ---- */
+function onAddMaintItem() {
+  ElMessageBox.prompt('请输入保养项名称', '新增保养项', {
+    confirmButtonText: '添加', cancelButtonText: '取消', inputValue: '新保养项',
+  }).then(({ value }) => { ElMessage.success('已添加：' + value) }).catch(() => {})
+}
+function onEditItem(row) { ElMessage.info('功能开发中：编辑 ' + row.name) }
+function onCloneItem(row) { ElMessage.success('已克隆：' + row.name) }
 </script>
 
 <style scoped lang="scss">

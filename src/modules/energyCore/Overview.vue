@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Download">导出日报</el-button>
+        <el-button type="primary" :icon="Download" @click="onExportDaily">导出日报</el-button>
         <el-button :icon="Refresh" @click="refresh">刷新</el-button>
       </div>
     </header>
@@ -44,7 +44,7 @@
         <el-option label="本季度" value="本季度" />
       </el-select>
       <el-input v-model="filter.keyword" placeholder="搜索箱变 / 回路" :prefix-icon="Search" style="width: 220px" clearable />
-      <el-button type="primary" :icon="Search">查询</el-button>
+      <el-button type="primary" :icon="Search" @click="onQueryOverview">查询</el-button>
       <el-button :icon="Setting">高级筛选</el-button>
     </div>
 
@@ -126,7 +126,12 @@ const dailyAreaOption = computed(() => {
   }
 })
 
+import { ElMessage } from 'element-plus'
 function refresh() { /* 触发刷新 */ }
+function onExportDaily() {
+  ElMessage.success('今日能耗日报已生成，正在下载...')
+}
+function onQueryOverview() { ElMessage.success('查询已应用') }
 </script>
 
 <style lang="scss" scoped>

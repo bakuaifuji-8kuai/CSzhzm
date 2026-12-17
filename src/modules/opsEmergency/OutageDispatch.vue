@@ -135,7 +135,7 @@ onMounted(() => {
           <el-icon :size="22"><Warning /></el-icon>
         </div>
         <div>
-          <h1 class="text-xl font-bold text-slate-800">抢修与停电研判中心</h1>
+          <h1 class="text-xl font-bold text-slate-800">抢修指挥中心</h1>
           <p class="text-sm text-slate-500">批量灭灯自动溯源 → 停电范围推演 → 抢修路径规划 → 临时照明自动调度</p>
         </div>
       </div>

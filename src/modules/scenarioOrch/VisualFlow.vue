@@ -332,7 +332,7 @@
                 <div class="zg-vf__preset-desc">{{ p.desc }}</div>
                 <div class="zg-vf__preset-flow">{{ p.flow }}</div>
               </div>
-              <el-button type="primary" link size="small">应用</el-button>
+              <el-button type="primary" link size="small" @click="onApplyScene(scene)">应用</el-button>
             </div>
           </div>
         </el-tab-pane>
@@ -350,7 +350,7 @@
               <div class="zg-vf__history-meta">
                 <span>{{ h.updated }}</span>
                 <span>节点 {{ h.nodeCount }}</span>
-                <el-button link type="primary" size="small">加载</el-button>
+                <el-button link type="primary" size="small" @click="onLoadScene(scene)">加载</el-button>
               </div>
             </div>
           </div>

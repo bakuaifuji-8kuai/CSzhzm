@@ -18,7 +18,7 @@
         </div>
       </div>
       <div class="zg-om-ledger__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>新增外包商</el-button>
+        <el-button type="primary" @click="onAddVendor"><el-icon><Plus /></el-icon>新增外包商</el-button>
         <el-dropdown trigger="click">
           <el-button plain><el-icon><Download /></el-icon>导出</el-button>
           <template #dropdown>
@@ -451,6 +451,7 @@ function onGotoContract(row: OutsourceRow) {
 function onGotoTicket(row: OutsourceRow) {
   router.push({ path: '/opsTicket/outsourcing', query: { outsourceCode: row.code } })
 }
+const onAddVendor = () => ElMessage.success('功能开发中：新增外包商档案')
 </script>
 
 <style scoped lang="scss">

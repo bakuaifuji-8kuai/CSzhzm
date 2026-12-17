@@ -24,7 +24,7 @@
           placeholder="选择考核期" class="zg-om-eval__period-picker">
           <template #prefix><el-icon><Calendar /></el-icon></template>
         </el-date-picker>
-        <el-button type="primary"><el-icon><EditPen /></el-icon>录入考核</el-button>
+        <el-button type="primary" @click="onInputEval"><el-icon><EditPen /></el-icon>录入考核</el-button>
         <el-button plain><el-icon><Download /></el-icon>导出报表</el-button>
       </div>
     </header>
@@ -412,6 +412,7 @@ function onRowClick(row: EvalRow) {
 function onGotoTicket(row: EvalRow) {
   router.push({ path: '/opsTicket/outsourcing', query: { outsourceCode: row.code } })
 }
+const onInputEval = () => ElMessage.success('功能开发中：录入外包商考核')
 </script>
 
 <style scoped lang="scss">

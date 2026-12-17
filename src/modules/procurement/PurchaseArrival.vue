@@ -1,4 +1,4 @@
-<!--
+﻿<!--
   智光云枢 · 采购管理 · 到货验收
   卡片列表：每个订单一张卡 → 行内"登记到货"按钮 → Dialog 填写到货信息
 -->
@@ -14,7 +14,7 @@
         </div>
       </div>
       <div class="zg-pm-arrival__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>登记到货</el-button>
+        <el-button type="primary" @click="onQuickRegister"><el-icon><Plus /></el-icon>登记到货</el-button>
         <el-button plain><el-icon><Download /></el-icon>导出</el-button>
       </div>
     </header>
@@ -94,7 +94,7 @@
               </span>
             </div>
             <div class="zg-pm-arrival__info-item">
-              <el-icon><Truck /></el-icon>
+              <el-icon><Promotion /></el-icon>
               <span class="zg-pm-arrival__info-label">到货日期</span>
               <span class="zg-pm-arrival__info-value">{{ card.arriveDate }}</span>
             </div>
@@ -147,7 +147,7 @@
           >
             <el-icon><Warning /></el-icon>退货处理
           </el-button>
-          <el-button link type="primary" size="small">详情</el-button>
+          <el-button link type="primary" size="small" @click="onArrivalDetail(card)">详情</el-button>
         </div>
       </article>
     </div>
@@ -343,6 +343,8 @@ function onReset() {
   filters.supplier = ''
   filters.keyword = ''
 }
+const onQuickRegister = () => ElMessage.success('功能开发中：快速登记到货')
+const onArrivalDetail = (card) => ElMessage.info(`功能开发中：查看「${card.orderNo}」到货详情`)
 </script>
 
 <style scoped lang="scss">

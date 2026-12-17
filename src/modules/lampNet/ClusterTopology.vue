@@ -13,7 +13,7 @@
           <el-icon :size="22"><Share /></el-icon>
         </div>
         <div class="zg-topology__copy">
-          <h1 class="zg-topology__title">集群拓扑</h1>
+          <h1 class="zg-topology__title">分组结构</h1>
           <p class="zg-topology__sub">
             灯网监控 · 在役 {{ onlineNodeCount }} 节点 · 离线 {{ offlineNodeCount }} 节点 · 累计链路 {{ totalLinkCount }} 条
           </p>

@@ -118,7 +118,7 @@
               <el-option label="低洼" value="低洼" />
               <el-option label="地下" value="地下" />
             </el-select>
-            <el-button size="small" type="primary" :icon="Plus">新增点位</el-button>
+            <el-button size="small" type="primary" :icon="Plus" @click="onAddPoint">新增点位</el-button>
           </div>
         </div>
         <div class="zg-waterkey__list">
@@ -155,7 +155,7 @@
     <div class="zg-waterkey__panel zg-waterkey__panel--full">
       <div class="zg-waterkey__panel-head">
         <strong>📋 点位全量清单</strong>
-        <el-button type="primary" size="small" :icon="Download">导出</el-button>
+        <el-button type="primary" size="small" :icon="Download" @click="onExportWater">导出</el-button>
       </div>
       <el-table :data="filteredPoints" stripe size="default" style="width: 100%">
         <el-table-column prop="id" label="编号" width="100">
@@ -194,7 +194,7 @@
         </el-table-column>
         <el-table-column label="操作" width="120" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
+            <el-button link type="primary" size="small" @click="onDetail(row)">详情</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -204,6 +204,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Watermelon, MapLocation, Warning, Connection, Switch, AlarmClock, Plus, Download, CircleCheck, CircleClose, Grid } from "@element-plus/icons-vue"
 
 const typeFilter = ref('')
@@ -243,6 +244,7 @@ const pointList = ref([
 const filteredPoints = computed(() => typeFilter.value
   ? pointList.value.filter(p => p.type === typeFilter.value)
   : pointList.value)
+function onExportWater() { ElMessage.success('积水监测点清单已导出') }
 </script>
 
 <style scoped lang="scss">

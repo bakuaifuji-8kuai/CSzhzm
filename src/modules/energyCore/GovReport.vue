@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Setting">一键报送</el-button>
+        <el-button type="primary" :icon="Setting" @click="onGovReportSubmit">一键报送</el-button>
         <el-button :icon="Setting">报送参数</el-button>
       </div>
     </header>
@@ -50,9 +50,9 @@
           </el-table-column>
           <el-table-column label="操作" width="150" fixed="right">
             <template #default="{ row }">
-              <el-button link type="primary" size="small">填报</el-button>
-              <el-button link type="primary" size="small">下载</el-button>
-              <el-button link type="primary" size="small">历史</el-button>
+              <el-button link type="primary" size="small" @click="onRowFill(row)">填报</el-button>
+              <el-button link type="primary" size="small" @click="onRowDownload(row)">下载</el-button>
+              <el-button link type="primary" size="small" @click="onRowHistory(row)">历史</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -104,7 +104,7 @@
               </div>
             </div>
             <div class="zg-energy__fill-cta">
-              <el-button v-if="f.progress < 100" type="primary" size="small" :icon="Edit">继续填报</el-button>
+              <el-button v-if="f.progress < 100" type="primary" size="small" :icon="Edit" @click="onContinueFill(f)">继续填报</el-button>
               <el-button v-else size="small" :icon="Monitor">查看已填</el-button>
               <el-button size="small" :icon="Share">分享</el-button>
             </div>
@@ -117,7 +117,7 @@
         <div class="zg-filterband">
           <el-input v-model="traceKw" placeholder="搜索模板编号 / 字段 / 数据源" :prefix-icon="Search" style="width:320px" clearable />
           <el-date-picker v-model="traceMonth" type="month" placeholder="月份" value-format="YYYY-MM" style="width:150px" />
-          <el-button type="primary" :icon="Search">查询</el-button>
+          <el-button type="primary" :icon="Search" @click="onQueryTrace">查询</el-button>
         </div>
         <el-table :data="traceList" stripe size="small" height="520">
           <el-table-column prop="template" label="模板" width="180" />
@@ -153,7 +153,7 @@
             <el-option label="v2025.11" value="v2025.11" />
             <el-option label="v2025.10" value="v2025.10" />
           </el-select>
-          <el-button type="primary" :icon="Connection">执行对比</el-button>
+          <el-button type="primary" :icon="Connection" @click="onExecuteCompare">执行对比</el-button>
         </div>
 
         <div class="zg-energy__diff">
@@ -183,7 +183,8 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
-import { Coin, Download, Setting, Monitor, Edit, Share, Search, Connection, Document, List } from "@element-plus/icons-vue"
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Coin, Download, Setting, Monitor, Edit, Share, Search, Connection, Document, List, TrendCharts, House, Warning } from "@element-plus/icons-vue"
 
 const activeTab = ref('list')
 const traceVisible = ref(false)
@@ -252,6 +253,23 @@ const diffRows = ref([
   { type: '重命名', field: '月累计用电', before: 'monthly_total', after: 'monthly_consumption', note: '命名规范化' },
   { type: '重命名', field: '节能率', before: 'save_rate', after: 'energy_saving_rate', note: '命名规范化' }
 ])
+
+/* ---- 按钮 stub ---- */
+function onGovReportSubmit() {
+  ElMessageBox.prompt('请输入报送说明', '一键报送', {
+    confirmButtonText: '报送',
+    cancelButtonText: '取消',
+    inputValue: '月度数据核对无误',
+  }).then(({ value }) => {
+    ElMessage.success('已提交：' + (value || '默认说明'))
+  }).catch(() => {})
+}
+function onRowFill(row) { ElMessage.info('功能开发中：填报 ' + row.name) }
+function onRowDownload(row) { ElMessage.info('功能开发中：下载 ' + row.code) }
+function onRowHistory(row) { ElMessage.info('功能开发中：查看历史版本 ' + row.name) }
+function onContinueFill(f) { ElMessage.info('继续填报：' + f.name) }
+function onQueryTrace() { ElMessage.success('查询已应用') }
+function onExecuteCompare() { ElMessage.info('功能开发中：执行版本对比') }
 </script>
 
 <style lang="scss" scoped>

@@ -20,7 +20,7 @@
         </div>
       </div>
       <div class="zg-pj-ledger__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>新建项目立项</el-button>
+        <el-button type="primary" @click="onNewProject"><el-icon><Plus /></el-icon>新建项目立项</el-button>
         <el-dropdown trigger="click">
           <el-button plain><el-icon><Download /></el-icon>导出</el-button>
           <template #dropdown>
@@ -457,6 +457,7 @@ function onMonitorDetail(row: ProjectRow) {
 function onAccept(row: ProjectRow) {
   router.push({ path: '/project/accept', query: { id: row.id, code: row.code } })
 }
+const onNewProject = () => ElMessage.success('功能开发中：新建项目立项')
 
 // ============================================================
 // CSV 导出

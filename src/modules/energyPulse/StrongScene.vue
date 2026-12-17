@@ -13,7 +13,7 @@
           <el-icon :size="22"><Lightning /></el-icon>
         </div>
         <div class="zg-strongscene__copy">
-          <h1 class="zg-strongscene__title">强场景</h1>
+          <h1 class="zg-strongscene__title">高压电场景</h1>
           <p class="zg-strongscene__sub">
             城市照明强场景预案 · 在役 {{ activeSceneCount }} 个 ·
             未在役 {{ inactiveSceneCount }} 个 · 累计下发 {{ totalDeployCount }} 次

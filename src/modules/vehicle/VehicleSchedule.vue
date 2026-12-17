@@ -1,4 +1,4 @@
-<!--
+﻿<!--
   智光云枢 · 车辆管理 · 车辆调度
   出车申请 → 派车 → 执行 → 还车 全流程
 -->
@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="zg-vh-schedule__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>发起出车申请</el-button>
+        <el-button type="primary" @click="onNewApply"><el-icon><Plus /></el-icon>发起出车申请</el-button>
         <el-button plain><el-icon><Document /></el-icon>调度日报</el-button>
       </div>
     </header>
@@ -221,7 +221,7 @@ const todayAgg = computed(() => ({
 }))
 const boardCells = computed(() => [
   { key: 'pending',    label: '待派车',   value: todayAgg.value.pending,    icon: Warning,      theme: 'warn' },
-  { key: 'dispatched',label: '已派车',   value: todayAgg.value.dispatched,  icon: Truck,          theme: 'info' },
+  { key: 'dispatched',label: '已派车',   value: todayAgg.value.dispatched,  icon: Promotion,          theme: 'info' },
   { key: 'running',    label: '执行中',   value: todayAgg.value.running,    icon: Promotion,    theme: 'primary' },
   { key: 'returned',   label: '已归还',   value: todayAgg.value.returned,   icon: CircleCloseFilled, theme: 'success' },
 ])
@@ -272,6 +272,7 @@ function onCancel(row: ScheduleRow) {
     ElMessage.info('申请已取消')
   }).catch(() => {})
 }
+function onNewApply() { ElMessageBox.prompt('请输入申请事由', '发起出车申请').then(() => {}).catch(() => {}) }
 </script>
 
 <style scoped lang="scss">

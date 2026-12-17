@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Coin">发起结算</el-button>
+        <el-button type="primary" :icon="Coin" @click="onNewSettlement">发起结算</el-button>
         <el-button :icon="Download">导出台账</el-button>
       </div>
     </header>
@@ -151,6 +151,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Download, MapLocation, CircleCheck, Warning } from "@element-plus/icons-vue"
 
 const activeTab = ref('public')
@@ -202,6 +203,13 @@ const debts = ref([
   { id: 2, party: '长沙公交集团', amount: 38213, days: 12 },
   { id: 3, party: '岳麓环卫局', amount: 7066, days: 8 }
 ])
+
+/* ---- 按钮 stub ---- */
+function onNewSettlement() {
+  ElMessageBox.prompt('请输入结算说明', '发起结算', {
+    confirmButtonText: '提交', cancelButtonText: '取消', inputValue: '月度结算',
+  }).then(({ value }) => { ElMessage.success('已发起结算：' + value) }).catch(() => {})
+}
 </script>
 
 <style lang="scss" scoped>

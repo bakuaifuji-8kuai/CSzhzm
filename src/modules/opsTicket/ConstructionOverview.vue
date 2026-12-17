@@ -18,7 +18,7 @@
       <div class="zg-construction__cta">
         <el-date-picker v-model="periodRange" type="daterange" range-separator="至"
           start-placeholder="开始日期" end-placeholder="结束日期" style="width: 260px" />
-        <el-button type="primary"><el-icon><Search /></el-icon><span>查询</span></el-button>
+        <el-button type="primary" @click="onQuery"><el-icon><Search /></el-icon><span>查询</span></el-button>
         <el-button><el-icon><Download /></el-icon><span>导出报表</span></el-button>
       </div>
     </header>
@@ -84,7 +84,7 @@
             <el-option label="已完成" value="已完成" />
             <el-option label="已取消" value="已取消" />
           </el-select>
-          <el-button type="primary" size="small">筛选</el-button>
+          <el-button type="primary" size="small" @click="onFilter">筛选</el-button>
           <el-button size="small">重置</el-button>
         </div>
       </div>
@@ -174,6 +174,7 @@
 
 <script setup>
 import { ref, reactive } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Tools, Search, Download, Warning, Management, Memo, House } from "@element-plus/icons-vue"
 
 const periodRange = ref(null)
@@ -260,6 +261,8 @@ const statusClass = (status) => {
   if (status === '待处理') return 'offline'
   return ''
 }
+function onFilter() { ElMessage.success('工程工单筛选已应用') }
+const onQuery = () => ElMessage.success('施工总览查询已应用')
 </script>
 
 <style scoped lang="scss">

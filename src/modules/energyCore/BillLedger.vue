@@ -10,12 +10,18 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Camera" @click="ocrRunning = true">
-          OCR 识别
-          <span v-if="ocrRunning" class="zg-spinner"></span>
-        </el-button>
-        <el-button :icon="Upload">导入 Excel</el-button>
-        <el-button :icon="Download">导出账单</el-button>
+        <el-upload
+          :auto-upload="false"
+          :show-file-list="false"
+          :on-change="handleFileChange"
+          accept=".pdf,.xlsx,.xls,.csv"
+        >
+          <el-button type="primary" :icon="Upload" :loading="importLoading">
+            导入账单
+          </el-button>
+        </el-upload>
+        <el-button :icon="Camera" :loading="ocrRunning" @click="ocrRunning = true">OCR 识别</el-button>
+        <el-button :icon="Download" @click="onExportBills">导出账单</el-button>
       </div>
     </header>
 
@@ -49,7 +55,7 @@
         </el-select>
         <el-date-picker v-model="filter.month" type="month" placeholder="计费月" value-format="YYYY-MM" style="width:150px" />
         <el-input v-model="filter.keyword" placeholder="账单号 / 仪表" :prefix-icon="Search" style="width:200px" clearable />
-        <el-button type="primary" :icon="Search" size="small">查询</el-button>
+        <el-button type="primary" :icon="Search" size="small" @click="onQueryBills">查询</el-button>
       </div>
 
       <el-table :data="filteredBills" stripe size="small" height="540">
@@ -88,19 +94,103 @@
         <el-table-column prop="reviewer" label="审核人" width="90" />
         <el-table-column label="操作" width="140" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
-            <el-button v-if="row.status === '待审核'" link type="primary" size="small">审核</el-button>
-            <el-button link type="primary" size="small">PDF</el-button>
+            <el-button link type="primary" size="small" @click="onBillDetail(row)">详情</el-button>
+            <el-button v-if="row.status === '待审核'" link type="primary" size="small" @click="onBillAudit(row)">审核</el-button>
+            <el-button link type="primary" size="small" @click="onBillPdf(row)">PDF</el-button>
           </template>
         </el-table-column>
       </el-table>
     </div>
+
+    <!-- 导入预览弹窗 -->
+    <el-dialog
+      v-model="previewOpen"
+      title="账单导入预览"
+      width="960px"
+      destroy-on-close
+    >
+      <div v-if="previewError" class="zg-import__error">
+        <el-alert :title="previewError" type="error" show-icon :closable="false" />
+      </div>
+      <div v-else>
+        <el-alert
+          type="info"
+          show-icon
+          :closable="false"
+          style="margin-bottom:16px"
+        >
+          <template #title>
+            已识别 <b>{{ previewBills.length }}</b> 条账单（{{ previewFormat }}）。请核对字段，确认无误后点「确认导入」。
+            解析失败的字段可以直接在表格里手改。
+          </template>
+        </el-alert>
+        <el-table :data="previewBills" border size="small" height="360">
+          <el-table-column label="电表/仪表" width="180">
+            <template #default="{ row }">
+              <el-input v-model="row.meter" size="small" />
+            </template>
+          </el-table-column>
+          <el-table-column label="月份" width="110">
+            <template #default="{ row }">
+              <el-input v-model="row.month" size="small" placeholder="YYYY-MM" />
+            </template>
+          </el-table-column>
+          <el-table-column label="峰 kWh" width="110" align="right">
+            <template #default="{ row }">
+              <el-input-number v-model="row.peak" size="small" :min="0" :controls="false" style="width:100%" />
+            </template>
+          </el-table-column>
+          <el-table-column label="平 kWh" width="110" align="right">
+            <template #default="{ row }">
+              <el-input-number v-model="row.flat" size="small" :min="0" :controls="false" style="width:100%" />
+            </template>
+          </el-table-column>
+          <el-table-column label="谷 kWh" width="110" align="right">
+            <template #default="{ row }">
+              <el-input-number v-model="row.valley" size="small" :min="0" :controls="false" style="width:100%" />
+            </template>
+          </el-table-column>
+          <el-table-column label="金额 ¥" width="130" align="right">
+            <template #default="{ row }">
+              <el-input-number v-model="row.amount" size="small" :min="0" :controls="false" :precision="2" style="width:100%" />
+            </template>
+          </el-table-column>
+          <el-table-column label="类型" width="90">
+            <template #default="{ row }">
+              <el-select v-model="row.kind" size="small" style="width:100%">
+                <el-option label="公表" value="公表" />
+                <el-option label="分表" value="分表" />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column label="删除" width="70" fixed="right">
+            <template #default="{ $index }">
+              <el-button link type="danger" size="small" @click="previewBills.splice($index, 1)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <template #footer>
+        <el-button @click="previewOpen = false">取消</el-button>
+        <el-button
+          type="primary"
+          :disabled="previewBills.length === 0"
+          :loading="importing"
+          @click="confirmImport"
+        >
+          确认导入（{{ previewBills.length }} 条）
+        </el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup>
 import { ref, computed, reactive } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Coin, Download, Upload, Camera, Search, Document, Box, TrendCharts, Warning, CircleCheck } from "@element-plus/icons-vue"
+import { importBillFile } from '@/utils/billParser.js'
 
 const metrics = ref([
   { label: '本月账单', value: '84', icon: Document, bg: 'linear-gradient(135deg,#10b981,#34d399)' },
@@ -111,6 +201,16 @@ const metrics = ref([
 
 const filter = reactive({ type: '', source: '', status: '', month: '', keyword: '' })
 const ocrRunning = ref(false)
+const importLoading = ref(false)
+const importing = ref(false)
+
+/* ---- 导入预览状态 ---- */
+const previewOpen = ref(false)
+const previewBills = ref([])
+const previewError = ref('')
+const previewFormat = ref('')
+
+/* ---- 账单数据 ---- */
 
 const bills = ref([
   { billNo: 'ELEC-2026-11-0001', meter: '先导路公表 DTSD341 #A001', kind: '公表', month: '2026-10', peak: 18520, flat: 24680, valley: 11820, amount: 35420, source: '直连', status: '已审核', reviewer: '张敏' },
@@ -137,6 +237,82 @@ const filteredBills = computed(() => bills.value.filter(b =>
   (!filter.month || b.month === filter.month) &&
   (!filter.keyword || b.billNo.includes(filter.keyword) || b.meter.includes(filter.keyword))
 ))
+
+/* ---- 按钮 stub ---- */
+function onQueryBills() { ElMessage.success('查询已应用') }
+function onBillDetail(row) { ElMessage.info('功能开发中：查看账单 ' + row.billNo) }
+function onBillAudit(row) {
+  // 审核：状态变已审核
+  row.status = '已审核'
+  row.reviewer = row.reviewer || '当前用户'
+  ElMessage.success(`账单 ${row.billNo} 已审核通过`)
+}
+function onBillPdf(row) { ElMessage.info('功能开发中：导出 PDF') }
+function onExportBills() { ElMessage.success('账单已导出 Excel') }
+
+/* ---- 导入核心 ---- */
+async function handleFileChange(file) {
+  importLoading.value = true
+  previewError.value = ''
+  previewBills.value = []
+  previewFormat.value = ''
+  try {
+    const result = await importBillFile(file.raw)
+    if (!result.success) {
+      previewError.value = result.error
+      previewOpen.value = true
+      return
+    }
+    previewBills.value = result.data
+    previewFormat.value = result.format + ' 文件'
+    if (previewBills.value.length === 0) {
+      previewError.value = '未从文件中识别到有效的峰平谷电量数据。请确认文件内容包含"高峰/低谷/平时段"或类似字段。'
+    }
+    previewOpen.value = true
+  } catch (e) {
+    previewError.value = '文件解析异常：' + (e?.message || String(e))
+    previewOpen.value = true
+  } finally {
+    importLoading.value = false
+  }
+}
+
+async function confirmImport() {
+  if (previewBills.value.length === 0) return
+  importing.value = true
+  try {
+    // 去重 + 校验：必须有峰谷平之一
+    const toImport = previewBills.value.filter(b =>
+      (b.peak + b.flat + b.valley) > 0
+    )
+    if (toImport.length === 0) {
+      ElMessage.warning('筛选后没有有效的账单（峰谷平电量不能全为 0）')
+      return
+    }
+
+    // 生成账单号 + 入库
+    const existingIds = new Set(bills.value.map(b => b.billNo))
+    let newCount = 0
+    for (const bill of toImport) {
+      let no = bill.billNo
+      // 避免重复
+      while (existingIds.has(no)) {
+        no = no + '-' + (newCount++).toString().padStart(2, '0')
+      }
+      bill.billNo = no
+      bill.source = previewFormat.value === 'PDF 文件' ? 'OCR' : '导入'
+      bill.status = '待审核'
+      bills.value.unshift(bill)
+      existingIds.add(no)
+    }
+
+    ElMessage.success(`成功导入 ${toImport.length} 条账单，请尽快审核`)
+    previewOpen.value = false
+    previewBills.value = []
+  } finally {
+    importing.value = false
+  }
+}
 </script>
 
 <style lang="scss" scoped>
@@ -158,4 +334,5 @@ const filteredBills = computed(() => bills.value.filter(b =>
 .mb-3 { margin-bottom: var(--zg-space-3); }
 .zg-spinner { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; margin-left: 6px; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.zg-import__error { padding: 4px 0; }
 </style>

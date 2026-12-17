@@ -14,7 +14,7 @@
         </div>
       </div>
       <div class="zg-wh-check__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>新建盘点</el-button>
+        <el-button type="primary" @click="onNewCheck"><el-icon><Plus /></el-icon>新建盘点</el-button>
       </div>
     </header>
 
@@ -82,7 +82,7 @@
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="applyDiff(row)">应用</el-button>
-            <el-button link type="primary" size="small">备注</el-button>
+            <el-button link type="primary" size="small" @click="onRemark(row)">备注</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -220,6 +220,8 @@ function confirmCell() {
   if (activeCell.value < drawerCells.value.length - 1) activeCell.value++
   ElMessage.success(diff === 0 ? '✓ 一致' : diff > 0 ? `盘盈 ${diff} 件` : `盘亏 ${Math.abs(diff)} 件`)
 }
+const onNewCheck = () => ElMessage.success('功能开发中：新建盘点任务')
+const onRemark = (row) => ElMessage.info(`功能开发中：差异备注 ${row.sku}`)
 </script>
 
 <style lang="scss" scoped>

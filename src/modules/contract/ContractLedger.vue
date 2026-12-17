@@ -19,7 +19,7 @@
         </div>
       </div>
       <div class="zg-ct-ledger__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon>新建合同</el-button>
+        <el-button type="primary" @click="onNewContract"><el-icon><Plus /></el-icon>新建合同</el-button>
         <el-dropdown trigger="click">
           <el-button plain><el-icon><Download /></el-icon>导出</el-button>
           <template #dropdown>
@@ -498,6 +498,17 @@ function onEdit(row: ContractRow) {
   }).then(({ value }) => {
     row.name = value
     ElMessage.success('合同信息已更新')
+  }).catch(() => {})
+}
+
+// 新建合同 stub：后续接完整表单弹窗
+function onNewContract() {
+  ElMessageBox.prompt('请输入合同名称', '新建合同', {
+    inputPlaceholder: '如：2026年度先导路路灯运维服务合同',
+    confirmButtonText: '创建',
+    cancelButtonText: '取消'
+  }).then(({ value }) => {
+    ElMessage.success(`合同「${value}」已创建，完整表单编辑功能开发中`)
   }).catch(() => {})
 }
 

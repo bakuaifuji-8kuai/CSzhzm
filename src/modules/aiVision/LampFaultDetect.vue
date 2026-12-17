@@ -1,6 +1,6 @@
 <!--
   LampFaultDetect.vue — 灯具故障检测（全新）
-  目标：灯具坏了 → 能耗还在算 → 节能效果没达到 → EMC 验收通不过
+  目标：灯具坏了 → 能耗还在算 → 节能效果没达到 → 节能 验收通不过
 -->
 <template>
   <section class="zg-lf-detect">
@@ -8,7 +8,7 @@
       <div class="zg-lf-head__sigil"><el-icon :size="22"><Sunny /></el-icon></div>
       <div class="zg-lf-head__copy">
         <h1 class="zg-lf-head__title">💡 灯具故障 AI 检测</h1>
-        <p class="zg-lf-head__sub">同期亮度对比 · 自动派单 · 能耗联动 · EMC 验收关键数据</p>
+        <p class="zg-lf-head__sub">同期亮度对比 · 自动派单 · 能耗联动 · 节能 验收关键数据</p>
       </div>
       <div class="zg-lf-head__live">
         <span class="zg-live-dot on"></span>实时检测中 · 每 30s 刷新
@@ -177,7 +177,7 @@
         </el-table-column>
         <el-table-column label="操作" width="120" fixed="right">
           <template #default>
-            <el-button type="primary" link size="small">派单</el-button>
+            <el-button type="primary" link size="small" @click="onDispatchFault(row)">派单</el-button>
             <el-button link size="small">详情</el-button>
           </template>
         </el-table-column>
@@ -188,6 +188,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Sunny, Monitor, Warning, Tickets, ReadingLamp, Coin, Bell, TrendCharts } from '@element-plus/icons-vue'
 
 const kpis = [
@@ -268,6 +269,9 @@ onMounted(() => {
   }, 30000)
 })
 onUnmounted(() => { if (simTimer) clearInterval(simTimer) })
+
+/* ---- 按钮 stub ---- */
+function onDispatchFault(row) { ElMessage.success('已派单：' + row.pole + ' / ' + row.lampId) }
 </script>
 
 <style lang="scss" scoped>

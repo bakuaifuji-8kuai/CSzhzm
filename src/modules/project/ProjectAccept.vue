@@ -74,8 +74,8 @@
           <el-tag v-if="p.score != null" :type="scoreTagType(p.score)" effect="dark" size="small">
             验收评分 {{ p.score }}
           </el-tag>
-          <el-button v-if="currentSelected?.id !== p.id" type="primary" size="small" plain>查看详情</el-button>
-          <el-button v-else type="primary" size="small">当前选中</el-button>
+          <el-button v-if="currentSelected?.id !== p.id" type="primary" size="small" plain @click="onSelect(p)">查看详情</el-button>
+          <el-button v-else type="primary" size="small" @click="onSelect(p)">当前选中</el-button>
         </div>
       </article>
     </div>
@@ -165,7 +165,7 @@
                     <div class="zg-pj-accept__filemeta">{{ f.version }} · {{ f.size }}</div>
                   </div>
                   <div class="zg-pj-accept__fileactions">
-                    <el-button link type="primary" size="small">预览</el-button>
+                    <el-button link type="primary" size="small" @click="onPreviewDrawing(f)">预览</el-button>
                     <el-button link size="small">下载</el-button>
                     <el-button link type="primary" size="small" @click="onOpenDrawings(f)">
                       <el-icon><Link /></el-icon> 联动图纸库
@@ -188,7 +188,7 @@
                     <div class="zg-pj-accept__filemeta">{{ f.org }} · {{ f.date }}</div>
                   </div>
                   <div class="zg-pj-accept__fileactions">
-                    <el-button link type="primary" size="small">查看</el-button>
+                    <el-button link type="primary" size="small" @click="onViewReport(f)">查看</el-button>
                     <el-button link size="small">下载</el-button>
                   </div>
                 </div>
@@ -208,7 +208,7 @@
                     <div class="zg-pj-accept__filemeta">编制单位：{{ f.org }}</div>
                   </div>
                   <div class="zg-pj-accept__fileactions">
-                    <el-button link type="primary" size="small">查看</el-button>
+                    <el-button link type="primary" size="small" @click="onViewReport(f)">查看</el-button>
                     <el-button link size="small">下载</el-button>
                   </div>
                 </div>
@@ -216,7 +216,7 @@
             </div>
 
             <div class="zg-pj-accept__archive-actions">
-              <el-button type="primary"><el-icon><Upload /></el-icon>上传竣工资料</el-button>
+              <el-button type="primary" @click="onUploadArchive"><el-icon><Upload /></el-icon>上传竣工资料</el-button>
               <el-button><el-icon><Download /></el-icon>打包下载全部</el-button>
               <el-button type="success" :disabled="currentSelected.statusKey !== 'passed'">
                 <el-icon><CircleCheck /></el-icon>完成结项归档
@@ -465,6 +465,10 @@ function onOpenDrawings(d: Drawing) {
   router.push({ path: '/gridKnowledge/drawings', query: { name: d.name, id: d.id } })
   ElMessage.info(`已跳转到图纸库：${d.name}`)
 }
+const onPreviewDrawing = (f) => ElMessage.info(`功能开发中：预览「${f.name}」`)
+const onViewReport = (f) => ElMessage.info(`功能开发中：查看「${f.name}」`)
+const onViewManual = (f) => ElMessage.info(`功能开发中：查看「${f.name}」`)
+const onUploadArchive = () => ElMessage.success('功能开发中：上传竣工资料')
 </script>
 
 <style scoped lang="scss">

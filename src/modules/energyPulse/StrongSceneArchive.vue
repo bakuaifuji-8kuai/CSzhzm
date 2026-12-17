@@ -13,7 +13,7 @@
           <el-icon :size="22"><DocumentChecked /></el-icon>
         </div>
         <div class="zg-scenearchive__copy">
-          <h1 class="zg-scenearchive__title">强场景归档</h1>
+          <h1 class="zg-scenearchive__title">高压电历史回溯</h1>
           <p class="zg-scenearchive__sub">
             照明场景预案归档中心 · 已归档 {{ archivedCount }} 条 ·
             已还原 {{ restoredCount }} 条 · 本月新增 {{ monthlyNewCount }} 条

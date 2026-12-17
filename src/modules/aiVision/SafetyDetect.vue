@@ -142,7 +142,7 @@
                   <div>🕒 {{ d.time }}</div>
                   <div>📏 {{ d.measure }}</div>
                 </div>
-                <el-button size="small" type="primary" plain>派工处理</el-button>
+                <el-button size="small" type="primary" plain @click="onDispatchWork">派工处理</el-button>
               </div>
             </div>
           </div>
@@ -206,7 +206,7 @@
                 <div>
                   <div class="zg-sd-intrude-card__title">告警截图已留存</div>
                   <div class="zg-sd-intrude-card__desc">2 张红外截图 + 15s 视频片段 · 归档号 INT-20261029-03</div>
-                  <el-button link type="primary" size="small">查看</el-button>
+                  <el-button link type="primary" size="small" @click="onViewCapture">查看</el-button>
                 </div>
               </div>
             </div>
@@ -235,7 +235,7 @@
         <el-table-column prop="workOrder" label="联动工单" width="160" />
         <el-table-column label="操作" width="120" fixed="right">
           <template #default>
-            <el-button type="primary" link size="small">处理</el-button>
+            <el-button type="primary" link size="small" @click="onHandleAlert(row)">处理</el-button>
             <el-button link size="small">查看画面</el-button>
           </template>
         </el-table-column>
@@ -246,6 +246,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Lock, Warning, Bell, Tickets, Opportunity, TrendCharts } from '@element-plus/icons-vue'
 
 const smokeAlert = ref(true)
@@ -292,6 +293,11 @@ const allAlerts = [
   { time: '02:33', type: '箱体门打开', tagType: 'warning', location: '金星大道 B-22', desc: 'AI 识别门与闭合状态不符', conf: '89%', workOrder: '需二次确认' },
   { time: '01:15', type: '摄像头被撬', tagType: 'warning', location: '咸嘉湖 #07', desc: '外壳螺丝松动痕迹', conf: '91%', workOrder: 'WO-0035（已派工）' }
 ]
+
+/* ---- 按钮 stub ---- */
+function onDispatchWork() { ElMessage.success('已派工处理') }
+function onViewCapture() { ElMessage.info('功能开发中：查看告警截图') }
+function onHandleAlert(row) { ElMessage.success('已标记处理：' + row.location) }
 </script>
 
 <style lang="scss" scoped>

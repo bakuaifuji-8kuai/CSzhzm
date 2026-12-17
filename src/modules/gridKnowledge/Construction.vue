@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="zg-construction__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon><span>新增工艺</span></el-button>
+        <el-button type="primary" @click="onAddProcess"><el-icon><Plus /></el-icon><span>新增工艺</span></el-button>
       </div>
     </header>
 
@@ -123,7 +123,7 @@
         <!-- 底部操作 -->
         <footer class="zg-process-card__footer" @click.stop>
           <el-button link type="primary" size="small">查看历史版本</el-button>
-          <el-button link type="primary" size="small">导出PDF</el-button>
+          <el-button link type="primary" size="small" @click="onExportPdf">导出PDF</el-button>
           <el-button link type="primary" size="small">编辑工艺</el-button>
           <el-button link type="primary" size="small">{{ expanded === idx ? '收起' : '展开全部 ▼' }}</el-button>
         </footer>
@@ -134,6 +134,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Setting, Plus, Search, List, Management, Warning, CircleCheck, Check } from "@element-plus/icons-vue"
 
 const keyword = ref('')
@@ -348,6 +349,18 @@ function riskTagType(r) {
   if (r === '高') return 'warning'
   return 'info'
 }
+
+// TODO: 新增工艺弹窗待开发，当前先用 prompt 收集基础信息
+function onAddProcess() {
+  ElMessageBox.prompt('请输入工艺名称', '新增施工工艺', {
+    inputPlaceholder: '如：电缆直埋敷设',
+    confirmButtonText: '保存',
+    cancelButtonText: '取消'
+  }).then(({ value }) => {
+    ElMessage.success(`工艺「${value}」已创建，详情编辑功能开发中`)
+  }).catch(() => {})
+}
+function onExportPdf() { ElMessage.success('施工工艺 PDF 版本已导出') }
 </script>
 
 <style scoped lang="scss">

@@ -9,7 +9,7 @@
       <div class="zg-er-emc__headline">
         <div class="zg-er-emc__sigil"><el-icon :size="22"><Coin /></el-icon></div>
         <div class="zg-er-emc__copy">
-          <h1 class="zg-er-emc__title">EMC 效益计算器</h1>
+          <h1 class="zg-er-emc__title">节能收益计算器</h1>
           <p class="zg-er-emc__sub">合同能源管理 · 湖南省电网真实峰谷电价加权 ¥0.721/kWh</p>
         </div>
       </div>

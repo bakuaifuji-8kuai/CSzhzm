@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 数字孪生 · 元数起航 3D 引擎接入配置
+  智光云枢 · 3D 可视化 · 3D 引擎接入配置
   业务域：digitalTwin
   功能：TwinAdapter 配置表单 · 连接测试 · 资产映射预览 · Mock 降级演示
 -->
@@ -10,7 +10,7 @@
         <div class="zg-twin-adapter__sigil"><el-icon :size="22"><Connection /></el-icon></div>
         <div class="zg-twin-adapter__copy">
           <h1 class="zg-twin-adapter__title">元数起航 3D 引擎接入配置</h1>
-          <p class="zg-twin-adapter__sub">智光云枢 ↔ 元数起航 数字孪生引擎 · v1.0 · 适配层模式（TwinAdapter）</p>
+          <p class="zg-twin-adapter__sub">智光云枢 ↔ 3D 引擎 · v1.0 · 适配层模式（TwinAdapter）</p>
         </div>
       </div>
     </header>

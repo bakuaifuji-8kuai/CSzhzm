@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Plus">新建自定义报表</el-button>
+        <el-button type="primary" :icon="Plus" @click="onCreateCustomReport">新建自定义报表</el-button>
         <el-button :icon="Star">定时任务配置</el-button>
       </div>
     </header>
@@ -28,7 +28,7 @@
       </el-select>
       <el-date-picker v-model="filter.range" type="daterange" range-separator="至" start-placeholder="开始" end-placeholder="结束" value-format="YYYY-MM-DD" style="width:260px" />
       <el-input v-model="filter.keyword" placeholder="搜索报表名称" :prefix-icon="Search" style="width:220px" clearable />
-      <el-button type="primary" :icon="Search">查询</el-button>
+      <el-button type="primary" :icon="Search" @click="onQueryReports">查询</el-button>
     </div>
 
     <!-- 报表列表：Tab 切换周期 -->
@@ -74,10 +74,10 @@
       </el-table-column>
       <el-table-column label="操作" width="220" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" size="small" :icon="Monitor">预览</el-button>
-          <el-button link type="primary" size="small" :icon="Download">Excel</el-button>
-          <el-button link type="primary" size="small" :icon="Download">PDF</el-button>
-          <el-button link type="primary" size="small" :icon="Share">分享</el-button>
+          <el-button link type="primary" size="small" :icon="Monitor" @click="onPreview(row)">预览</el-button>
+          <el-button link type="primary" size="small" :icon="Download" @click="onExportExcel(row)">Excel</el-button>
+          <el-button link type="primary" size="small" :icon="Download" @click="onExportPdf(row)">PDF</el-button>
+          <el-button link type="primary" size="small" :icon="Share" @click="onShare(row)">分享</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -86,6 +86,7 @@
 
 <script setup>
 import { ref, computed, reactive } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Document, Download, Plus, Star, Search, Monitor, Share } from "@element-plus/icons-vue"
 
 function periodColor(p) {
@@ -117,6 +118,20 @@ const displayReports = computed(() => reports.value.filter(r =>
   (activePeriod.value === 'all' || r.period === activePeriod.value) &&
   (!filter.keyword || r.name.includes(filter.keyword))
 ))
+
+/* ---- 按钮 stub ---- */
+function onCreateCustomReport() {
+  ElMessageBox.prompt('请输入报表名称', '新建自定义报表', {
+    confirmButtonText: '创建',
+    cancelButtonText: '取消',
+    inputValue: '自定义能耗报表',
+  }).then(({ value }) => { ElMessage.success('已创建：' + value) }).catch(() => {})
+}
+function onQueryReports() { ElMessage.success('查询已应用') }
+function onPreview(row) { ElMessage.info('功能开发中：预览 ' + row.name) }
+function onExportExcel(row) { ElMessage.info('功能开发中：导出 Excel') }
+function onExportPdf(row) { ElMessage.info('功能开发中：导出 PDF') }
+function onShare(row) { ElMessage.info('功能开发中：分享') }
 </script>
 
 <style lang="scss" scoped>

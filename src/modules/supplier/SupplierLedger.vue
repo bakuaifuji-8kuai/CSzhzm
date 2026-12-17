@@ -12,7 +12,7 @@
           <p>共 {{ total }} 家 · 框架协议 {{ frameworkCount }} 家 · 活跃 {{ activeCount }} 家 · 本月新入 {{ newThisMonth }}</p>
         </div>
       </div>
-      <el-button type="primary"><el-icon><Plus /></el-icon>新增供应商</el-button>
+      <el-button type="primary" @click="onAddSupplier"><el-icon><Plus /></el-icon>新增供应商</el-button>
     </header>
 
     <div class="zg-sp-kpi">
@@ -85,9 +85,9 @@
         </el-table-column>
         <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">查看</el-button>
-            <el-button link type="primary" size="small">编辑</el-button>
-            <el-button link type="primary" size="small">评价</el-button>
+            <el-button link type="primary" size="small" @click="onViewSupplier(row)">查看</el-button>
+            <el-button link type="primary" size="small" @click="onEditSupplier(row)">编辑</el-button>
+            <el-button link type="primary" size="small" @click="onEvalSupplier(row)">评价</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -102,6 +102,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { School, Plus, Trophy, Document, Warning, User } from '@element-plus/icons-vue'
 
 const filters = ref({ category:'', level:'', status:'', keyword:'' })
@@ -136,6 +137,10 @@ const kpiCells = computed(() => [
   { label:'活跃合作中', value: activeCount.value, icon: User, theme: 'theme-warning' },
   { label:'本月新增入库', value: newThisMonth.value, icon: Plus, theme: 'theme-info' },
 ])
+const onAddSupplier = () => ElMessage.success('功能开发中：新增供应商')
+const onViewSupplier = (row) => ElMessage.info(`功能开发中：查看「${row.code}」详情`)
+const onEditSupplier = (row) => ElMessage.info(`功能开发中：编辑「${row.code}」`)
+const onEvalSupplier = (row) => ElMessage.info(`功能开发中：供应商「${row.name}」评价`)
 </script>
 
 <style scoped>

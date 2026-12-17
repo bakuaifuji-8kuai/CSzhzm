@@ -19,7 +19,7 @@
         <el-input v-model="keyword" placeholder="搜索故障现象 / 代码" clearable style="width: 260px">
           <template #prefix><el-icon><Search /></el-icon></template>
         </el-input>
-        <el-button type="primary"><el-icon><Plus /></el-icon><span>新增故障树</span></el-button>
+        <el-button type="primary" @click="onAddFaultTree"><el-icon><Plus /></el-icon><span>新增故障树</span></el-button>
       </div>
     </header>
 
@@ -96,7 +96,7 @@
         <footer class="zg-fault-card__footer">
           <span class="zg-fault-card__tools-lbl">常用工具：</span>
           <el-tag v-for="t in fault.commonTools" :key="t" size="small" effect="light">{{ t }}</el-tag>
-          <el-button link type="primary" size="small" class="ml-auto">查看全部案例 →</el-button>
+          <el-button link type="primary" size="small" class="ml-auto" @click="onViewAllCases(fault)">查看全部案例 →</el-button>
         </footer>
       </article>
     </div>
@@ -105,6 +105,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Warning, Search, Plus, Connection, ArrowDown, Tools } from "@element-plus/icons-vue"
 
 const keyword = ref('')
@@ -212,6 +213,9 @@ const filteredFaults = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
   return faultTree.value.filter(f => f.name.includes(keyword.value) || f.code.toLowerCase().includes(kw))
 })
+
+const onAddFaultTree = () => { ElMessage.success('功能开发中：新增故障树') }
+const onViewAllCases = (fault) => { ElMessage.info(`功能开发中：查看「${fault.code}」全部案例`) }
 </script>
 
 <style scoped lang="scss">

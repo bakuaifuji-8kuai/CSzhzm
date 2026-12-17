@@ -16,7 +16,7 @@
         </div>
       </div>
       <div class="zg-maint-record__cta">
-        <el-button type="primary"><el-icon><Plus /></el-icon><span>新增记录</span></el-button>
+        <el-button type="primary" @click="onAddRecord"><el-icon><Plus /></el-icon><span>新增记录</span></el-button>
         <el-button><el-icon><Download /></el-icon><span>批量导出</span></el-button>
       </div>
     </header>
@@ -58,7 +58,7 @@
         <el-date-picker v-model="filter.dateRange" type="daterange" range-separator="至"
           start-placeholder="开始日期" end-placeholder="结束日期" style="width: 260px" />
         <div class="zg-filterband__actions">
-          <el-button type="primary" size="small">查询</el-button>
+          <el-button type="primary" size="small" @click="onQuery">查询</el-button>
           <el-button size="small">重置</el-button>
         </div>
       </div>
@@ -118,6 +118,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Memo, Plus, Download, Search } from "@element-plus/icons-vue"
 
 const deviceTypes = ['灯杆', 'LED灯具', '配电箱', '控制模块', '摄像头', '充电桩', '箱变', '电缆', '接地装置']
@@ -130,7 +131,7 @@ const pager = reactive({ page: 1, size: 20 })
 // 维保记录 mock - 14 条
 const records = ref([
   { recordNo: 'MRC-20261101001', deviceId: 'TXT-XD001', deviceType: '箱变', maintenanceTime: '2026-11-01 09:30', maintenanceType: '定期', handler: '张工', materials: ['变压器油 20L', '干燥剂 1包'], dataSummary: ['绝缘电阻 5000MΩ', '油温 42℃', '负载率 68%'], conclusion: '合格', nextPlanTime: '2027-05-01', photoCount: 12 },
-  { recordNo: 'MRC-20261101002', deviceId: 'LMP-LG015', deviceType: 'LED灯具', maintenanceTime: '2026-11-01 14:20', maintenanceType: '故障', handler: '李工', materials: ['LED驱动模块 1块'], dataSummary: ['输入电压 220V', '输出电流 0.68A', '照度 0lx(故障)'], conclusion: '合格', nextPlanTime: '2027-05-15', photoCount: 5 },
+  { recordNo: 'MRC-20261101002', deviceId: 'LMP-LG015', deviceType: 'LED灯具', maintenanceTime: '2026-11-01 14:20', maintenanceType: '故障', handler: '李工', materials: ['LED驱动模块 1块'], dataSummary: ['输入电压 220V', '输出电流 0.68A', '亮度 0lx(故障)'], conclusion: '合格', nextPlanTime: '2027-05-15', photoCount: 5 },
   { recordNo: 'MRC-20261102001', deviceId: 'DBX-MX003', deviceType: '配电箱', maintenanceTime: '2026-11-02 10:00', maintenanceType: '定期', handler: '王工', materials: ['散热风扇 1个', '接线端子 8个'], dataSummary: ['断路器温度 38℃', '三相电流偏差 2%', '漏电流 15mA'], conclusion: '合格', nextPlanTime: '2027-05-02', photoCount: 10 },
   { recordNo: 'MRC-20261102002', deviceId: 'GD-JX012', deviceType: '灯杆', maintenanceTime: '2026-11-02 15:30', maintenanceType: '随机', handler: '赵工', materials: [], dataSummary: ['垂直度 0.3°', '法兰螺栓力矩 42N·m', '防腐涂层完好'], conclusion: '合格', nextPlanTime: '2027-11-02', photoCount: 3 },
   { recordNo: 'MRC-20261103001', deviceId: 'CTRL-TX008', deviceType: '控制模块', maintenanceTime: '2026-11-03 08:45', maintenanceType: '定期', handler: '张工', materials: ['存储芯片 1个'], dataSummary: ['固件版本 V4.2.1', '在线率 99.8%', '响应延迟 120ms'], conclusion: '合格', nextPlanTime: '2027-05-03', photoCount: 6 },
@@ -154,6 +155,8 @@ const filteredRecords = computed(() => {
     return matchKw && matchType && matchMaint
   })
 })
+function onAddRecord() { ElMessageBox.prompt('请输入维保设备名称', '新增维保记录').then(() => {}).catch(() => {}) }
+function onQuery() { ElMessage.success('维保记录查询已应用筛选条件') }
 </script>
 
 <style scoped lang="scss">

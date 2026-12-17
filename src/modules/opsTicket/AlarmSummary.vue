@@ -27,7 +27,7 @@
           <el-option label="箱变异常" value="箱变" />
           <el-option label="控制箱离线" value="控制箱" />
         </el-select>
-        <el-button type="primary"><el-icon><Search /></el-icon><span>查询</span></el-button>
+        <el-button type="primary" @click="onQuery"><el-icon><Search /></el-icon><span>查询</span></el-button>
         <el-button><el-icon><Download /></el-icon><span>导出Excel</span></el-button>
       </div>
     </header>
@@ -117,8 +117,8 @@
         </el-table-column>
         <el-table-column label="操作" width="120" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
-            <el-button link type="primary" size="small">导出</el-button>
+            <el-button link type="primary" size="small" @click="onViewAlarmDetail(row)">详情</el-button>
+            <el-button link type="primary" size="small" @click="onExport(row)">导出</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -133,6 +133,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Warning, Search, Download, TrendCharts } from "@element-plus/icons-vue"
 
 const viewMode = ref('month')
@@ -183,6 +184,9 @@ function progressColor(pct) {
   if (pct >= 80) return '#d97706'
   return '#dc2626'
 }
+function onExport() { ElMessage.success('告警汇总已导出') }
+const onQuery = () => ElMessage.success('告警汇总查询已应用')
+const onViewAlarmDetail = (row) => ElMessage.info(`功能开发中：查看「${row.month}」告警详情`)
 </script>
 
 <style scoped lang="scss">

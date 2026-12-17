@@ -17,7 +17,7 @@
       </div>
       <div class="zg-bills__cta">
         <el-date-picker v-model="period" type="month" placeholder="计费月份" style="width: 160px" />
-        <el-button type="primary"><el-icon><Search /></el-icon><span>查询</span></el-button>
+        <el-button type="primary" @click="onQuery"><el-icon><Search /></el-icon><span>查询</span></el-button>
         <el-button><el-icon><Download /></el-icon><span>导出</span></el-button>
       </div>
     </header>
@@ -150,6 +150,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Coin, Search, Download, House, HomeFilled } from "@element-plus/icons-vue"
 
 const period = ref('')
@@ -217,6 +218,7 @@ function collectTagType(m) {
   if (m === 'OCR') return 'warning'
   return 'info'
 }
+const onQuery = () => ElMessage.success('电费账单查询已应用')
 </script>
 
 <style scoped lang="scss">

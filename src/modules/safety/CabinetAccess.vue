@@ -72,7 +72,7 @@
         </el-select>
       </div>
       <div class="zg-filterband__actions">
-        <el-button type="primary" :icon="Search">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="onQuery">查询</el-button>
         <el-button :icon="Download">导出</el-button>
       </div>
     </div>
@@ -152,6 +152,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Camera, Key, Timer, User, CircleCheck, Search, Download } from "@element-plus/icons-vue"
 
 const cabinetFilter = ref('')
@@ -189,6 +190,7 @@ const filteredLogs = computed(() => {
   if (personFilter.value) list = list.filter(l => l.personType === personFilter.value)
   return list
 })
+function onQuery() { ElMessage.success('门禁记录查询已应用筛选条件') }
 </script>
 
 <style scoped lang="scss">

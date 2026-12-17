@@ -170,7 +170,7 @@
         </section>
 
         <div class="zg-gb__actions">
-          <el-button type="primary" size="large">
+          <el-button type="primary" size="large" @click="Toast.success('功能开发中：查看完整租赁合同')">
             <el-icon><DocumentChecked /></el-icon>查看完整合同
           </el-button>
           <el-button v-if="detailFocus.contractStatus === 'EXPIRED' || detailFocus.contractStatus === 'RENEW'" type="warning" size="large">

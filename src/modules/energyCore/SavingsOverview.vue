@@ -10,7 +10,7 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Connection">绩效报告</el-button>
+        <el-button type="primary" :icon="Connection" @click="onGenPerfReport">绩效报告</el-button>
         <el-button :icon="Download">导出</el-button>
       </div>
     </header>
@@ -80,6 +80,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Coin, Download, Connection, Folder, Sunny } from "@element-plus/icons-vue"
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
@@ -137,6 +138,9 @@ const projects = ref([
   { name: '开福区智能调光二期', region: '开福区', strategy: '智能调光', annualSave: 512000, invest: 260000, payback: 1.4, mode: 'EMC', status: '实施中' },
   { name: '先导路 5G 路灯替换', region: '先导区', strategy: 'LED 改造', annualSave: 760000, invest: 520000, payback: 2.5, mode: 'EMC', status: '实施中' }
 ])
+
+/* ---- 按钮 stub ---- */
+function onGenPerfReport() { ElMessage.success('绩效报告已生成，正在下载...') }
 </script>
 
 <style lang="scss" scoped>

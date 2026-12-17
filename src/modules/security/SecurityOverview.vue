@@ -1,4 +1,4 @@
-<!--
+﻿<!--
   智光云枢 · 安防中心 · 态势总览
   业务域：security
   功能：井盖/AI 摄像头/SOS 应急柱 多源安防态势一张图
@@ -153,7 +153,7 @@
           </div>
           <div class="zg-security__ai-tags">
             <div class="zg-security__ai-tag"><el-icon><Warning /></el-icon>人员入侵 · 置信度 96%</div>
-            <div class="zg-security__ai-tag"><el-icon><Truck /></el-icon>车辆违停 · 置信度 88%</div>
+            <div class="zg-security__ai-tag"><el-icon><Promotion /></el-icon>车辆违停 · 置信度 88%</div>
             <div class="zg-security__ai-tag"><el-icon><Delete /></el-icon>垃圾满溢 · 置信度 73%</div>
           </div>
         </div>
@@ -194,7 +194,7 @@
     <div class="zg-security__panel zg-security__panel--full">
       <div class="zg-security__panel-head">
         <strong>📋 今日安全事件</strong>
-        <el-button type="primary" size="small" :icon="Refresh">刷新</el-button>
+        <el-button type="primary" size="small" :icon="Refresh" @click="onRefreshSecurity">刷新</el-button>
       </div>
       <el-table :data="eventList" stripe size="default" style="width: 100%">
         <el-table-column prop="type" label="事件类型" width="140">
@@ -220,8 +220,8 @@
         </el-table-column>
         <el-table-column label="操作" width="160" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
-            <el-button link type="primary" size="small" v-if="row.status !== '已处理'">派单</el-button>
+            <el-button link type="primary" size="small" @click="onDetailAlert(row)">详情</el-button>
+            <el-button link type="primary" size="small" v-if="row.status !== '已处理'" @click="onDispatchAlert(row)">派单</el-button>
           </template>
         </el-table-column>
       </el-table>
