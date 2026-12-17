@@ -359,6 +359,27 @@ body {
   }
 }
 
+// ---- 文本链接按钮（el-button link）：去掉主色渐变底，恢复文字链接形态 ----
+.el-button.is-link {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  height: auto;
+  padding: 0 6px;
+  color: var(--zg-primary-glow);
+
+  &:hover {
+    background: var(--zg-primary-soft) !important;
+    transform: none;
+    box-shadow: none !important;
+  }
+
+  &.el-button--danger { color: var(--zg-rose-danger); }
+  &.el-button--warning { color: var(--zg-orange-warning); }
+  &.el-button--success { color: var(--zg-emerald-success); }
+  &.el-button--info { color: var(--zg-steel-muted); }
+}
+
 // 表格操作列按钮组（紧凑、等距、无冗余边框）
 .zg-action-group {
   display: inline-flex;

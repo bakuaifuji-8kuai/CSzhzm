@@ -11,7 +11,7 @@
       </div>
       <div class="zg-energy__cta">
         <el-button type="primary" :icon="Plus" @click="onAddPoint">新增点位</el-button>
-        <el-button :icon="Download">导出台账</el-button>
+        <el-button :icon="Download" @click="onExportPoints">导出台账</el-button>
       </div>
     </header>
 
@@ -31,7 +31,7 @@
       <div class="zg-energy__table-wrap">
         <div class="zg-filterband zg-filterband--tight">
           <el-select v-model="filter.type" placeholder="类型" style="width:140px" clearable>
-            <el-option v-for="t in ['交安','天网','公交站','环卫驿站']" :key="t" :label="t" :value="t" />
+            <el-option v-for="t in typeOptions" :key="t" :label="t" :value="t" />
           </el-select>
           <el-select v-model="filter.region" placeholder="区域" style="width:140px" clearable>
             <el-option v-for="r in regions" :key="r" :label="r" :value="r" />
@@ -55,11 +55,14 @@
           <el-table-column prop="lnglat" label="地理坐标" width="200" />
           <el-table-column prop="status" label="在线" width="80">
             <template #default="{ row }">
-              <span class="dot dot--{{ row.status === '在线' ? 'green' : 'red' }}"></span>{{ row.status }}
+              <span class="dot" :class="row.status === '在线' ? 'dot--green' : 'dot--red'"></span>{{ row.status }}
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="120" fixed="right">
-            <template #default><el-button link type="primary" size="small" @click="onPointDetail(row)">查看</el-button><el-button link type="primary" size="small" @click="onPointEnergy(row)">能耗</el-button></template>
+          <el-table-column label="操作" width="130" fixed="right">
+            <template #default="{ row }">
+              <el-button link type="primary" size="small" @click="onPointDetail(row)">查看</el-button>
+              <el-button link type="primary" size="small" @click="onPointEnergy(row)">能耗</el-button>
+            </template>
           </el-table-column>
         </el-table>
       </div>
@@ -82,21 +85,93 @@
         </div>
       </div>
     </div>
+    <!-- 新增点位 -->
+    <el-dialog v-model="addVisible" title="新增点位" width="560px" append-to-body>
+      <el-form :model="addForm" label-width="100px">
+        <el-form-item label="点位名称" required>
+          <el-input v-model="addForm.name" placeholder="请输入点位名称" />
+        </el-form-item>
+        <el-form-item label="点位类型" required>
+          <el-select v-model="addForm.type" placeholder="请选择点位类型" style="width: 100%">
+            <el-option v-for="t in typeOptions" :key="t" :label="t" :value="t" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="所属回路">
+          <el-input v-model="addForm.loop" placeholder="如 L1-003" />
+        </el-form-item>
+        <el-form-item label="月用电量">
+          <el-input-number v-model="addForm.monthUse" :min="0" :max="999999" :step="100" />
+          <span class="zg-unit">kWh</span>
+        </el-form-item>
+        <el-form-item label="权属单位">
+          <el-input v-model="addForm.owner" placeholder="请输入权属单位" />
+        </el-form-item>
+        <el-form-item label="地理坐标">
+          <el-input v-model="addForm.lnglat" placeholder="如 112.9342°, 28.2231°" />
+        </el-form-item>
+        <el-form-item label="在线状态">
+          <el-switch v-model="addForm.online" active-text="在线" inactive-text="离线" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="addVisible = false">取消</el-button>
+        <el-button type="primary" @click="onSubmitAddPoint">添加</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 点位详情 -->
+    <el-dialog
+      v-model="detailVisible"
+      :title="'点位详情 · ' + (detailPoint?.name || '')"
+      width="560px"
+      append-to-body
+    >
+      <el-descriptions v-if="detailPoint" :column="1" border>
+        <el-descriptions-item label="点位名称">{{ detailPoint.name }}</el-descriptions-item>
+        <el-descriptions-item label="点位类型">{{ detailPoint.type }}</el-descriptions-item>
+        <el-descriptions-item label="所属回路">{{ detailPoint.loop }}</el-descriptions-item>
+        <el-descriptions-item label="月用电量">{{ detailPoint.monthUse.toLocaleString() }} kWh</el-descriptions-item>
+        <el-descriptions-item label="权属单位">{{ detailPoint.owner }}</el-descriptions-item>
+        <el-descriptions-item label="地理坐标">{{ detailPoint.lnglat }}</el-descriptions-item>
+        <el-descriptions-item label="在线状态">{{ detailPoint.status }}</el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button type="primary" @click="detailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 能耗明细 -->
+    <el-dialog
+      v-model="energyVisible"
+      :title="'能耗明细 · ' + (energyPoint?.name || '')"
+      width="640px"
+      append-to-body
+    >
+      <div v-if="energyPoint" class="zg-energy__energy-head">
+        <span>点位类型：{{ energyPoint.type }}</span>
+        <span>当前月用电量：{{ energyPoint.monthUse.toLocaleString() }} kWh</span>
+      </div>
+      <v-chart class="zg-energy__echart--med" :option="energyOption" autoresize />
+      <template #footer>
+        <el-button type="primary" @click="energyVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup>
 import { ref, computed, reactive } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { Coin, Download, Plus, Search, Monitor, Camera, Box, House } from "@element-plus/icons-vue"
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
-import { PieChart } from 'echarts/charts'
-import { TooltipComponent, LegendComponent } from 'echarts/components'
-use([CanvasRenderer, PieChart, TooltipComponent, LegendComponent])
+import { PieChart, BarChart } from 'echarts/charts'
+import { TooltipComponent, LegendComponent, GridComponent } from 'echarts/components'
+use([CanvasRenderer, PieChart, BarChart, TooltipComponent, LegendComponent, GridComponent])
 
 const regions = ['先导区', '岳麓区', '高新区', '望城区', '雨花区', '开福区']
+const typeOptions = ['交安', '天网', '公交站', '环卫驿站']
 const filter = reactive({ type: '', region: '', keyword: '' })
 
 function typeColor(t) {
@@ -158,15 +233,112 @@ const pieOption = computed(() => ({
   }]
 }))
 
-/* ---- 按钮 stub ---- */
+/* ---- 新增点位 ---- */
+const addVisible = ref(false)
+const addForm = reactive({
+  name: '',
+  type: '',
+  loop: '',
+  monthUse: 0,
+  owner: '',
+  lnglat: '',
+  online: true
+})
+
 function onAddPoint() {
-  ElMessageBox.prompt('请输入点位名称', '新增点位', {
-    confirmButtonText: '添加', cancelButtonText: '取消', inputValue: '新点位',
-  }).then(({ value }) => { ElMessage.success('已添加：' + value) }).catch(() => {})
+  Object.assign(addForm, {
+    name: '',
+    type: '',
+    loop: '',
+    monthUse: 0,
+    owner: '',
+    lnglat: '',
+    online: true
+  })
+  addVisible.value = true
 }
+
+function onSubmitAddPoint() {
+  const name = addForm.name.trim()
+  if (!name) {
+    ElMessage.warning('请输入点位名称')
+    return
+  }
+  if (!addForm.type) {
+    ElMessage.warning('请选择点位类型')
+    return
+  }
+  points.value.unshift({
+    name,
+    type: addForm.type,
+    loop: addForm.loop.trim() || '-',
+    monthUse: addForm.monthUse || 0,
+    owner: addForm.owner.trim() || '-',
+    lnglat: addForm.lnglat.trim() || '-',
+    status: addForm.online ? '在线' : '离线'
+  })
+  addVisible.value = false
+  ElMessage.success('点位已添加：' + name)
+}
+
 function onQueryPoints() { ElMessage.success('查询已应用') }
-function onPointDetail(row) { ElMessage.info('功能开发中：查看 ' + row.name) }
-function onPointEnergy(row) { ElMessage.info('功能开发中：查看 ' + row.name + ' 能耗') }
+
+/* ---- 点位查看 ---- */
+const detailVisible = ref(false)
+const detailPoint = ref(null)
+
+function onPointDetail(row) {
+  if (!row) return
+  detailPoint.value = row
+  detailVisible.value = true
+}
+
+/* ---- 点位能耗明细 ---- */
+const energyVisible = ref(false)
+const energyPoint = ref(null)
+
+function onPointEnergy(row) {
+  if (!row) return
+  energyPoint.value = row
+  energyVisible.value = true
+}
+
+const energyOption = computed(() => {
+  const base = energyPoint.value ? energyPoint.value.monthUse : 0
+  const months = ['7月', '8月', '9月', '10月', '11月', '12月']
+  const factor = [0.86, 0.92, 1.0, 1.05, 1.1, 1.0]
+  return {
+    tooltip: { trigger: 'axis', formatter: '{b}: {c} kWh' },
+    grid: { left: 56, right: 24, top: 36, bottom: 30 },
+    xAxis: { type: 'category', data: months },
+    yAxis: { type: 'value', name: 'kWh' },
+    series: [{
+      type: 'bar',
+      name: '月用电量',
+      data: factor.map(f => Math.round(base * f)),
+      barWidth: 26,
+      itemStyle: { color: '#6366f1', borderRadius: [6, 6, 0, 0] }
+    }]
+  }
+})
+
+/* ---- 导出台账（CSV） ---- */
+function onExportPoints() {
+  const header = ['点位名称', '类型', '所属回路', '月用电量(kWh)', '权属单位', '地理坐标', '在线状态']
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const lines = [
+    header.join(','),
+    ...filteredPoints.value.map(r => [r.name, r.type, r.loop, r.monthUse, r.owner, r.lnglat, r.status].map(esc).join(','))
+  ]
+  const blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = '非照明用电监测台账.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+  ElMessage.success('台账已导出')
+}
 </script>
 
 <style lang="scss" scoped>
@@ -196,4 +368,6 @@ function onPointEnergy(row) { ElMessage.info('功能开发中：查看 ' + row.n
 
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 .dot--green { background: #10b981; } .dot--red { background: #ef4444; }
+.zg-unit { margin-left: 8px; font-size: 13px; color: var(--zg-ink-tertiary); }
+.zg-energy__energy-head { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--zg-ink-secondary); margin-bottom: 8px; }
 </style>

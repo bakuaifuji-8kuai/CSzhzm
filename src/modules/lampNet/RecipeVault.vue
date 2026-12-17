@@ -15,15 +15,15 @@
         <div class="zg-vault__copy">
           <h1 class="zg-vault__title">策略库</h1>
           <p class="zg-vault__sub">
-            照明策略策略中枢 · 在役 {{ activeRecipeCount }} 条 ·
+            照明策略台账 · 在役 {{ activeRecipeCount }} 条 ·
             停用 {{ inactiveRecipeCount }} 条 · 累计覆盖杆塔 {{ totalPoleCount }} 座
           </p>
         </div>
       </div>
       <div class="zg-vault__cta">
-        <el-button type="primary" @click="vaultForm.openComposer()">
+        <el-button type="primary" @click="openVaultComposer">
           <el-icon><Plus /></el-icon>
-          <span>编排便方</span>
+          <span>新增策略</span>
         </el-button>
       </div>
     </header>
@@ -142,7 +142,7 @@
             <el-button link type="primary" size="small" @click.stop="onToggleVault(recipe)">
               {{ recipe.status === '启用' ? '停用' : '启用' }}
             </el-button>
-            <el-button link type="primary" size="small" @click.stop="vaultForm.openReviser(recipe)">修订</el-button>
+            <el-button link type="primary" size="small" @click.stop="openVaultReviser(recipe)">修订</el-button>
             <el-button link type="danger" size="small" @click.stop="onRetireVault(recipe)">废止</el-button>
           </div>
         </div>
@@ -173,7 +173,7 @@
             <el-button type="warning" size="small" @click="onToggleVault(row)">
               {{ row.status === '启用' ? '停用' : '启用' }}
             </el-button>
-            <el-button type="primary" size="small" @click="vaultForm.openReviser(row)">修订</el-button>
+            <el-button type="primary" size="small" @click="openVaultReviser(row)">修订</el-button>
             <el-button type="danger" size="small" @click="onRetireVault(row)">废止</el-button>
           </template>
         </el-table-column>
@@ -292,7 +292,7 @@
     <!-- 新建/修订抽屉 -->
     <el-drawer
       v-model="vaultForm.drawerOpen"
-      :title="vaultForm.editMode === 'compose' ? '编排便方' : '修订策略'"
+      :title="vaultForm.editMode === 'compose' ? '新增策略' : '修订策略'"
       direction="rtl"
       size="560px"
     >
@@ -308,19 +308,39 @@
           <el-input v-model="vaultForm.draftPayload.name" placeholder="请输入策略名称" />
         </el-form-item>
         <el-form-item label="策略类型" required>
-          <el-input v-model="vaultForm.draftPayload.model" placeholder="请输入策略类型" />
+          <el-select v-model="vaultForm.draftPayload.model" placeholder="请选择策略类型" style="width: 100%">
+            <el-option label="分时段调光" value="分时段调光" />
+            <el-option label="恒定亮度" value="恒定亮度" />
+            <el-option label="感应调光" value="感应调光" />
+          </el-select>
         </el-form-item>
         <el-form-item label="默认亮度">
           <el-input-number v-model="vaultForm.draftPayload.brightness" :min="0" :max="100" />
           <span class="zg-draftform__unit">%</span>
         </el-form-item>
-        <el-form-item label="覆盖杆塔">
-          <el-input-number v-model="vaultForm.draftPayload.coverage" :min="0" :max="10000" />
-          <span class="zg-draftform__unit">座</span>
-        </el-form-item>
-        <el-form-item label="关联杆塔">
-          <el-input-number v-model="vaultForm.draftPayload.poleCount" :min="1" :max="1000" />
-          <span class="zg-draftform__unit">座</span>
+        <el-form-item label="关联杆塔" required>
+          <div class="zg-polefield">
+            <div class="zg-polefield__row">
+              <el-input
+                :model-value="poleFieldText"
+                readonly
+                placeholder="请选择要控制的杆塔"
+                @click="openPolePicker"
+              />
+              <el-button type="primary" plain @click="openPolePicker">选择杆塔</el-button>
+            </div>
+            <div v-if="selectedPoles.length" class="zg-polefield__tags">
+              <el-tag
+                v-for="pole in selectedPoles"
+                :key="pole.poleNo"
+                size="small"
+                closable
+                @close="removePole(pole.poleNo)"
+              >
+                {{ pole.road }}（{{ pole.poleNo }}）
+              </el-tag>
+            </div>
+          </div>
         </el-form-item>
         <el-form-item label="生效日期">
           <el-date-picker
@@ -346,10 +366,72 @@
           :loading="vaultForm.submitting"
           @click="onCommitVaultDraft"
         >
-          {{ vaultForm.editMode === 'compose' ? '编排' : '保存修订' }}
+          {{ vaultForm.editMode === 'compose' ? '创建' : '保存修订' }}
         </el-button>
       </template>
     </el-drawer>
+
+    <!-- 关联杆塔选择器（数据源：灯杆台账 lampNetStore.js） -->
+    <el-dialog
+      v-model="polePickerVisible"
+      title="选择关联杆塔"
+      width="760px"
+      append-to-body
+    >
+      <div class="zg-polepicker__toolbar">
+        <el-input
+          v-model="polePickerKeyword"
+          placeholder="搜索杆塔编号 / 路段"
+          clearable
+          class="zg-polepicker__search"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+        <el-select
+          v-model="polePickerType"
+          placeholder="杆塔型号"
+          clearable
+          class="zg-polepicker__select"
+        >
+          <el-option v-for="t in poleTypeOptions" :key="t" :label="t" :value="t" />
+        </el-select>
+        <el-button link type="primary" @click="selectAllFilteredPoles">全选当前</el-button>
+        <el-button link type="primary" @click="clearPoleSelection">清空</el-button>
+        <span class="zg-polepicker__hint">已选 {{ polePickerTempNos.length }} 根</span>
+      </div>
+      <el-table :data="filteredPolePool" height="360" size="small" border>
+        <el-table-column width="52" align="center">
+          <template #default="{ row }">
+            <el-checkbox
+              :model-value="polePickerTempNos.includes(row.poleNo)"
+              @change="(val) => togglePolePick(row.poleNo, val)"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column prop="poleNo" label="杆塔编号" width="120" />
+        <el-table-column prop="road" label="位置路段" min-width="160" />
+        <el-table-column prop="type" label="杆塔型号" width="100" />
+        <el-table-column label="高度" width="80" align="center">
+          <template #default="{ row }">{{ row.height }} m</template>
+        </el-table-column>
+        <el-table-column prop="installDate" label="安装日期" width="110" />
+        <el-table-column label="赋码" width="84" align="center">
+          <template #default="{ row }">
+            <span class="zg-status" :class="row.hasCode ? 'online' : 'idle'">
+              <i class="dot"></i>{{ row.hasCode ? '已赋码' : '未赋码' }}
+            </span>
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="polePickerVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmPolePicker">
+          确定（已选 {{ polePickerTempNos.length }} 根）
+        </el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -367,6 +449,7 @@ import { Document, Plus, Grid, List, Search, Refresh } from '@element-plus/icons
 import { usePresetTable } from '@/shared/composables/usePresetTable'
 import { useFormDraft } from '@/shared/composables/useFormDraft'
 import { useDrawerInspector } from '@/shared/composables/useDrawerInspector'
+import { lampNetPoles } from '@/shared/stores/lampNetStore.js'
 
 // ---- 视图密度切换 ----
 const densityMode = ref('card')
@@ -548,14 +631,14 @@ const totalPoleCount = computed(
 )
 
 // ---- 表单草稿容器（useFormDraft） ----
+// 关联杆塔改为选择控制对象：poleNos 存杆塔编号数组，覆盖杆塔数/关联杆塔数提交时按选中数量自动生成
 const vaultForm = useFormDraft(
   {
     area: '',
     name: '',
     model: '',
     brightness: 60,
-    coverage: 0,
-    poleCount: 1,
+    poleNos: [],
     effectTime: '',
     remark: ''
   },
@@ -570,13 +653,95 @@ const vaultForm = useFormDraft(
         return false
       }
       if (!draft.model) {
-        ElMessage.warning('请输入策略类型')
+        ElMessage.warning('请选择策略类型')
+        return false
+      }
+      if (!Array.isArray(draft.poleNos) || draft.poleNos.length === 0) {
+        ElMessage.warning('请选择关联杆塔')
         return false
       }
       return true
     }
   }
 )
+
+// ---- 关联杆塔选择器（数据源：灯杆台账 lampNetStore.js） ----
+const polePickerVisible = ref(false)
+const polePickerKeyword = ref('')
+const polePickerType = ref('')
+const polePickerTempNos = ref([])
+
+const poleMap = computed(() => {
+  const map = {}
+  lampNetPoles.forEach(p => { map[p.poleNo] = p })
+  return map
+})
+
+const poleTypeOptions = computed(() => [...new Set(lampNetPoles.map(p => p.type))])
+
+const draftPoleNos = computed(() => vaultForm.draftPayload.poleNos || [])
+
+const selectedPoles = computed(() =>
+  draftPoleNos.value.map(no => poleMap.value[no]).filter(Boolean)
+)
+
+const poleFieldText = computed(() =>
+  selectedPoles.value.length ? `已选 ${selectedPoles.value.length} 根杆塔` : ''
+)
+
+const filteredPolePool = computed(() => {
+  const kw = polePickerKeyword.value.trim().toLowerCase()
+  return lampNetPoles.filter(p => {
+    if (polePickerType.value && p.type !== polePickerType.value) return false
+    if (!kw) return true
+    return p.poleNo.toLowerCase().includes(kw) || p.road.toLowerCase().includes(kw)
+  })
+})
+
+const openPolePicker = () => {
+  polePickerKeyword.value = ''
+  polePickerType.value = ''
+  polePickerTempNos.value = [...draftPoleNos.value]
+  polePickerVisible.value = true
+}
+
+const togglePolePick = (poleNo, checked) => {
+  if (checked) {
+    if (!polePickerTempNos.value.includes(poleNo)) polePickerTempNos.value.push(poleNo)
+  } else {
+    polePickerTempNos.value = polePickerTempNos.value.filter(x => x !== poleNo)
+  }
+}
+
+const selectAllFilteredPoles = () => {
+  const merged = new Set(polePickerTempNos.value)
+  filteredPolePool.value.forEach(p => merged.add(p.poleNo))
+  polePickerTempNos.value = [...merged]
+}
+
+const clearPoleSelection = () => {
+  polePickerTempNos.value = []
+}
+
+const confirmPolePicker = () => {
+  vaultForm.draftPayload.poleNos = [...polePickerTempNos.value]
+  polePickerVisible.value = false
+}
+
+const removePole = (poleNo) => {
+  vaultForm.draftPayload.poleNos = draftPoleNos.value.filter(x => x !== poleNo)
+}
+
+// ---- 新增/修订入口（初始化关联杆塔选择状态） ----
+const openVaultComposer = () => {
+  vaultForm.openComposer()
+  vaultForm.draftPayload.poleNos = []
+}
+
+const openVaultReviser = (recipe) => {
+  vaultForm.openReviser(recipe)
+  vaultForm.draftPayload.poleNos = Array.isArray(recipe.poleNos) ? [...recipe.poleNos] : []
+}
 
 // ---- 详情抽屉容器（useDrawerInspector） ----
 const vaultInspector = useDrawerInspector({ size: '680px', direction: 'rtl' })
@@ -590,20 +755,42 @@ const onCommitVaultDraft = async () => {
   const snapshot = await vaultForm.onDraftCommit()
   if (!snapshot) return
 
+  // 按选中的杆塔生成适用杆塔清单，覆盖杆塔/关联杆塔数量自动按选中数量计算
+  const poleNos = Array.isArray(snapshot.poleNos) ? snapshot.poleNos : []
+  const pickedPoles = lampNetPoles.filter(p => poleNos.includes(p.poleNo))
+  const polesDetail = pickedPoles.map((p, idx) => ({
+    no: idx + 1,
+    name: `${p.road}（${p.poleNo}）`,
+    status: '在线',
+    brightness: snapshot.brightness ?? 60,
+    networkStatus: '在线'
+  }))
+  const poleCount = pickedPoles.length
+  const coverage = poleCount
+
   if (vaultForm.editMode === 'compose') {
-    // 编排：附带运行态默认值
+    // 新增：附带运行态默认值
     vaultCtl.appendRecord({
       ...snapshot,
+      poleNos,
+      poles: polesDetail,
+      poleCount,
+      coverage,
       no: vaultCtl.presetPlaybook.length + 1,
       status: '启用',
-      runDuration: 0,
-      poles: []
+      runDuration: 0
     })
-    ElMessage.success('策略编排成功，已并入策略台账')
+    ElMessage.success('策略创建成功，已加入策略库')
   } else {
     // 修订：合并更新到原记录
     const origin = vaultForm.originRecord
-    vaultCtl.reviseRecord(origin.id, { ...snapshot })
+    vaultCtl.reviseRecord(origin.id, {
+      ...snapshot,
+      poleNos,
+      poles: polesDetail,
+      poleCount,
+      coverage
+    })
     ElMessage.success('策略档案已更新')
   }
   saveVaultPool()
@@ -1041,6 +1228,48 @@ const onRetireVault = (recipe) => {
   &__unit {
     margin-left: 8px;
     font-size: 13px;
+    color: var(--zg-ink-tertiary);
+  }
+}
+
+.zg-polefield {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &__row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+
+    .el-input {
+      flex: 1;
+    }
+  }
+
+  &__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+.zg-polepicker {
+  &__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  &__search { width: 220px; }
+  &__select { width: 160px; }
+
+  &__hint {
+    margin-left: auto;
+    font-size: 12px;
     color: var(--zg-ink-tertiary);
   }
 }

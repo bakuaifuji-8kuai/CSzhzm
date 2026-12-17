@@ -184,3 +184,23 @@ export const lampNetNodes = [
     ]
   }
 ]
+
+// ---- 灯网灯杆/杆塔台账（来源：灯杆码管理页灯杆池，泛光灯杆码与策略库关联杆塔选择同源） ----
+export const lampNetPoles = [
+  { poleNo: 'GD-XD001', road: '先导路K0+020', type: 'P-014', height: 14, installDate: '2018-03-15', hasCode: true },
+  { poleNo: 'GD-XD002', road: '先导路K0+080', type: 'P-014', height: 14, installDate: '2018-03-15', hasCode: true },
+  { poleNo: 'GD-XD003', road: '先导路K0+150', type: 'P-025', height: 14, installDate: '2018-03-20', hasCode: false },
+  { poleNo: 'GD-LG001', road: '麓谷大道K0+100', type: 'P-025', height: 16, installDate: '2019-06-10', hasCode: true },
+  { poleNo: 'GD-LG002', road: '麓谷大道K0+200', type: 'P-025', height: 16, installDate: '2019-06-10', hasCode: true },
+  { poleNo: 'GD-MX001', road: '梅溪湖环湖路K0+050', type: 'P-036', height: 16, installDate: '2020-08-25', hasCode: true },
+  { poleNo: 'GD-MX002', road: '梅溪湖环湖路K0+150', type: 'P-036', height: 16, installDate: '2020-08-25', hasCode: false },
+  { poleNo: 'GD-JX001', road: '金星大道K0+030', type: 'P-014', height: 14, installDate: '2017-05-18', hasCode: true },
+  { poleNo: 'GD-JX002', road: '金星大道K0+120', type: 'P-014', height: 14, installDate: '2017-05-18', hasCode: false },
+  { poleNo: 'GD-YL001', road: '岳麓大道K0+080', type: 'P-048', height: 18, installDate: '2016-11-02', hasCode: true },
+  { poleNo: 'GD-YL002', road: '岳麓大道K0+200', type: 'P-048', height: 18, installDate: '2016-11-02', hasCode: true },
+  { poleNo: 'GD-XJ001', road: '湘江路K0+050', type: 'P-014', height: 12, installDate: '2021-04-15', hasCode: false },
+  { poleNo: 'GD-TX001', road: '天心大道K0+100', type: 'P-025', height: 14, installDate: '2018-07-22', hasCode: true },
+  { poleNo: 'GD-TX002', road: '天心大道K0+250', type: 'P-025', height: 14, installDate: '2018-07-22', hasCode: true },
+  { poleNo: 'GD-FR001', road: '芙蓉路K0+080', type: 'P-060', height: 20, installDate: '2015-09-10', hasCode: true },
+  { poleNo: 'GD-FR002', road: '芙蓉路K0+200', type: 'P-060', height: 20, installDate: '2015-09-10', hasCode: false }
+]
