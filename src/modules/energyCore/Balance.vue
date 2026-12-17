@@ -11,7 +11,7 @@
       </div>
       <div class="zg-energy__cta">
         <el-button type="primary" :icon="Download" @click="onExportBalance">导出平衡报表</el-button>
-        <el-button :icon="Document">线损治理方案</el-button>
+        <el-button :icon="Document" @click="openPlan">线损治理方案</el-button>
       </div>
     </header>
 
@@ -64,6 +64,35 @@
         </el-table>
       </div>
     </div>
+
+    <!-- 线损治理方案弹窗 -->
+    <el-dialog v-model="planOpen" title="线损治理方案" width="920px" destroy-on-close>
+      <el-alert type="warning" :closable="false" show-icon style="margin-bottom:14px">
+        <template #title>
+          基于 {{ abnormalLoop.length }} 条异常回路（线损率 &gt; 12%）自动生成治理建议：预计可回收电量
+          <b>{{ planTotalRecover.toLocaleString() }} kWh</b>，年节省电费约 <b>¥ {{ planTotalSaving.toLocaleString() }}</b>
+        </template>
+      </el-alert>
+      <el-table :data="planRows" border size="small" height="420">
+        <el-table-column prop="loop" label="回路" width="90" />
+        <el-table-column prop="box" label="箱变" width="100" />
+        <el-table-column prop="rate" label="线损率" width="90" align="right">
+          <template #default="{ row }"><span class="loss-rate" :class="row.rate > 14 ? 'loss--danger' : 'loss--warn'">{{ row.rate }}%</span></template>
+        </el-table-column>
+        <el-table-column prop="measure" label="治理措施" min-width="260" />
+        <el-table-column prop="recover" label="预计回收 kWh" width="130" align="right">
+          <template #default="{ row }"><span class="font-mono">{{ row.recover.toLocaleString() }}</span></template>
+        </el-table-column>
+        <el-table-column prop="saving" label="预计节省 ¥" width="120" align="right">
+          <template #default="{ row }"><span class="font-mono font-semibold text-emerald-600">{{ row.saving.toLocaleString() }}</span></template>
+        </el-table-column>
+        <el-table-column prop="owner" label="责任班组" width="110" />
+      </el-table>
+      <template #footer>
+        <el-button @click="planOpen = false">关闭</el-button>
+        <el-button type="primary" :icon="Download" @click="onExportPlan">导出治理方案</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -71,6 +100,7 @@
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Coin, Download, Document, Connection, Box, TrendCharts, Warning } from "@element-plus/icons-vue"
+import { downloadCsv } from './energyExport.js'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -155,8 +185,67 @@ const abnormalLoop = ref([
   { loop: 'L3-020', box: '麓谷 3', mainMeter: 15600, subSum: 13680, loss: 1920, rate: 12.31, status: '处置中' }
 ])
 
-/* ---- 按钮 stub ---- */
-function onExportBalance() { ElMessage.success('平衡报表已生成，正在下载...') }
+/* ---- 导出平衡报表 ---- */
+function onExportBalance() {
+  if (abnormalLoop.value.length === 0) {
+    ElMessage.warning('暂无可导出的异常回路数据')
+    return
+  }
+  downloadCsv(
+    `电量平衡报表_${new Date().toISOString().slice(0, 10)}`,
+    ['回路', '箱变', '总表 kWh', '分表Σ kWh', '线损 kWh', '线损率 %', '状态'],
+    abnormalLoop.value.map(l => [l.loop, l.box, l.mainMeter, l.subSum, l.loss, l.rate, l.status])
+  )
+  ElMessage.success(`已导出平衡报表（${abnormalLoop.value.length} 条异常回路）`)
+}
+
+/* ---- 线损治理方案 ---- */
+const planOpen = ref(false)
+
+const planRows = computed(() => abnormalLoop.value.map(l => {
+  let measure = '常规巡检：核对分表倍率，排查线路老化'
+  let ratio = 0.45
+  let owner = '运维三班'
+  if (l.rate >= 15) {
+    measure = '立即排查：电缆接头氧化 / 疑似窃电，安排夜间突击核查'
+    ratio = 0.75
+    owner = '反窃电专班'
+  } else if (l.rate >= 13.5) {
+    measure = '重点核查：分表计量误差校验 + 回路绝缘检测'
+    ratio = 0.6
+    owner = '运维一班'
+  }
+  const recover = Math.round(l.loss * ratio)
+  return {
+    loop: l.loop,
+    box: l.box,
+    rate: l.rate,
+    measure,
+    recover,
+    saving: Math.round(recover * 0.721),
+    owner
+  }
+}))
+
+const planTotalRecover = computed(() => planRows.value.reduce((s, r) => s + r.recover, 0))
+const planTotalSaving = computed(() => planRows.value.reduce((s, r) => s + r.saving, 0))
+
+function openPlan() {
+  if (abnormalLoop.value.length === 0) {
+    ElMessage.warning('暂无异常回路，无需生成治理方案')
+    return
+  }
+  planOpen.value = true
+}
+
+function onExportPlan() {
+  downloadCsv(
+    `线损治理方案_${new Date().toISOString().slice(0, 10)}`,
+    ['回路', '箱变', '线损率 %', '治理措施', '预计回收 kWh', '预计节省 ¥', '责任班组'],
+    planRows.value.map(r => [r.loop, r.box, r.rate, r.measure, r.recover, r.saving, r.owner])
+  )
+  ElMessage.success('线损治理方案已导出')
+}
 </script>
 
 <style lang="scss" scoped>

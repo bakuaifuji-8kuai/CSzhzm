@@ -11,7 +11,7 @@
       </div>
       <div class="zg-energy__cta">
         <el-button type="primary" :icon="Setting" @click="onGovReportSubmit">一键报送</el-button>
-        <el-button :icon="Setting">报送参数</el-button>
+        <el-button :icon="Setting" @click="openParams">报送参数</el-button>
       </div>
     </header>
 
@@ -105,8 +105,8 @@
             </div>
             <div class="zg-energy__fill-cta">
               <el-button v-if="f.progress < 100" type="primary" size="small" :icon="Edit" @click="onContinueFill(f)">继续填报</el-button>
-              <el-button v-else size="small" :icon="Monitor">查看已填</el-button>
-              <el-button size="small" :icon="Share">分享</el-button>
+              <el-button v-else size="small" :icon="Monitor" @click="onViewFilled(f)">查看已填</el-button>
+              <el-button size="small" :icon="Share" @click="onShareFill(f)">分享</el-button>
             </div>
           </div>
         </div>
@@ -119,7 +119,7 @@
           <el-date-picker v-model="traceMonth" type="month" placeholder="月份" value-format="YYYY-MM" style="width:150px" />
           <el-button type="primary" :icon="Search" @click="onQueryTrace">查询</el-button>
         </div>
-        <el-table :data="traceList" stripe size="small" height="520">
+        <el-table :data="filteredTraceList" stripe size="small" height="520">
           <el-table-column prop="template" label="模板" width="180" />
           <el-table-column prop="field" label="字段名" width="180" />
           <el-table-column prop="source" label="数据源表" width="220">
@@ -157,27 +157,130 @@
         </div>
 
         <div class="zg-energy__diff">
-          <h4>差异汇总</h4>
+          <h4>差异汇总<span v-if="compareDone" class="text-sm text-slate-400" style="font-weight:400;margin-left:8px;">{{ diffTemplate }} · {{ vFrom }} → {{ vTo }} · 共 {{ diffRows.length }} 处差异</span></h4>
           <div class="zg-energy__diff-summary">
             <el-tag type="success">↑ 增加字段 3</el-tag>
             <el-tag type="danger">↓ 删除字段 1</el-tag>
             <el-tag type="warning">△ 修改口径 4</el-tag>
             <el-tag type="info">→ 重命名 2</el-tag>
           </div>
-          <el-table :data="diffRows" stripe size="small" height="420">
+          <el-table v-if="compareDone" :data="diffRows" stripe size="small" height="420">
             <el-table-column prop="type" label="变更类型" width="100">
               <template #default="{ row }">
                 <el-tag :type="row.type === '增加' ? 'success' : row.type === '删除' ? 'danger' : row.type === '修改' ? 'warning' : 'info'" size="small">{{ row.type }}</el-tag>
               </template>
             </el-table-column>
             <el-table-column prop="field" label="字段" width="180" />
-            <el-table-column prop="before" label="v2025.10" min-width="200" />
-            <el-table-column prop="after" label="v2025.11" min-width="200" />
+            <el-table-column prop="before" :label="vFrom" min-width="200" />
+            <el-table-column prop="after" :label="vTo" min-width="200" />
             <el-table-column prop="note" label="变更说明" />
           </el-table>
+          <el-empty v-else description="请选择模板与基准/对比版本，点击「执行对比」查看差异" :image-size="80" />
         </div>
       </el-tab-pane>
     </el-tabs>
+
+    <!-- 报送参数弹窗 -->
+    <el-dialog v-model="paramsOpen" title="报送参数设置" width="600px" destroy-on-close>
+      <el-form :model="reportParams" label-width="110px">
+        <el-form-item label="报送单位">
+          <el-input v-model="reportParams.org" />
+        </el-form-item>
+        <el-form-item label="报送人">
+          <el-input v-model="reportParams.reporter" />
+        </el-form-item>
+        <el-form-item label="联系电话">
+          <el-input v-model="reportParams.phone" />
+        </el-form-item>
+        <el-form-item label="默认模板">
+          <el-select v-model="reportParams.defaultTemplate" style="width:100%">
+            <el-option v-for="t in templates" :key="t.code" :label="`${t.code} - ${t.name}`" :value="t.code" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="数据截止日">
+          <el-date-picker v-model="reportParams.cutoff" type="date" value-format="YYYY-MM-DD" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="复核人">
+          <el-input v-model="reportParams.reviewer" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="paramsOpen = false">取消</el-button>
+        <el-button type="primary" @click="saveParams">保存参数</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 填报弹窗 -->
+    <el-dialog v-model="fillOpen" :title="'数据填报 · ' + (fillTarget?.code || '') + ' ' + (fillTarget?.name || '')" width="640px" destroy-on-close>
+      <el-form v-if="fillTarget" :model="fillForm" label-width="120px">
+        <el-form-item label="报送单位">{{ fillTarget.receiver }}</el-form-item>
+        <el-form-item label="报送周期">{{ fillTarget.cycle }}（{{ fillForm.period }}）</el-form-item>
+        <el-form-item label="数据周期">
+          <el-input v-model="fillForm.period" placeholder="如 2026-11" />
+        </el-form-item>
+        <el-form-item label="月总用电量 kWh">
+          <el-input-number v-model="fillForm.totalKwh" :min="0" :step="1000" :controls="false" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="综合节能率 %">
+          <el-input-number v-model="fillForm.saveRate" :min="0" :max="100" :precision="1" :controls="false" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="填报人">
+          <el-input v-model="fillForm.reporter" />
+        </el-form-item>
+        <el-form-item label="数据截止日">
+          <el-date-picker v-model="fillForm.cutoff" type="date" value-format="YYYY-MM-DD" style="width:100%" />
+        </el-form-item>
+        <el-form-item label="填报备注">
+          <el-input v-model="fillForm.remark" type="textarea" :rows="2" placeholder="填报说明（选填）" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="fillOpen = false">取消</el-button>
+        <el-button @click="saveFillDraft">保存草稿</el-button>
+        <el-button type="primary" @click="submitFill">提交报送</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 历史版本弹窗 -->
+    <el-dialog v-model="historyOpen" :title="'历史版本 · ' + (historyTarget?.name || '')" width="720px" destroy-on-close>
+      <el-table :data="historyList" stripe size="small" max-height="420">
+        <el-table-column prop="version" label="版本" width="110" />
+        <el-table-column prop="time" label="报送时间" width="170" />
+        <el-table-column prop="reporter" label="报送人" width="100" />
+        <el-table-column prop="status" label="状态" width="100">
+          <template #default="{ row }">
+            <el-tag :type="row.status === '已报送' ? 'success' : 'info'" size="small">{{ row.status }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="note" label="说明" />
+      </el-table>
+      <template #footer>
+        <el-button @click="historyOpen = false">关闭</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 查看已填弹窗 -->
+    <el-dialog v-model="filledOpen" :title="'已填数据 · ' + (filledTarget?.name || '')" width="640px" destroy-on-close>
+      <template v-if="filledTarget">
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="模板编号">{{ filledTarget.code }}</el-descriptions-item>
+          <el-descriptions-item label="报送周期">{{ filledTarget.cycle }}</el-descriptions-item>
+          <el-descriptions-item label="填报进度">{{ filledTarget.progress }}%</el-descriptions-item>
+          <el-descriptions-item label="状态">
+            <el-tag v-if="filledTarget.progress === 100" type="success" size="small">已完成</el-tag>
+            <el-tag v-else type="warning" size="small">待填报</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="填报人">{{ reportParams.reporter }}</el-descriptions-item>
+          <el-descriptions-item label="数据截止日">{{ reportParams.cutoff }}</el-descriptions-item>
+          <el-descriptions-item label="月总用电量">{{ filledData.totalKwh.toLocaleString() }} kWh</el-descriptions-item>
+          <el-descriptions-item label="综合节能率">{{ filledData.saveRate }}%</el-descriptions-item>
+        </el-descriptions>
+        <el-alert type="success" :closable="false" show-icon style="margin-top:14px" title="该模板已完成填报并报送，以上为报送数据快照" />
+      </template>
+      <template #footer>
+        <el-button @click="filledOpen = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -185,6 +288,7 @@
 import { ref, reactive, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Download, Setting, Monitor, Edit, Share, Search, Connection, Document, List, TrendCharts, House, Warning } from "@element-plus/icons-vue"
+import { downloadCsv, copyText, nowText } from './energyExport.js'
 
 const activeTab = ref('list')
 const traceVisible = ref(false)
@@ -254,22 +358,208 @@ const diffRows = ref([
   { type: '重命名', field: '节能率', before: 'save_rate', after: 'energy_saving_rate', note: '命名规范化' }
 ])
 
-/* ---- 按钮 stub ---- */
+/* ---- 报送参数 ---- */
+const paramsOpen = ref(false)
+const reportParams = reactive({
+  org: '省住建厅',
+  reporter: '张敏',
+  phone: '0731-88886666',
+  defaultTemplate: 'ZJJ-001',
+  cutoff: '2026-11-13',
+  reviewer: '李亮'
+})
+function openParams() {
+  paramsOpen.value = true
+}
+function saveParams() {
+  if (!reportParams.reporter.trim()) {
+    ElMessage.warning('报送人不能为空')
+    return
+  }
+  paramsOpen.value = false
+  ElMessage.success(`报送参数已保存（报送人：${reportParams.reporter}，默认模板：${reportParams.defaultTemplate}）`)
+}
+
+/* ---- 历史版本 ---- */
+const historyOpen = ref(false)
+const historyTarget = ref(null)
+const historyMap = reactive({})
+templates.value.forEach(t => {
+  const list = []
+  if (t.status === '已报送') {
+    list.push({ version: 'v' + t.version, time: '2026-11-03 09:20', reporter: '张敏', status: '已报送', note: '按期报送，回执已接收' })
+  }
+  list.push({ version: 'v2025.10', time: '2026-10-12 10:05', reporter: '李亮', status: '已报送', note: '上一版口径模板' })
+  historyMap[t.code] = list
+})
+const historyList = computed(() => {
+  if (!historyTarget.value) return []
+  return historyMap[historyTarget.value.code] || []
+})
+function onRowHistory(row) {
+  historyTarget.value = row
+  historyOpen.value = true
+}
+
+/* ---- 数据填报 ---- */
+const fillOpen = ref(false)
+const fillTarget = ref(null)
+const fillForm = reactive({
+  period: '2026-11',
+  totalKwh: 2134580,
+  saveRate: 42.6,
+  reporter: '张敏',
+  cutoff: '2026-11-13',
+  remark: ''
+})
+
+function beginFill(row) {
+  fillTarget.value = row
+  Object.assign(fillForm, {
+    period: '2026-11',
+    totalKwh: 2134580,
+    saveRate: 42.6,
+    reporter: reportParams.reporter,
+    cutoff: reportParams.cutoff,
+    remark: ''
+  })
+  fillOpen.value = true
+}
+
+function syncFillProgress(code, progress) {
+  const f = fillEntries.value.find(x => x.code === code)
+  if (f && f.progress < progress) f.progress = progress
+  return f
+}
+
+function saveFillDraft() {
+  const row = fillTarget.value
+  if (!row) return
+  row.status = '草稿'
+  syncFillProgress(row.code, 50)
+  if (!historyMap[row.code]) historyMap[row.code] = []
+  historyMap[row.code].unshift({ version: 'v' + row.version + '-draft', time: nowText(), reporter: fillForm.reporter, status: '草稿', note: fillForm.remark || '保存草稿' })
+  fillOpen.value = false
+  ElMessage.success(`已保存 ${row.code} 填报草稿`)
+}
+
+function submitFill() {
+  const row = fillTarget.value
+  if (!row) return
+  row.status = '已报送'
+  syncFillProgress(row.code, 100)
+  if (!historyMap[row.code]) historyMap[row.code] = []
+  historyMap[row.code].unshift({ version: 'v' + row.version, time: nowText(), reporter: fillForm.reporter, status: '已报送', note: fillForm.remark || '提交报送' })
+  fillOpen.value = false
+  ElMessage.success(`模板 ${row.code} 已提交报送`)
+}
+
+function onRowFill(row) {
+  beginFill(row)
+}
+
+function onContinueFill(f) {
+  const t = templates.value.find(x => x.code === f.code)
+  if (!t) {
+    ElMessage.warning('未找到对应模板：' + f.code)
+    return
+  }
+  if (!historyMap[f.code]) historyMap[f.code] = []
+  beginFill(t)
+}
+
+/* ---- 下载模板 ---- */
+function onRowDownload(row) {
+  const rows = [
+    ['模板编号', row.code, ''],
+    ['模板名称', row.name, ''],
+    ['报送单位', row.receiver, ''],
+    ['报送周期', row.cycle, ''],
+    ['截止日', row.deadline, ''],
+    ['当前版本', 'v' + row.version, ''],
+    ['状态', row.status, ''],
+    ['月总用电量', 2134580, 'kWh'],
+    ['综合节能率', 42.6, '%'],
+    ['非照明占比', 3.8, '%'],
+    ['综合线损率', 7.32, '%'],
+    ['LED 照明占比', 96.4, '%']
+  ]
+  downloadCsv(`报送模板_${row.code}_v${row.version}`, ['字段', '内容', '单位'], rows)
+  ElMessage.success(`模板 ${row.code} 已下载`)
+}
+
+/* ---- 查看已填 / 分享 ---- */
+const filledOpen = ref(false)
+const filledTarget = ref(null)
+const FILLED_KWH = { 'ZJJ-001': 2134580, 'CG-003': 865400, 'ZJJ-005': 12863400, 'FGW-002': 25680000, 'YJ-007': 462000, 'TJJ-006': 1285000 }
+const filledData = computed(() => {
+  const f = filledTarget.value
+  if (!f) return { totalKwh: 0, saveRate: 0 }
+  return {
+    totalKwh: FILLED_KWH[f.code] || 2134580,
+    saveRate: f.code === 'ZJJ-005' ? 42.6 : 38.2
+  }
+})
+function onViewFilled(f) {
+  filledTarget.value = f
+  filledOpen.value = true
+}
+async function onShareFill(f) {
+  const link = `${location.origin}${location.pathname}#/energyCore/govReport?template=${encodeURIComponent(f.code)}`
+  const ok = await copyText(link)
+  if (ok) ElMessage.success(`分享链接已复制：${f.code}`)
+  else ElMessageBox.alert(link, '分享链接', { confirmButtonText: '知道了' })
+}
+
+/* ---- 一键报送 ---- */
 function onGovReportSubmit() {
-  ElMessageBox.prompt('请输入报送说明', '一键报送', {
-    confirmButtonText: '报送',
+  const pending = templates.value.filter(t => t.status !== '已报送')
+  if (pending.length === 0) {
+    ElMessage.info('当前所有模板均已报送，无需重复操作')
+    return
+  }
+  const names = pending.map(t => t.code).join('、')
+  ElMessageBox.confirm(`即将报送 ${pending.length} 个模板：${names}，确认提交？`, '一键报送', {
+    confirmButtonText: '确认报送',
     cancelButtonText: '取消',
-    inputValue: '月度数据核对无误',
-  }).then(({ value }) => {
-    ElMessage.success('已提交：' + (value || '默认说明'))
+    type: 'warning'
+  }).then(() => {
+    pending.forEach(t => {
+      t.status = '已报送'
+      syncFillProgress(t.code, 100)
+      if (!historyMap[t.code]) historyMap[t.code] = []
+      historyMap[t.code].unshift({ version: 'v' + t.version, time: nowText(), reporter: reportParams.reporter, status: '已报送', note: '一键报送' })
+    })
+    ElMessage.success(`已报送 ${pending.length} 个模板（${names}）`)
   }).catch(() => {})
 }
-function onRowFill(row) { ElMessage.info('功能开发中：填报 ' + row.name) }
-function onRowDownload(row) { ElMessage.info('功能开发中：下载 ' + row.code) }
-function onRowHistory(row) { ElMessage.info('功能开发中：查看历史版本 ' + row.name) }
-function onContinueFill(f) { ElMessage.info('继续填报：' + f.name) }
-function onQueryTrace() { ElMessage.success('查询已应用') }
-function onExecuteCompare() { ElMessage.info('功能开发中：执行版本对比') }
+
+/* ---- 数据追溯查询 ---- */
+const appliedTrace = reactive({ kw: '', month: '' })
+const filteredTraceList = computed(() => {
+  const kw = appliedTrace.kw.trim()
+  const month = appliedTrace.month
+  return traceList.value.filter(r =>
+    (!kw || r.template.includes(kw) || r.field.includes(kw) || r.source.includes(kw) || r.method.includes(kw) || r.upstream.includes(kw)) &&
+    (!month || r.lastCheck.startsWith(month))
+  )
+})
+function onQueryTrace() {
+  appliedTrace.kw = traceKw.value
+  appliedTrace.month = traceMonth.value || ''
+  ElMessage.success(`查询完成，共 ${filteredTraceList.value.length} 条追溯记录`)
+}
+
+/* ---- 版本对比 ---- */
+const compareDone = ref(false)
+function onExecuteCompare() {
+  if (!diffTemplate.value) {
+    ElMessage.warning('请先选择需要对比的模板')
+    return
+  }
+  compareDone.value = true
+  ElMessage.success(`已完成 ${diffTemplate.value} ${vFrom.value} → ${vTo.value} 对比，共 ${diffRows.value.length} 处差异`)
+}
 </script>
 
 <style lang="scss" scoped>

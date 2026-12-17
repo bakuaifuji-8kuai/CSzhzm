@@ -11,7 +11,7 @@
       </div>
       <div class="zg-energy__cta">
         <el-button type="primary" :icon="Plus" @click="onCreateCustomReport">新建自定义报表</el-button>
-        <el-button :icon="Star">定时任务配置</el-button>
+        <el-button :icon="Star" @click="openSchedule">定时任务配置</el-button>
       </div>
     </header>
 
@@ -81,6 +81,77 @@
         </template>
       </el-table-column>
     </el-table>
+
+    <!-- 报表预览弹窗 -->
+    <el-dialog v-model="previewOpen" :title="'报表预览 · ' + (previewReport?.name || '')" width="820px" destroy-on-close>
+      <template v-if="previewReport">
+        <el-descriptions :column="3" border style="margin-bottom:14px">
+          <el-descriptions-item label="周期">{{ previewReport.period }}</el-descriptions-item>
+          <el-descriptions-item label="维度">{{ previewReport.dim }}</el-descriptions-item>
+          <el-descriptions-item label="时间范围">{{ previewReport.range }}</el-descriptions-item>
+          <el-descriptions-item label="数据量">{{ previewReport.size }}</el-descriptions-item>
+          <el-descriptions-item label="生成方式">{{ previewReport.generator }}</el-descriptions-item>
+          <el-descriptions-item label="生成时间">{{ previewReport.time }}</el-descriptions-item>
+        </el-descriptions>
+        <el-table :data="previewRows" border size="small" height="320">
+          <el-table-column prop="name" :label="previewReport.dim" />
+          <el-table-column prop="kwh" label="用电量 kWh" align="right">
+            <template #default="{ row }"><span class="font-mono">{{ row.kwh.toLocaleString() }}</span></template>
+          </el-table-column>
+          <el-table-column prop="yoy" label="同比" width="100" align="right" />
+          <el-table-column prop="ratio" label="占比" width="100" align="right" />
+        </el-table>
+      </template>
+      <template #footer>
+        <el-button @click="previewOpen = false">关闭</el-button>
+        <el-button :icon="Download" @click="onExportExcel(previewReport)">导出 Excel</el-button>
+        <el-button type="primary" :icon="Download" @click="onExportPdf(previewReport)">导出 PDF</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 定时任务配置弹窗 -->
+    <el-dialog v-model="scheduleOpen" title="定时任务配置" width="560px" destroy-on-close>
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom:14px">
+        <template #title>
+          当前配置：{{ schedule.enabled ? '已启用' : '已停用' }} · {{ schedule.freq }} {{ schedule.time }} 自动生成 {{ schedule.targets.join(' / ') || '—' }}
+        </template>
+      </el-alert>
+      <el-form label-width="100px">
+        <el-form-item label="启用定时">
+          <el-switch v-model="schedule.enabled" />
+        </el-form-item>
+        <el-form-item label="生成频率">
+          <el-select v-model="schedule.freq" style="width:100%">
+            <el-option label="每日" value="每日" />
+            <el-option label="每周一" value="每周一" />
+            <el-option label="每月 1 日" value="每月 1 日" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="执行时间">
+          <el-select v-model="schedule.time" style="width:100%">
+            <el-option v-for="t in ['06:00','08:00','12:00','18:00','22:00']" :key="t" :label="t" :value="t" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="生成报表">
+          <el-checkbox-group v-model="schedule.targets">
+            <el-checkbox label="日报" value="日报" />
+            <el-checkbox label="月报" value="月报" />
+            <el-checkbox label="年报" value="年报" />
+          </el-checkbox-group>
+        </el-form-item>
+        <el-form-item label="通知方式">
+          <el-select v-model="schedule.notify" style="width:100%">
+            <el-option label="站内信" value="站内信" />
+            <el-option label="邮件" value="邮件" />
+            <el-option label="站内信 + 邮件" value="站内信 + 邮件" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="scheduleOpen = false">取消</el-button>
+        <el-button type="primary" @click="saveSchedule">保存配置</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -88,6 +159,7 @@
 import { ref, computed, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Document, Download, Plus, Star, Search, Monitor, Share } from "@element-plus/icons-vue"
+import { downloadCsv, printHtml, copyText, nowText } from './energyExport.js'
 
 function periodColor(p) {
   return p === '日报' ? 'info' : p === '月报' ? '' : p === '年报' ? 'warning' : 'success'
@@ -114,24 +186,135 @@ const reports = ref([
   { name: '雨花区箱变线损专项分析', period: '自定义', dim: '箱变', range: '2026-09 ~ 2026-11', size: '260 行', generator: '手动', owner: '运维部', time: '2026-11-10 10:15', status: '已生成' }
 ])
 
-const displayReports = computed(() => reports.value.filter(r =>
-  (activePeriod.value === 'all' || r.period === activePeriod.value) &&
-  (!filter.keyword || r.name.includes(filter.keyword))
-))
+const displayReports = computed(() => reports.value.filter(r => {
+  if (activePeriod.value !== 'all' && r.period !== activePeriod.value) return false
+  if (filter.period && r.period !== filter.period) return false
+  if (filter.dim && r.dim !== filter.dim) return false
+  if (filter.keyword && !r.name.includes(filter.keyword)) return false
+  if (Array.isArray(filter.range) && filter.range.length === 2) {
+    const day = (r.time || '').slice(0, 10)
+    if (day < filter.range[0] || day > filter.range[1]) return false
+  }
+  return true
+}))
 
-/* ---- 按钮 stub ---- */
+/* ---- 新建自定义报表 ---- */
 function onCreateCustomReport() {
   ElMessageBox.prompt('请输入报表名称', '新建自定义报表', {
     confirmButtonText: '创建',
     cancelButtonText: '取消',
     inputValue: '自定义能耗报表',
-  }).then(({ value }) => { ElMessage.success('已创建：' + value) }).catch(() => {})
+    inputValidator: v => (v && v.trim() ? true : '报表名称不能为空')
+  }).then(({ value }) => {
+    const range = Array.isArray(filter.range) && filter.range.length === 2
+      ? `${filter.range[0]} ~ ${filter.range[1]}`
+      : '2026-11-01 ~ 2026-11-14'
+    reports.value.unshift({
+      name: value.trim(),
+      period: '自定义',
+      dim: filter.dim || '区域',
+      range,
+      size: '320 行',
+      generator: '手动',
+      owner: '当前用户',
+      time: nowText(),
+      status: '已生成'
+    })
+    activePeriod.value = 'all'
+    ElMessage.success('已创建自定义报表：' + value.trim())
+  }).catch(() => {})
 }
-function onQueryReports() { ElMessage.success('查询已应用') }
-function onPreview(row) { ElMessage.info('功能开发中：预览 ' + row.name) }
-function onExportExcel(row) { ElMessage.info('功能开发中：导出 Excel') }
-function onExportPdf(row) { ElMessage.info('功能开发中：导出 PDF') }
-function onShare(row) { ElMessage.info('功能开发中：分享') }
+
+function onQueryReports() {
+  ElMessage.success(`查询完成，共 ${displayReports.value.length} 条报表`)
+}
+
+/* ---- 报表预览 / 导出 ---- */
+const previewOpen = ref(false)
+const previewReport = ref(null)
+
+const PREVIEW_DATASETS = {
+  '区域': [['先导区', 568000, '+8.2%', '26.6%'], ['岳麓区', 458200, '+6.5%', '21.5%'], ['高新区', 486300, '+9.1%', '22.8%'], ['望城区', 268400, '+4.3%', '12.6%'], ['雨花区', 324600, '+5.8%', '15.2%'], ['开福区', 280950, '+3.9%', '13.2%']],
+  '路段': [['先导路', 186400, '+7.4%', '22.1%'], ['麓谷大道', 152300, '+6.2%', '18.0%'], ['梅溪湖环湖路', 128600, '+5.1%', '15.2%'], ['岳麓大道', 112800, '+4.8%', '13.4%']],
+  '箱变': [['先导路箱变 1', 440000, '+8.0%', '23.4%'], ['麓谷箱变 3', 412300, '+9.3%', '21.9%'], ['梅溪湖箱变 4', 296800, '+5.6%', '15.8%'], ['岳麓箱变 5', 256400, '+4.2%', '13.6%']],
+  '回路': [['L1-003', 52800, '+6.8%', '18.6%'], ['L3-007', 41200, '+5.4%', '14.5%'], ['L5-012', 38500, '+4.1%', '13.6%'], ['L2-004', 32000, '+3.7%', '11.3%']],
+  '灯具': [['LED 50W 第一代', 320000, '-3.2%', '42.0%'], ['LED 60W 第二代', 268000, '-1.8%', '35.2%'], ['LED 100W 第一代', 174000, '-2.4%', '22.8%']],
+  '权属单位': [['长沙交警支队', 186000, '+5.2%', '28.4%'], ['长沙公交集团', 152000, '+4.6%', '23.2%'], ['高新区城管局', 118000, '+3.8%', '18.0%'], ['岳麓环卫局', 96000, '+2.9%', '14.7%']]
+}
+
+function rowsFor(report) {
+  const data = PREVIEW_DATASETS[report.dim] || PREVIEW_DATASETS['区域']
+  return data.map(([name, kwh, yoy, ratio]) => ({ name, kwh, yoy, ratio }))
+}
+
+const previewRows = computed(() => previewReport.value ? rowsFor(previewReport.value) : [])
+
+function onPreview(row) {
+  previewReport.value = row
+  previewOpen.value = true
+}
+
+function onExportExcel(row) {
+  if (!row) return
+  const rows = rowsFor(row)
+  downloadCsv(
+    row.name,
+    [row.dim, '用电量 kWh', '同比', '占比'],
+    rows.map(r => [r.name, r.kwh, r.yoy, r.ratio])
+  )
+  ElMessage.success(`已导出报表：${row.name}`)
+}
+
+function onExportPdf(row) {
+  if (!row) return
+  const rows = rowsFor(row)
+  const html = `
+    <h1>${row.name}</h1>
+    <div class="sub">周期：${row.period} · 维度：${row.dim} · 时间范围：${row.range} · 生成时间：${row.time}</div>
+    <table>
+      <thead><tr><th>${row.dim}</th><th>用电量 (kWh)</th><th>同比</th><th>占比</th></tr></thead>
+      <tbody>
+        ${rows.map(r => `<tr><td>${r.name}</td><td>${r.kwh.toLocaleString()}</td><td>${r.yoy}</td><td>${r.ratio}</td></tr>`).join('')}
+      </tbody>
+    </table>
+    <div class="foot"><span>智光云枢 · 能耗报表中心</span><span>导出时间：${nowText()}</span></div>
+  `
+  const ok = printHtml(row.name, html)
+  if (ok) ElMessage.success('已打开 PDF 打印预览，可另存为 PDF')
+  else ElMessage.warning('浏览器拦截了打印窗口，请允许弹窗后重试')
+}
+
+async function onShare(row) {
+  const link = `${location.origin}${location.pathname}#/energyCore/reportCenter?report=${encodeURIComponent(row.name)}`
+  const ok = await copyText(link)
+  if (ok) ElMessage.success(`「${row.name}」分享链接已复制`)
+  else ElMessageBox.alert(link, '分享链接', { confirmButtonText: '知道了' })
+}
+
+/* ---- 定时任务配置 ---- */
+const scheduleOpen = ref(false)
+const schedule = reactive({
+  enabled: true,
+  freq: '每日',
+  time: '08:00',
+  targets: ['日报'],
+  notify: '站内信'
+})
+function openSchedule() {
+  scheduleOpen.value = true
+}
+function saveSchedule() {
+  if (schedule.enabled && schedule.targets.length === 0) {
+    ElMessage.warning('启用定时任务时至少选择一个报表类型')
+    return
+  }
+  scheduleOpen.value = false
+  ElMessage.success(
+    schedule.enabled
+      ? `定时任务已保存：${schedule.freq} ${schedule.time} 自动生成 ${schedule.targets.join(' / ')}`
+      : '定时任务已停用'
+  )
+}
 </script>
 
 <style lang="scss" scoped>

@@ -11,7 +11,7 @@
       </div>
       <div class="zg-energy__cta">
         <el-button type="primary" :icon="TrendCharts" @click="onPeakValleySuggest">峰谷套利建议</el-button>
-        <el-button :icon="Download">导出峰谷报表</el-button>
+        <el-button :icon="Download" @click="onExportPeakValley">导出峰谷报表</el-button>
       </div>
     </header>
 
@@ -76,6 +76,34 @@
         💡 峰谷差 {{ ((0.98 - 0.46) / 0.46 * 100).toFixed(0) }}%，若将 <b>5%</b> 峰段负荷转移至谷段，预计本月可节省电费 <span class="text-emerald-600 font-bold">¥ {{ peakValleySave.toFixed(0).toLocaleString() }}</span>
       </div>
     </div>
+
+    <!-- 峰谷套利建议弹窗 -->
+    <el-dialog v-model="suggestOpen" title="峰谷套利建议" width="820px" destroy-on-close>
+      <el-descriptions :column="3" border style="margin-bottom:14px">
+        <el-descriptions-item label="本月总电量">{{ totalKwh.toLocaleString() }} kWh</el-descriptions-item>
+        <el-descriptions-item label="峰段电量">{{ billingDetail[0].kwh.toLocaleString() }} kWh</el-descriptions-item>
+        <el-descriptions-item label="谷段电量">{{ billingDetail[2].kwh.toLocaleString() }} kWh</el-descriptions-item>
+        <el-descriptions-item label="峰谷价差">¥ {{ (billingDetail[0].price - billingDetail[2].price).toFixed(2) }} /kWh</el-descriptions-item>
+        <el-descriptions-item label="转移 5% 峰段负荷">预计节省 ¥ {{ peakValleySave.toFixed(0).toLocaleString() }}</el-descriptions-item>
+        <el-descriptions-item label="最大建议收益">¥ {{ maxSuggestSaving.toLocaleString() }}</el-descriptions-item>
+      </el-descriptions>
+      <el-table :data="suggestions" border size="small">
+        <el-table-column prop="name" label="套利措施" min-width="220" />
+        <el-table-column prop="detail" label="测算口径" min-width="200" />
+        <el-table-column prop="saving" label="预计月节省 ¥" width="140" align="right">
+          <template #default="{ row }"><span class="font-mono font-bold text-emerald-600">{{ row.saving.toLocaleString() }}</span></template>
+        </el-table-column>
+        <el-table-column prop="level" label="推荐度" width="90" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.level === '高' ? 'success' : row.level === '中' ? 'warning' : 'info'" size="small">{{ row.level }}</el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+      <template #footer>
+        <el-button @click="suggestOpen = false">关闭</el-button>
+        <el-button type="primary" :icon="Download" @click="onExportSuggest">导出建议</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -83,6 +111,7 @@
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Coin, Download, TrendCharts, Connection, Timer } from "@element-plus/icons-vue"
+import { downloadCsv } from './energyExport.js'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -159,8 +188,56 @@ const peakValleySave = computed(() => {
   return shift * (0.98 - 0.46)
 })
 
-/* ---- 按钮 stub ---- */
-function onPeakValleySuggest() { ElMessage.success('峰谷套利建议已生成') }
+/* ---- 峰谷套利建议 ---- */
+const suggestOpen = ref(false)
+
+const suggestions = computed(() => {
+  const peak = billingDetail.value[0]
+  const valley = billingDetail.value[2]
+  const spread = peak.price - valley.price
+  const shift5 = peak.kwh * 0.05
+  const shift10 = peak.kwh * 0.10
+  const dim10 = peak.kwh * 0.10 * peak.price
+  return [
+    { name: '负荷转移：5% 峰段负荷 → 谷段', detail: `${Math.round(shift5).toLocaleString()} kWh × ¥${spread.toFixed(2)}`, saving: Math.round(shift5 * spread), level: '高' },
+    { name: '负荷转移：10% 峰段负荷 → 谷段', detail: `${Math.round(shift10).toLocaleString()} kWh × ¥${spread.toFixed(2)}`, saving: Math.round(shift10 * spread), level: '高' },
+    { name: '峰段智能调光：降功率 10%', detail: `${Math.round(peak.kwh * 0.1).toLocaleString()} kWh × ¥${peak.price.toFixed(2)}`, saving: Math.round(dim10), level: '中' }
+  ]
+})
+const maxSuggestSaving = computed(() => Math.max(...suggestions.value.map(s => s.saving)))
+
+function onPeakValleySuggest() {
+  suggestOpen.value = true
+}
+
+function onExportSuggest() {
+  downloadCsv(
+    `峰谷套利建议_${new Date().toISOString().slice(0, 10)}`,
+    ['套利措施', '测算口径', '预计月节省 ¥', '推荐度'],
+    suggestions.value.map(s => [s.name, s.detail, s.saving, s.level])
+  )
+  ElMessage.success('峰谷套利建议已导出')
+}
+
+/* ---- 导出峰谷报表 ---- */
+function onExportPeakValley() {
+  const rows = billingDetail.value.map(r => [
+    r.period,
+    r.hours,
+    r.kwh,
+    r.price.toFixed(2),
+    r.amount,
+    (r.kwh / Math.max(totalKwh.value, 1) * 100).toFixed(1) + '%'
+  ])
+  rows.push(['合计', '—', totalKwh.value, '—', billingDetail.value.reduce((s, r) => s + r.amount, 0), '100%'])
+  rows.push(['套利预估（转移 5% 峰段）', '—', Math.round(billingDetail.value[0].kwh * 0.05), '—', Math.round(peakValleySave.value), '—'])
+  downloadCsv(
+    `峰谷用电报表_${new Date().toISOString().slice(0, 10)}`,
+    ['时段', '小时范围', '电量 kWh', '电价 ¥/kWh', '金额 ¥', '占比'],
+    rows
+  )
+  ElMessage.success('峰谷用电报表已导出')
+}
 </script>
 
 <style lang="scss" scoped>

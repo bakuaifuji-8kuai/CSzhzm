@@ -11,7 +11,7 @@
       </div>
       <div class="zg-energy__cta">
         <el-button type="primary" :icon="Sunny" @click="onGenCarbonCert">生成碳证书</el-button>
-        <el-button :icon="Download">碳资产报表</el-button>
+        <el-button :icon="Download" @click="onExportCarbonReport">碳资产报表</el-button>
       </div>
     </header>
 
@@ -63,6 +63,39 @@
         <el-table-column prop="desc" label="说明" />
       </el-table>
     </div>
+
+    <!-- 碳证书弹窗 -->
+    <el-dialog v-model="certOpen" title="碳减排核证书" width="680px" destroy-on-close>
+      <div class="zg-cert">
+        <div class="zg-cert__head">
+          <div class="zg-cert__badge"><el-icon :size="28"><Sunny /></el-icon></div>
+          <h2>碳减排核证书</h2>
+          <p>Carbon Reduction Verification Certificate</p>
+        </div>
+        <div class="zg-cert__no">证书编号：{{ certNo }}</div>
+        <div class="zg-cert__body">
+          <p>兹核证 <b>长沙市城市照明节能改造项目</b> 于 2026 年度实现年节电量 <b>6,842,360 kWh</b>，</p>
+          <p>依据《湖南省电网 OM 法》（排放因子 0.5810 kg CO₂/kWh）核算，实现温室气体减排：</p>
+          <div class="zg-cert__big">3,975 <span>吨 CO₂</span></div>
+          <p>等效种植树木 218,400 棵 · 等效减少家用轿车 2,208 辆/年</p>
+        </div>
+        <div class="zg-cert__foot">
+          <div>
+            <span>核证机构</span>
+            <b>智光云枢 · 碳资产核证中心</b>
+          </div>
+          <div>
+            <span>签发日期</span>
+            <b>{{ certDate }}</b>
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="certOpen = false">关闭</el-button>
+        <el-button :icon="Download" @click="onDownloadCert">下载证书</el-button>
+        <el-button type="primary" @click="onPrintCert">打印 / 存为 PDF</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -70,6 +103,7 @@
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Coin, Download, Sunny, Document, WindPower, Connection } from "@element-plus/icons-vue"
+import { downloadCsv, downloadHtml, printHtml } from './energyExport.js'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -130,8 +164,59 @@ const equivalents = ref([
   { item: '家用轿车停驶等效', formula: '减碳量 ÷ 单车年排放', coef: '1.8 吨/辆·年', result: '2,208 辆', desc: '每辆小轿车年平均排放 1.8 吨 CO₂' }
 ])
 
-/* ---- 按钮 stub ---- */
-function onGenCarbonCert() { ElMessage.success('碳证书已生成，正在下载...') }
+/* ---- 碳证书 ---- */
+const certOpen = ref(false)
+const certNo = 'CERT-HN-2026-0001'
+const certDate = new Date().toISOString().slice(0, 10)
+
+function onGenCarbonCert() {
+  certOpen.value = true
+}
+
+function buildCertBody() {
+  return `
+    <div style="max-width:680px;margin:0 auto;border:3px double #10b981;border-radius:12px;padding:34px 40px;background:#f0fdf4;">
+      <div style="text-align:center;margin-bottom:18px;">
+        <div style="font-size:38px;color:#059669;">♻</div>
+        <h1 style="color:#065f46;letter-spacing:4px;">碳减排核证书</h1>
+        <div style="color:#64748b;font-size:12px;">Carbon Reduction Verification Certificate</div>
+      </div>
+      <div style="text-align:right;color:#475569;font-size:12px;margin-bottom:14px;">证书编号：${certNo}</div>
+      <p style="line-height:1.9;">兹核证 <b>长沙市城市照明节能改造项目</b> 于 2026 年度实现年节电量 <b>6,842,360 kWh</b>，依据《湖南省电网 OM 法》（排放因子 0.5810 kg CO₂/kWh）核算，实现温室气体减排：</p>
+      <div style="text-align:center;font-size:40px;font-weight:800;color:#059669;font-family:monospace;margin:16px 0;">3,975 <span style="font-size:16px;color:#475569;">吨 CO₂</span></div>
+      <p style="text-align:center;color:#475569;">等效种植树木 218,400 棵 · 等效减少家用轿车 2,208 辆/年</p>
+      <div style="display:flex;justify-content:space-between;margin-top:30px;font-size:12px;color:#475569;">
+        <div><div>核证机构</div><b style="color:#0f172a;">智光云枢 · 碳资产核证中心</b></div>
+        <div style="text-align:right;"><div>签发日期</div><b style="color:#0f172a;">${certDate}</b></div>
+      </div>
+    </div>
+  `
+}
+
+function onDownloadCert() {
+  const page = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>碳减排核证书 ${certNo}</title></head><body style="font-family:'Microsoft YaHei',sans-serif;padding:30px;background:#fff;color:#1e293b;">${buildCertBody()}</body></html>`
+  downloadHtml(`碳减排核证书_${certNo}`, page)
+  ElMessage.success('碳证书已下载')
+}
+
+function onPrintCert() {
+  const ok = printHtml(`碳减排核证书 ${certNo}`, buildCertBody())
+  if (ok) ElMessage.success('已打开打印预览，可另存为 PDF')
+  else ElMessage.warning('浏览器拦截了打印窗口，请允许弹窗后重试')
+}
+
+/* ---- 碳资产报表 ---- */
+function onExportCarbonReport() {
+  const rows = []
+  kpis.value.forEach(k => rows.push(['核心指标', k.label, k.sub, k.value, '']))
+  equivalents.value.forEach(e => rows.push(['等效换算', e.item, e.coef, e.result, `${e.formula}；${e.desc}`]))
+  downloadCsv(
+    `碳资产报表_${new Date().toISOString().slice(0, 10)}`,
+    ['类别', '项目', '口径/系数', '成果', '说明'],
+    rows
+  )
+  ElMessage.success('碳资产报表已导出')
+}
 </script>
 
 <style lang="scss" scoped>
@@ -156,4 +241,14 @@ function onGenCarbonCert() { ElMessage.success('碳证书已生成，正在下�
 .zg-energy__chart-head h3 { margin: 0; font-size: var(--zg-text-body); font-weight: 600; display: flex; gap: 6px; align-items: center; }
 .zg-energy__echart { height: 340px; width: 100%; }
 .zg-formula { font-size: 12px; color: var(--zg-ink-secondary); background: var(--zg-surface-muted); padding: 2px 6px; border-radius: 4px; }
+
+.zg-cert { border: 3px double #10b981; border-radius: 12px; padding: 26px 30px; background: #f0fdf4; }
+.zg-cert__head { text-align: center; margin-bottom: 12px; }
+.zg-cert__badge { width: 52px; height: 52px; margin: 0 auto 8px; border-radius: 50%; background: linear-gradient(135deg,#10b981,#059669); color: #fff; display: flex; align-items: center; justify-content: center; }
+.zg-cert__head h2 { margin: 0; color: #065f46; letter-spacing: 4px; font-size: 24px; }
+.zg-cert__head p { margin: 4px 0 0; color: #64748b; font-size: 12px; }
+.zg-cert__no { text-align: right; color: #475569; font-size: 12px; font-family: var(--zg-font-mono); margin-bottom: 10px; }
+.zg-cert__body p { margin: 6px 0; line-height: 1.8; }
+.zg-cert__big { text-align: center; font-size: 38px; font-weight: 800; color: #059669; font-family: var(--zg-font-mono); margin: 14px 0; span { font-size: 15px; color: #475569; font-weight: 500; } }
+.zg-cert__foot { display: flex; justify-content: space-between; margin-top: 22px; font-size: 12px; color: #475569; b { display: block; color: #0f172a; font-size: 13px; margin-top: 2px; } }
 </style>

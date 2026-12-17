@@ -11,7 +11,7 @@
       </div>
       <div class="zg-energy__cta">
         <el-button type="primary" :icon="Connection" @click="onGenPerfReport">绩效报告</el-button>
-        <el-button :icon="Download">导出</el-button>
+        <el-button :icon="Download" @click="onExportSavings">导出</el-button>
       </div>
     </header>
 
@@ -82,6 +82,7 @@
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Coin, Download, Connection, Folder, Sunny } from "@element-plus/icons-vue"
+import { downloadHtml, downloadCsv, nowText } from './energyExport.js'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -139,8 +140,64 @@ const projects = ref([
   { name: '先导路 5G 路灯替换', region: '先导区', strategy: 'LED 改造', annualSave: 760000, invest: 520000, payback: 2.5, mode: 'EMC', status: '实施中' }
 ])
 
-/* ---- 按钮 stub ---- */
-function onGenPerfReport() { ElMessage.success('绩效报告已生成，正在下载...') }
+/* ---- 绩效报告 / 导出 ---- */
+function onGenPerfReport() {
+  const date = new Date().toISOString().slice(0, 10)
+  const html = `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>节能绩效报告 ${date}</title>
+<style>
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; color: #1e293b; margin: 0; padding: 32px 40px; font-size: 13px; }
+  h1 { font-size: 24px; margin: 0 0 4px; color: #065f46; }
+  .sub { color: #64748b; font-size: 12px; margin-bottom: 20px; }
+  h2 { font-size: 15px; margin: 22px 0 10px; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+  th, td { border: 1px solid #cbd5e1; padding: 7px 10px; font-size: 12px; text-align: left; }
+  th { background: #f0fdf4; }
+  .kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .kpi div { border: 1px solid #d1fae5; background: #f0fdf4; border-radius: 8px; padding: 12px; }
+  .kpi b { display: block; font-size: 18px; color: #059669; margin: 4px 0; }
+  .kpi span { font-size: 12px; color: #64748b; }
+  .foot { margin-top: 26px; color: #64748b; font-size: 12px; display: flex; justify-content: space-between; }
+</style>
+</head>
+<body>
+  <h1>节能绩效报告</h1>
+  <div class="sub">统计周期：2026 年度 · 编制单位：智光云枢运营中心 · 生成时间：${nowText()}</div>
+  <div class="kpi">
+    ${kpis.value.map(k => `<div><span>${k.label}</span><b>${k.value}</b><span>${k.sub}</span></div>`).join('')}
+  </div>
+  <h2>已落地节能项目明细（${projects.value.length} 个）</h2>
+  <table>
+    <thead><tr><th>项目名称</th><th>区域</th><th>策略类型</th><th>年节电 kWh</th><th>投资 ¥</th><th>回收期 年</th><th>模式</th><th>状态</th></tr></thead>
+    <tbody>
+      ${projects.value.map(p => `<tr><td>${p.name}</td><td>${p.region}</td><td>${p.strategy}</td><td>${p.annualSave.toLocaleString()}</td><td>${p.invest.toLocaleString()}</td><td>${p.payback}</td><td>${p.mode}</td><td>${p.status}</td></tr>`).join('')}
+    </tbody>
+  </table>
+  <h2>绩效结论</h2>
+  <p>累计已落地项目 ${projects.value.length} 个，其中已验收 ${projects.value.filter(p => p.status === '已验收').length} 个、实施中 ${projects.value.filter(p => p.status === '实施中').length} 个；项目年节电合计 ${projects.value.reduce((s, p) => s + p.annualSave, 0).toLocaleString()} kWh，全部验收达产后预计年减碳约 ${(projects.value.reduce((s, p) => s + p.annualSave, 0) * 0.581 / 1000).toFixed(0)} 吨 CO₂。</p>
+  <div class="foot"><span>智光云枢 · 节能绩效看板</span><span>${date}</span></div>
+</body>
+</html>`
+  downloadHtml(`节能绩效报告_${date}`, html)
+  ElMessage.success('节能绩效报告已生成并下载')
+}
+
+function onExportSavings() {
+  if (projects.value.length === 0) {
+    ElMessage.warning('暂无可导出的项目数据')
+    return
+  }
+  const rows = projects.value.map(p => [p.name, p.region, p.strategy, p.annualSave, p.invest, p.payback, p.mode, p.status])
+  downloadCsv(
+    `节能绩效项目明细_${new Date().toISOString().slice(0, 10)}`,
+    ['项目名称', '区域', '策略类型', '年节电 kWh', '投资 ¥', '回收期 年', '模式', '状态'],
+    rows
+  )
+  ElMessage.success(`已导出 ${projects.value.length} 个节能项目数据`)
+}
 </script>
 
 <style lang="scss" scoped>

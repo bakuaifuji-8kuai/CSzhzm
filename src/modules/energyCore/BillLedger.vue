@@ -20,7 +20,14 @@
             导入账单
           </el-button>
         </el-upload>
-        <el-button :icon="Camera" :loading="ocrRunning" @click="ocrRunning = true">OCR 识别</el-button>
+        <el-upload
+          :auto-upload="false"
+          :show-file-list="false"
+          :on-change="handleOcrFile"
+          accept=".pdf,.png,.jpg,.jpeg"
+        >
+          <el-button :icon="Camera" :loading="ocrRunning">OCR 识别</el-button>
+        </el-upload>
         <el-button :icon="Download" @click="onExportBills">导出账单</el-button>
       </div>
     </header>
@@ -183,6 +190,41 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <!-- 账单详情弹窗 -->
+    <el-dialog v-model="detailOpen" :title="'账单详情 · ' + (detailBill?.billNo || '')" width="720px" destroy-on-close>
+      <template v-if="detailBill">
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="账单号">{{ detailBill.billNo }}</el-descriptions-item>
+          <el-descriptions-item label="计量仪表">{{ detailBill.meter }}</el-descriptions-item>
+          <el-descriptions-item label="类型">
+            <el-tag :type="detailBill.kind === '公表' ? '' : 'info'" size="small" effect="plain">{{ detailBill.kind }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="计费月">{{ detailBill.month }}</el-descriptions-item>
+          <el-descriptions-item label="峰电量">{{ detailBill.peak.toLocaleString() }} kWh</el-descriptions-item>
+          <el-descriptions-item label="平电量">{{ detailBill.flat.toLocaleString() }} kWh</el-descriptions-item>
+          <el-descriptions-item label="谷电量">{{ detailBill.valley.toLocaleString() }} kWh</el-descriptions-item>
+          <el-descriptions-item label="合计电量">{{ detailBillTotal.toLocaleString() }} kWh</el-descriptions-item>
+          <el-descriptions-item label="总金额">¥ {{ detailBill.amount.toLocaleString() }}</el-descriptions-item>
+          <el-descriptions-item label="综合均价">¥ {{ (detailBill.amount / Math.max(detailBillTotal, 1)).toFixed(3) }} /kWh</el-descriptions-item>
+          <el-descriptions-item label="采集方式">
+            {{ detailBill.source === 'OCR' ? 'OCR 识别' : detailBill.source === '直连' ? '直连采集' : 'Excel 导入' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="审核状态">
+            <el-tag :type="detailBill.status === '已审核' ? 'success' : detailBill.status === '待审核' ? 'warning' : 'danger'" size="small">{{ detailBill.status }}</el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="审核人">{{ detailBill.reviewer || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="峰平谷占比">
+            峰 {{ Math.round(detailBill.peak / Math.max(detailBillTotal, 1) * 100) }}% / 平 {{ Math.round(detailBill.flat / Math.max(detailBillTotal, 1) * 100) }}% / 谷 {{ Math.round(detailBill.valley / Math.max(detailBillTotal, 1) * 100) }}%
+          </el-descriptions-item>
+        </el-descriptions>
+      </template>
+      <template #footer>
+        <el-button @click="detailOpen = false">关闭</el-button>
+        <el-button :icon="Download" @click="onBillPdf(detailBill)">导出 PDF</el-button>
+        <el-button v-if="detailBill && detailBill.status === '待审核'" type="primary" @click="onBillAudit(detailBill)">审核通过</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -191,6 +233,7 @@ import { ref, computed, reactive } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Coin, Download, Upload, Camera, Search, Document, Box, TrendCharts, Warning, CircleCheck } from "@element-plus/icons-vue"
 import { importBillFile } from '@/utils/billParser.js'
+import { downloadCsv, printHtml } from './energyExport.js'
 
 const metrics = ref([
   { label: '本月账单', value: '84', icon: Document, bg: 'linear-gradient(135deg,#10b981,#34d399)' },
@@ -238,17 +281,132 @@ const filteredBills = computed(() => bills.value.filter(b =>
   (!filter.keyword || b.billNo.includes(filter.keyword) || b.meter.includes(filter.keyword))
 ))
 
-/* ---- 按钮 stub ---- */
-function onQueryBills() { ElMessage.success('查询已应用') }
-function onBillDetail(row) { ElMessage.info('功能开发中：查看账单 ' + row.billNo) }
+/* ---- 账单详情 ---- */
+const detailOpen = ref(false)
+const detailBill = ref(null)
+const detailBillTotal = computed(() => {
+  const b = detailBill.value
+  return b ? b.peak + b.flat + b.valley : 0
+})
+
+function onQueryBills() {
+  ElMessage.success(`查询完成，共 ${filteredBills.value.length} 条账单`)
+}
+
+function onBillDetail(row) {
+  detailBill.value = row
+  detailOpen.value = true
+}
+
 function onBillAudit(row) {
+  if (!row) return
   // 审核：状态变已审核
   row.status = '已审核'
   row.reviewer = row.reviewer || '当前用户'
   ElMessage.success(`账单 ${row.billNo} 已审核通过`)
 }
-function onBillPdf(row) { ElMessage.info('功能开发中：导出 PDF') }
-function onExportBills() { ElMessage.success('账单已导出 Excel') }
+
+function onBillPdf(row) {
+  if (!row) return
+  const total = row.peak + row.flat + row.valley
+  const html = `
+    <h1>供电局电费账单</h1>
+    <div class="sub">账单号：${row.billNo} · 计费月：${row.month}</div>
+    <div class="kv">
+      <div><b>计量仪表</b><span>${row.meter}</span></div>
+      <div><b>类型</b><span>${row.kind}</span></div>
+      <div><b>采集方式</b><span>${row.source === 'OCR' ? 'OCR 识别' : row.source === '直连' ? '直连采集' : 'Excel 导入'}</span></div>
+      <div><b>审核状态</b><span>${row.status}</span></div>
+      <div><b>审核人</b><span>${row.reviewer || '—'}</span></div>
+      <div><b>审核时间</b><span>${new Date().toLocaleDateString('zh-CN')}</span></div>
+    </div>
+    <h2>峰平谷电量明细</h2>
+    <table>
+      <thead><tr><th>时段</th><th>电量 (kWh)</th><th>占比</th></tr></thead>
+      <tbody>
+        <tr><td>峰段</td><td>${row.peak.toLocaleString()}</td><td>${(row.peak / Math.max(total, 1) * 100).toFixed(1)}%</td></tr>
+        <tr><td>平段</td><td>${row.flat.toLocaleString()}</td><td>${(row.flat / Math.max(total, 1) * 100).toFixed(1)}%</td></tr>
+        <tr><td>谷段</td><td>${row.valley.toLocaleString()}</td><td>${(row.valley / Math.max(total, 1) * 100).toFixed(1)}%</td></tr>
+        <tr><td><b>合计</b></td><td><b>${total.toLocaleString()}</b></td><td>100%</td></tr>
+      </tbody>
+    </table>
+    <h2>费用汇总</h2>
+    <table>
+      <tbody>
+        <tr><th>应付总金额</th><td><b>¥ ${row.amount.toLocaleString()}</b></td></tr>
+        <tr><th>综合均价</th><td>¥ ${(row.amount / Math.max(total, 1)).toFixed(3)} /kWh</td></tr>
+      </tbody>
+    </table>
+    <div class="foot"><span>智光云枢 · 能耗专项</span><span>打印时间：${new Date().toLocaleString('zh-CN')}</span></div>
+  `
+  const ok = printHtml(`账单 ${row.billNo}`, html)
+  if (ok) ElMessage.success('已生成 PDF 打印预览，可在打印对话框中另存为 PDF')
+  else ElMessage.warning('浏览器拦截了打印窗口，请允许弹窗后重试')
+}
+
+function onExportBills() {
+  const list = filteredBills.value
+  if (list.length === 0) {
+    ElMessage.warning('当前筛选条件下没有可导出的账单')
+    return
+  }
+  downloadCsv(
+    `供电局账单_${new Date().toISOString().slice(0, 10)}`,
+    ['账单号', '计量仪表', '类型', '计费月', '峰 kWh', '平 kWh', '谷 kWh', '总金额 ¥', '采集方式', '审核状态', '审核人'],
+    list.map(b => [b.billNo, b.meter, b.kind, b.month, b.peak, b.flat, b.valley, b.amount, b.source, b.status, b.reviewer || ''])
+  )
+  ElMessage.success(`已导出 ${list.length} 条账单`)
+}
+
+/* ---- OCR 识别 ---- */
+async function handleOcrFile(file) {
+  if (ocrRunning.value) return
+  ocrRunning.value = true
+  previewError.value = ''
+  previewBills.value = []
+  previewFormat.value = ''
+  try {
+    const raw = file.raw
+    const name = (raw?.name || '').toLowerCase()
+    if (name.endsWith('.pdf')) {
+      const result = await importBillFile(raw)
+      if (!result.success) {
+        previewError.value = result.error
+      } else {
+        previewBills.value = result.data
+        previewFormat.value = 'OCR（PDF）文件'
+        if (previewBills.value.length === 0) previewError.value = '未从 PDF 中识别到有效的峰平谷电量数据'
+      }
+    } else {
+      // 图片识别：演示环境生成一条可编辑的识别结果
+      await new Promise(r => setTimeout(r, 900))
+      const month = new Date().toISOString().slice(0, 7)
+      const peak = 12800
+      const flat = 16800
+      const valley = 8200
+      previewBills.value = [{
+        billNo: 'ELEC-OCR-' + String(Date.now()).slice(-6),
+        meter: (raw?.name || '图片识别仪表').replace(/\.(png|jpe?g)$/i, ''),
+        kind: '公表',
+        month,
+        peak,
+        flat,
+        valley,
+        amount: Math.round(peak * 0.98 + flat * 0.65 + valley * 0.46),
+        source: 'OCR',
+        status: '待审核',
+        reviewer: ''
+      }]
+      previewFormat.value = 'OCR（图片）文件'
+    }
+    previewOpen.value = true
+  } catch (e) {
+    previewError.value = 'OCR 识别异常：' + (e?.message || String(e))
+    previewOpen.value = true
+  } finally {
+    ocrRunning.value = false
+  }
+}
 
 /* ---- 导入核心 ---- */
 async function handleFileChange(file) {
@@ -300,7 +458,7 @@ async function confirmImport() {
         no = no + '-' + (newCount++).toString().padStart(2, '0')
       }
       bill.billNo = no
-      bill.source = previewFormat.value === 'PDF 文件' ? 'OCR' : '导入'
+      bill.source = (previewFormat.value.includes('OCR') || previewFormat.value.includes('PDF')) ? 'OCR' : '导入'
       bill.status = '待审核'
       bills.value.unshift(bill)
       existingIds.add(no)

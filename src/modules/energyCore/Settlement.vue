@@ -11,7 +11,7 @@
       </div>
       <div class="zg-energy__cta">
         <el-button type="primary" :icon="Coin" @click="onNewSettlement">发起结算</el-button>
-        <el-button :icon="Download">导出台账</el-button>
+        <el-button :icon="Download" @click="onExportLedger">导出台账</el-button>
       </div>
     </header>
 
@@ -146,13 +146,41 @@
         </div>
       </aside>
     </div>
+
+    <!-- 发起结算弹窗 -->
+    <el-dialog v-model="settleOpen" title="发起结算" width="560px" destroy-on-close>
+      <el-alert v-if="pendingLedger.length === 0" type="success" :closable="false" show-icon title="当前没有「结算中」的账目，全部账单已完成结算" />
+      <el-form v-else label-width="90px">
+        <el-form-item label="结算账目">
+          <el-select v-model="settleForm.key" style="width:100%">
+            <el-option
+              v-for="r in pendingLedger"
+              :key="r.box + r.month"
+              :label="`${r.month} · ${r.box} · ¥ ${r.amount.toLocaleString()}`"
+              :value="r.box + '|' + r.month"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="结算说明">
+          <el-input v-model="settleForm.note" type="textarea" :rows="2" placeholder="如：月度结算，已核对账单无误" />
+        </el-form-item>
+        <el-form-item label="结算后">
+          <span class="text-slate-500">该笔账目标记为「已结算」，并生成一条开票记录</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="settleOpen = false">取消</el-button>
+        <el-button type="primary" :disabled="pendingLedger.length === 0" @click="confirmSettle">确认结算</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, reactive } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Download, MapLocation, CircleCheck, Warning } from "@element-plus/icons-vue"
+import { downloadCsv } from './energyExport.js'
 
 const activeTab = ref('public')
 
@@ -204,11 +232,63 @@ const debts = ref([
   { id: 3, party: '岳麓环卫局', amount: 7066, days: 8 }
 ])
 
-/* ---- 按钮 stub ---- */
+/* ---- 发起结算 ---- */
+const settleOpen = ref(false)
+const settleForm = reactive({ key: '', note: '月度结算，账单核对无误' })
+const pendingLedger = computed(() => publicLedger.value.filter(r => r.settle === '结算中'))
+
 function onNewSettlement() {
-  ElMessageBox.prompt('请输入结算说明', '发起结算', {
-    confirmButtonText: '提交', cancelButtonText: '取消', inputValue: '月度结算',
-  }).then(({ value }) => { ElMessage.success('已发起结算：' + value) }).catch(() => {})
+  if (pendingLedger.value.length === 0) {
+    ElMessage.info('当前没有待结算的账目')
+    return
+  }
+  const first = pendingLedger.value[0]
+  settleForm.key = first.box + '|' + first.month
+  settleForm.note = '月度结算，账单核对无误'
+  settleOpen.value = true
+}
+
+function confirmSettle() {
+  const [box, month] = String(settleForm.key || '').split('|')
+  const row = publicLedger.value.find(r => r.box === box && r.month === month)
+  if (!row) {
+    ElMessage.warning('请选择需要结算的账目')
+    return
+  }
+  row.settle = '已结算'
+  row.invoice = true
+  const no = 'INV-2026-11-' + String(invoices.value.length + 1).padStart(3, '0')
+  invoices.value.unshift({ no, month: `${row.month} ${row.box}`, amount: row.amount, status: '开票中' })
+  settleOpen.value = false
+  ElMessage.success(`已发起结算：${row.box} ¥ ${row.amount.toLocaleString()}（${settleForm.note || '月度结算'}），开票记录 ${no}`)
+}
+
+/* ---- 导出台账 ---- */
+function onExportLedger() {
+  const date = new Date().toISOString().slice(0, 10)
+  if (activeTab.value === 'public') {
+    if (publicLedger.value.length === 0) {
+      ElMessage.warning('公表总账暂无可导出数据')
+      return
+    }
+    downloadCsv(
+      `公表总账_${date}`,
+      ['月份', '箱变', '用电 kWh', '均价 ¥/kWh', '金额 ¥', '结算状态', '发票'],
+      publicLedger.value.map(r => [r.month, r.box, r.kwh, r.rate, r.amount, r.settle, r.invoice ? '已开票' : '未开票'])
+    )
+    ElMessage.success(`已导出公表总账（${publicLedger.value.length} 条）`)
+  } else {
+    if (subLedger.value.length === 0) {
+      ElMessage.warning('分表总账暂无可导出数据')
+      return
+    }
+    downloadCsv(
+      `分表总账_${date}`,
+      ['月份', '回路', '分摊方', '用电 kWh', '分摊额 ¥', '分摊比 %', '状态'],
+      subLedger.value.map(r => [r.month, r.loop, r.owner, r.kwh, r.amount, r.ratio, r.settle])
+    )
+    ElMessage.success(`已导出分表总账（${subLedger.value.length} 条）`)
+  }
 }
 </script>
 

@@ -11,7 +11,7 @@
       </div>
       <div class="zg-energy__cta">
         <el-button type="primary" :icon="Document" @click="onGenEMCPlan">生成方案</el-button>
-        <el-button :icon="Download">导出 Excel</el-button>
+        <el-button :icon="Download" @click="onExportEMC">导出 Excel</el-button>
       </div>
     </header>
 
@@ -122,6 +122,33 @@
         </div>
       </div>
     </div>
+
+    <!-- 节能方案弹窗 -->
+    <el-dialog v-model="planOpen" title="合同能源管理（EMC）节能方案" width="760px" destroy-on-close>
+      <el-descriptions :column="2" border>
+        <el-descriptions-item label="项目名称" :span="2">{{ form.project }}</el-descriptions-item>
+        <el-descriptions-item label="年节电量">{{ form.savedEnergy.toLocaleString() }} kWh</el-descriptions-item>
+        <el-descriptions-item label="测算电价">¥ {{ effectivePrice.toFixed(3) }} /kWh（{{ useWeighted ? '峰谷加权' : '自定义' }}）</el-descriptions-item>
+        <el-descriptions-item label="年节能费">¥ {{ annualSavings.toLocaleString() }}</el-descriptions-item>
+        <el-descriptions-item label="我方分成">{{ form.share }}%</el-descriptions-item>
+        <el-descriptions-item label="我方年收益">¥ {{ myAnnual.toLocaleString() }}</el-descriptions-item>
+        <el-descriptions-item label="合同期限">{{ form.years }} 年</el-descriptions-item>
+        <el-descriptions-item label="合同期总收益">¥ {{ totalRevenue.toLocaleString() }}</el-descriptions-item>
+        <el-descriptions-item label="项目总投资">¥ {{ form.investment.toLocaleString() }}</el-descriptions-item>
+        <el-descriptions-item label="投资回收期">{{ paybackYears.toFixed(2) }} 年</el-descriptions-item>
+        <el-descriptions-item label="内部收益率 IRR">{{ irr.toFixed(2) }}%</el-descriptions-item>
+        <el-descriptions-item label="年减碳量">{{ carbonYear.toFixed(0) }} 吨 CO₂</el-descriptions-item>
+        <el-descriptions-item label="方案结论" :span="2">
+          {{ paybackYears < form.years
+            ? `投资回收期 ${paybackYears.toFixed(2)} 年，短于合同期 ${form.years} 年，方案可行；合同期内累计净收益约 ¥ ${(totalRevenue - form.investment).toLocaleString()}。`
+            : `投资回收期 ${paybackYears.toFixed(2)} 年，超过合同期 ${form.years} 年，建议提高分成比例或压缩投资后再评估。` }}
+        </el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button @click="planOpen = false">关闭</el-button>
+        <el-button type="primary" :icon="Download" @click="onExportEMC('plan')">导出方案 Excel</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -129,6 +156,7 @@
 import { ref, reactive, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Coin, Download, Document, Management, TrendCharts, Edit } from "@element-plus/icons-vue"
+import { downloadCsv } from './energyExport.js'
 
 // 湖南省电网峰谷加权
 const peakTable = [
@@ -172,8 +200,32 @@ function applyPreset(p) {
   useWeighted.value = true
 }
 
-/* ---- 按钮 stub ---- */
-function onGenEMCPlan() { ElMessage.success('节能方案已生成') }
+/* ---- 生成方案 / 导出 ---- */
+const planOpen = ref(false)
+
+function onGenEMCPlan() {
+  planOpen.value = true
+}
+
+function onExportEMC(kind) {
+  const rows = [
+    ['项目名称', form.project, ''],
+    ['年节电量', form.savedEnergy, 'kWh'],
+    ['测算电价', effectivePrice.value.toFixed(3), useWeighted.value ? '¥/kWh（峰谷加权）' : '¥/kWh（自定义）'],
+    ['年节能费', Math.round(annualSavings.value), '¥'],
+    ['我方分成', form.share, '%'],
+    ['我方年收益', Math.round(myAnnual.value), '¥'],
+    ['合同期限', form.years, '年'],
+    ['合同期总收益', Math.round(totalRevenue.value), '¥'],
+    ['项目总投资', form.investment, '¥'],
+    ['投资回收期', paybackYears.value.toFixed(2), '年'],
+    ['内部收益率 IRR', irr.value.toFixed(2), '%'],
+    ['年减碳量', carbonYear.value.toFixed(0), '吨 CO₂']
+  ]
+  const prefix = kind === 'plan' ? 'EMC节能方案' : 'EMC测算'
+  downloadCsv(`${prefix}_${form.project || '方案'}`, ['指标', '数值', '单位/说明'], rows)
+  ElMessage.success(kind === 'plan' ? 'EMC 方案已导出' : 'EMC 测算表已导出')
+}
 </script>
 
 <style lang="scss" scoped>

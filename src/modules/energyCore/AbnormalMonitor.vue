@@ -10,8 +10,8 @@
         </div>
       </div>
       <div class="zg-energy__cta">
-        <el-button type="primary" :icon="Star" @click="onRerunModel">重新跑模型</el-button>
-        <el-button :icon="Document">导出异常清单</el-button>
+        <el-button type="primary" :icon="Star" :loading="modelRunning" @click="onRerunModel">重新跑模型</el-button>
+        <el-button :icon="Document" @click="onExportAbnormal">导出异常清单</el-button>
       </div>
     </header>
 
@@ -37,7 +37,7 @@
           <el-icon><Cpu /></el-icon>
           <div>
             <strong>AI 模型：能耗异常 v3.2</strong>
-            <p>训练样本 128 万条 · 本月识别准确率 94.6%</p>
+            <p>训练样本 128 万条 · 本月识别准确率 94.6%<span v-if="lastModelRun"> · 最近重跑 {{ lastModelRun }}</span></p>
           </div>
         </div>
       </div>
@@ -61,9 +61,10 @@
             <el-option label="已解决" value="已解决" />
           </el-select>
           <el-button type="primary" :icon="Search" size="small" @click="onQueryAbnormal">查询</el-button>
-          <el-button :icon="Setting" size="small">批量处置</el-button>
+          <el-button :icon="Setting" size="small" @click="openBatch">批量处置<span v-if="selectedEvents.length">（{{ selectedEvents.length }}）</span></el-button>
         </div>
-        <el-table :data="filteredEvents" stripe size="small" height="520">
+        <el-table :data="filteredEvents" stripe size="small" height="520" @selection-change="onSelectionChange">
+          <el-table-column type="selection" width="44" />
           <el-table-column prop="time" label="发现时间" width="150" />
           <el-table-column prop="device" label="设备 / 回路" width="140" />
           <el-table-column prop="current" label="电流 A" width="100" align="right">
@@ -106,13 +107,58 @@
         </el-table>
       </div>
     </div>
+
+    <!-- 异常事件详情弹窗 -->
+    <el-dialog v-model="detailOpen" title="异常事件详情" width="640px" destroy-on-close>
+      <template v-if="detailRow">
+        <el-descriptions :column="2" border>
+          <el-descriptions-item label="发现时间">{{ detailRow.time }}</el-descriptions-item>
+          <el-descriptions-item label="设备 / 回路">{{ detailRow.device }}</el-descriptions-item>
+          <el-descriptions-item label="电流">{{ detailRow.current }} A</el-descriptions-item>
+          <el-descriptions-item label="事件类型">{{ detailRow.type }}</el-descriptions-item>
+          <el-descriptions-item label="AI 分类">{{ detailRow.ai }}</el-descriptions-item>
+          <el-descriptions-item label="置信度">{{ detailRow.confidence }}%</el-descriptions-item>
+          <el-descriptions-item label="关联漏电">{{ detailRow.leakage || '—' }}</el-descriptions-item>
+          <el-descriptions-item label="处理状态">{{ detailRow.status }}</el-descriptions-item>
+          <el-descriptions-item label="关联工单" :span="2">{{ detailRow.ticket || '尚未派单' }}</el-descriptions-item>
+          <el-descriptions-item label="处置建议" :span="2">{{ detailAdvice(detailRow) }}</el-descriptions-item>
+        </el-descriptions>
+      </template>
+      <template #footer>
+        <el-button @click="detailOpen = false">关闭</el-button>
+        <el-button v-if="detailRow && detailRow.status === '待处理'" type="primary" @click="onDispatch(detailRow)">派发工单</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 批量处置弹窗 -->
+    <el-dialog v-model="batchOpen" title="批量处置异常事件" width="520px" destroy-on-close>
+      <el-alert type="info" :closable="false" show-icon style="margin-bottom:14px">
+        <template #title>已选择 <b>{{ selectedEvents.length }}</b> 条异常事件，将统一更新处理状态</template>
+      </el-alert>
+      <el-form label-width="96px">
+        <el-form-item label="处置为">
+          <el-select v-model="batchStatus" style="width:100%">
+            <el-option label="处理中（已派单跟进）" value="处理中" />
+            <el-option label="已解决（闭环归档）" value="已解决" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="处置说明">
+          <el-input v-model="batchNote" type="textarea" :rows="3" placeholder="如：已安排运维一组现场核查" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="batchOpen = false">取消</el-button>
+        <el-button type="primary" @click="confirmBatch">确认处置</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup>
 import { ref, computed, reactive } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Document, Star, Search, Setting, Cpu, Warning, Connection, Bell } from "@element-plus/icons-vue"
+import { downloadCsv, nowText } from './energyExport.js'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
@@ -171,11 +217,108 @@ const pieOption = computed(() => ({
   }]
 }))
 
-/* ---- 按钮 stub ---- */
-function onRerunModel() { ElMessage.info('功能开发中：重新跑 AI 异常识别模型') }
-function onQueryAbnormal() { ElMessage.success('查询已应用') }
-function onEventDetail(row) { ElMessage.info('功能开发中：查看 ' + row.device + ' 详情') }
-function onDispatch(row) { ElMessage.info('功能开发中：对 ' + row.device + ' 派单') }
+/* ---- 模型重跑 ---- */
+const modelRunning = ref(false)
+const lastModelRun = ref('')
+
+function onRerunModel() {
+  if (modelRunning.value) return
+  modelRunning.value = true
+  setTimeout(() => {
+    // 重跑后对每条事件置信度做 ±1~2 的微调，并更新指标
+    events.value.forEach(e => {
+      const delta = Math.round((Math.random() - 0.5) * 4)
+      e.confidence = Math.min(99, Math.max(60, e.confidence + delta))
+    })
+    const avg = Math.round(events.value.reduce((s, e) => s + e.confidence, 0) / events.value.length)
+    metrics.value[0].value = String(events.value.length)
+    lastModelRun.value = nowText()
+    modelRunning.value = false
+    ElMessage.success(`模型重跑完成：识别 ${events.value.length} 条异常事件，平均置信度 ${avg}%`)
+  }, 900)
+}
+
+function onQueryAbnormal() {
+  ElMessage.success(`查询完成，共 ${filteredEvents.value.length} 条异常事件`)
+}
+
+/* ---- 详情 / 派单 ---- */
+const detailOpen = ref(false)
+const detailRow = ref(null)
+
+function detailAdvice(row) {
+  if (row.ai === '疑似漏电') return '建议立即断电排查线路绝缘与接头，重点检查漏电保护器动作记录'
+  if (row.ai === '私接设备') return '建议现场核查是否违规接入外部设备，必要时拆除并追缴电费'
+  return '属于正常待机功耗，持续观察，无需现场处置'
+}
+
+function onEventDetail(row) {
+  detailRow.value = row
+  detailOpen.value = true
+}
+
+function onDispatch(row) {
+  if (!row) return
+  ElMessageBox.confirm(`确认对「${row.device}」派发运维工单？`, '派单确认', {
+    confirmButtonText: '派单',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).then(() => {
+    const ticketNo = 'WO-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(Math.floor(Math.random() * 900) + 100)
+    row.ticket = ticketNo
+    if (row.status === '待处理') row.status = '处理中'
+    ElMessage.success(`已派发运维工单 ${ticketNo}（${row.device}）`)
+  }).catch(() => {})
+}
+
+/* ---- 批量处置 ---- */
+const selectedEvents = ref([])
+const batchOpen = ref(false)
+const batchStatus = ref('处理中')
+const batchNote = ref('')
+
+function onSelectionChange(rows) {
+  selectedEvents.value = rows
+}
+
+function openBatch() {
+  if (selectedEvents.value.length === 0) {
+    ElMessage.warning('请先在列表中勾选需要处置的异常事件')
+    return
+  }
+  batchStatus.value = '处理中'
+  batchNote.value = ''
+  batchOpen.value = true
+}
+
+function confirmBatch() {
+  const rows = selectedEvents.value
+  if (rows.length === 0) {
+    ElMessage.warning('请先勾选异常事件')
+    return
+  }
+  rows.forEach(r => {
+    r.status = batchStatus.value
+    if (batchNote.value.trim()) r.note = batchNote.value.trim()
+  })
+  batchOpen.value = false
+  ElMessage.success(`已批量处置 ${rows.length} 条异常事件 → ${batchStatus.value}`)
+}
+
+/* ---- 导出 ---- */
+function onExportAbnormal() {
+  const list = filteredEvents.value
+  if (list.length === 0) {
+    ElMessage.warning('当前筛选条件下没有可导出的异常事件')
+    return
+  }
+  downloadCsv(
+    `异常用电清单_${new Date().toISOString().slice(0, 10)}`,
+    ['发现时间', '设备/回路', '电流 A', '事件类型', 'AI 分类', '置信度 %', '关联漏电', '处理状态', '关联工单'],
+    list.map(e => [e.time, e.device, e.current, e.type, e.ai, e.confidence, e.leakage || '', e.status, e.ticket || ''])
+  )
+  ElMessage.success(`已导出 ${list.length} 条异常事件`)
+}
 </script>
 
 <style lang="scss" scoped>

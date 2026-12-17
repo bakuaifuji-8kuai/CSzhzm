@@ -281,7 +281,7 @@ function onSubmitAddPoint() {
   ElMessage.success('点位已添加：' + name)
 }
 
-function onQueryPoints() { ElMessage.success('查询已应用') }
+function onQueryPoints() { ElMessage.success(`查询完成，共 ${filteredPoints.value.length} 个点位`) }
 
 /* ---- 点位查看 ---- */
 const detailVisible = ref(false)
