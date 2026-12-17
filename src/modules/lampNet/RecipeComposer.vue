@@ -21,7 +21,7 @@
         </div>
       </div>
       <div class="zg-recipe__cta">
-        <el-button type="primary" @click="recipeForm.openComposer()">
+        <el-button type="primary" @click="openRecipeComposer">
           <el-icon><Plus /></el-icon>
           <span>新建策略</span>
         </el-button>
@@ -144,7 +144,7 @@
             <el-button link type="primary" size="small" @click.stop="onTriggerRecipe(recipe)">
               {{ recipe.status === '在役' ? '停用' : '投用' }}
             </el-button>
-            <el-button link type="primary" size="small" @click.stop="recipeForm.openReviser(recipe)">修订</el-button>
+            <el-button link type="primary" size="small" @click.stop="openRecipeReviser(recipe)">修订</el-button>
             <el-button link type="danger" size="small" @click.stop="onRetireRecipe(recipe)">废止</el-button>
           </div>
         </div>
@@ -179,7 +179,7 @@
             <el-button type="warning" size="small" @click="onTriggerRecipe(row)">
               {{ row.status === '在役' ? '停用' : '投用' }}
             </el-button>
-            <el-button type="primary" size="small" @click="recipeForm.openReviser(row)">修订</el-button>
+            <el-button type="primary" size="small" @click="openRecipeReviser(row)">修订</el-button>
             <el-button type="danger" size="small" @click="onRetireRecipe(row)">废止</el-button>
           </template>
         </el-table-column>
@@ -310,9 +310,29 @@
             <el-option label="告警联动" value="告警联动" />
           </el-select>
         </el-form-item>
-        <el-form-item label="关联节点">
-          <el-input-number v-model="recipeForm.draftPayload.nodeCount" :min="0" :max="10000" />
-          <span class="zg-draftform__unit">个</span>
+        <el-form-item label="关联节点" required>
+          <div class="zg-nodefield">
+            <div class="zg-nodefield__row">
+              <el-input
+                :model-value="nodeFieldText"
+                readonly
+                placeholder="请选择要控制的节点"
+                @click="openNodePicker"
+              />
+              <el-button type="primary" plain @click="openNodePicker">选择节点</el-button>
+            </div>
+            <div v-if="selectedNodes.length" class="zg-nodefield__tags">
+              <el-tag
+                v-for="node in selectedNodes"
+                :key="node.id"
+                size="small"
+                closable
+                @close="removeNode(node.id)"
+              >
+                {{ node.name }}
+              </el-tag>
+            </div>
+          </div>
         </el-form-item>
         <el-form-item label="预期能效">
           <el-input-number v-model="recipeForm.draftPayload.efficacy" :min="0" :max="100" />
@@ -346,6 +366,65 @@
         </el-button>
       </template>
     </el-drawer>
+
+    <!-- 关联节点选择器（数据源：分组结构节点 lampNetStore.js） -->
+    <el-dialog
+      v-model="nodePickerVisible"
+      title="选择关联节点"
+      width="760px"
+      append-to-body
+    >
+      <div class="zg-nodepicker__toolbar">
+        <el-input
+          v-model="nodePickerKeyword"
+          placeholder="搜索节点名称 / IP"
+          clearable
+          class="zg-nodepicker__search"
+        >
+          <template #prefix>
+            <el-icon><Search /></el-icon>
+          </template>
+        </el-input>
+        <el-select
+          v-model="nodePickerCluster"
+          placeholder="所属集群"
+          clearable
+          class="zg-nodepicker__select"
+        >
+          <el-option v-for="c in nodeClusterOptions" :key="c" :label="c" :value="c" />
+        </el-select>
+        <el-button link type="primary" @click="selectAllFilteredNodes">全选当前</el-button>
+        <el-button link type="primary" @click="clearNodeSelection">清空</el-button>
+        <span class="zg-nodepicker__hint">已选 {{ nodePickerTempIds.length }} 个</span>
+      </div>
+      <el-table :data="filteredNodePool" height="360" size="small" border>
+        <el-table-column width="52" align="center">
+          <template #default="{ row }">
+            <el-checkbox
+              :model-value="nodePickerTempIds.includes(row.id)"
+              @change="(val) => toggleNodePick(row.id, val)"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column prop="name" label="节点名称" min-width="150" />
+        <el-table-column prop="cluster" label="所属集群" width="120" />
+        <el-table-column prop="role" label="节点角色" width="100" />
+        <el-table-column prop="status" label="状态" width="84" align="center">
+          <template #default="{ row }">
+            <span class="zg-status" :class="row.status === '在线' ? 'online' : 'offline'">
+              <i class="dot"></i>{{ row.status }}
+            </span>
+          </template>
+        </el-table-column>
+        <el-table-column prop="ip" label="IP 地址" width="120" />
+      </el-table>
+      <template #footer>
+        <el-button @click="nodePickerVisible = false">取消</el-button>
+        <el-button type="primary" @click="confirmNodePicker">
+          确定（已选 {{ nodePickerTempIds.length }} 个）
+        </el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -364,6 +443,7 @@ import { Edit, Plus, Grid, List, Search, Refresh } from '@element-plus/icons-vue
 import { usePresetTable } from '@/shared/composables/usePresetTable'
 import { useFormDraft } from '@/shared/composables/useFormDraft'
 import { useDrawerInspector } from '@/shared/composables/useDrawerInspector'
+import { lampNetNodes } from '@/shared/stores/lampNetStore.js'
 
 // ---- 视图密度切换 ----
 const densityMode = ref('card')
@@ -475,12 +555,13 @@ const totalNodeCount = computed(
 )
 
 // ---- 表单草稿容器（useFormDraft） ----
+// 关联节点改为选择控制对象：nodeIds 存节点 ID 数组，nodeCount 提交时按选中数量自动生成
 const recipeForm = useFormDraft(
   {
     category: '',
     name: '',
     triggerMode: '',
-    nodeCount: 0,
+    nodeIds: [],
     efficacy: 0,
     createdAt: '',
     remark: ''
@@ -499,10 +580,92 @@ const recipeForm = useFormDraft(
         ElMessage.warning('请选择触发方式')
         return false
       }
+      if (!Array.isArray(draft.nodeIds) || draft.nodeIds.length === 0) {
+        ElMessage.warning('请选择关联节点')
+        return false
+      }
       return true
     }
   }
 )
+
+// ---- 关联节点选择器（数据源：分组结构节点） ----
+const nodePickerVisible = ref(false)
+const nodePickerKeyword = ref('')
+const nodePickerCluster = ref('')
+const nodePickerTempIds = ref([])
+
+const nodeMap = computed(() => {
+  const map = {}
+  lampNetNodes.forEach(n => { map[n.id] = n })
+  return map
+})
+
+const nodeClusterOptions = computed(() => [...new Set(lampNetNodes.map(n => n.cluster))])
+
+const draftNodeIds = computed(() => recipeForm.draftPayload.nodeIds || [])
+
+const selectedNodes = computed(() =>
+  draftNodeIds.value.map(id => nodeMap.value[id]).filter(Boolean)
+)
+
+const nodeFieldText = computed(() =>
+  selectedNodes.value.length ? `已选 ${selectedNodes.value.length} 个节点` : ''
+)
+
+const filteredNodePool = computed(() => {
+  const kw = nodePickerKeyword.value.trim().toLowerCase()
+  return lampNetNodes.filter(n => {
+    if (nodePickerCluster.value && n.cluster !== nodePickerCluster.value) return false
+    if (!kw) return true
+    return n.name.toLowerCase().includes(kw) || n.ip.toLowerCase().includes(kw)
+  })
+})
+
+const openNodePicker = () => {
+  nodePickerKeyword.value = ''
+  nodePickerCluster.value = ''
+  nodePickerTempIds.value = [...draftNodeIds.value]
+  nodePickerVisible.value = true
+}
+
+const toggleNodePick = (id, checked) => {
+  if (checked) {
+    if (!nodePickerTempIds.value.includes(id)) nodePickerTempIds.value.push(id)
+  } else {
+    nodePickerTempIds.value = nodePickerTempIds.value.filter(x => x !== id)
+  }
+}
+
+const selectAllFilteredNodes = () => {
+  const merged = new Set(nodePickerTempIds.value)
+  filteredNodePool.value.forEach(n => merged.add(n.id))
+  nodePickerTempIds.value = [...merged]
+}
+
+const clearNodeSelection = () => {
+  nodePickerTempIds.value = []
+}
+
+const confirmNodePicker = () => {
+  recipeForm.draftPayload.nodeIds = [...nodePickerTempIds.value]
+  nodePickerVisible.value = false
+}
+
+const removeNode = (id) => {
+  recipeForm.draftPayload.nodeIds = draftNodeIds.value.filter(x => x !== id)
+}
+
+// ---- 新建/修订入口（初始化关联节点选择状态） ----
+const openRecipeComposer = () => {
+  recipeForm.openComposer()
+  recipeForm.draftPayload.nodeIds = []
+}
+
+const openRecipeReviser = (recipe) => {
+  recipeForm.openReviser(recipe)
+  recipeForm.draftPayload.nodeIds = Array.isArray(recipe.nodeIds) ? [...recipe.nodeIds] : []
+}
 
 // ---- 详情抽屉容器（useDrawerInspector） ----
 const recipeInspector = useDrawerInspector({ size: '680px', direction: 'rtl' })
@@ -516,10 +679,16 @@ const onCommitRecipeDraft = async () => {
   const snapshot = await recipeForm.onDraftCommit()
   if (!snapshot) return
 
+  // 关联节点数按实际选中的节点数量生成
+  const nodeIds = Array.isArray(snapshot.nodeIds) ? snapshot.nodeIds : []
+  const nodeCount = nodeIds.length
+
   if (recipeForm.editMode === 'compose') {
     // 创建：附带运行态默认值
     recipeCtl.appendRecord({
       ...snapshot,
+      nodeIds,
+      nodeCount,
       no: recipeCtl.presetPlaybook.length + 1,
       status: '在役',
       runDuration: 0,
@@ -529,7 +698,7 @@ const onCommitRecipeDraft = async () => {
   } else {
     // 修订：合并更新到原记录
     const origin = recipeForm.originRecord
-    recipeCtl.reviseRecord(origin.id, { ...snapshot })
+    recipeCtl.reviseRecord(origin.id, { ...snapshot, nodeIds, nodeCount })
     ElMessage.success('策略档案已更新')
   }
 }
@@ -963,6 +1132,48 @@ const onRetireRecipe = (recipe) => {
   &__unit {
     margin-left: 8px;
     font-size: 13px;
+    color: var(--zg-ink-tertiary);
+  }
+}
+
+.zg-nodefield {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  &__row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+
+    .el-input {
+      flex: 1;
+    }
+  }
+
+  &__tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}
+
+.zg-nodepicker {
+  &__toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+
+  &__search { width: 220px; }
+  &__select { width: 160px; }
+
+  &__hint {
+    margin-left: auto;
+    font-size: 12px;
     color: var(--zg-ink-tertiary);
   }
 }
