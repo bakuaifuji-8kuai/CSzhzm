@@ -137,9 +137,9 @@
                 <span>验收小组成员：{{ currentSelected.team }}</span>
               </div>
               <div class="zg-pj-accept__conclusion-actions">
-                <el-button type="success" :disabled="currentSelected.conclusion === '合格'">签核通过</el-button>
-                <el-button type="warning" plain>退回整改</el-button>
-                <el-button plain>打印验收单</el-button>
+                <el-button type="success" :disabled="currentSelected.conclusion === '合格'" @click="onSignPass">签核通过</el-button>
+                <el-button type="warning" plain @click="onReturnRectify">退回整改</el-button>
+                <el-button plain @click="onPrintAccept">打印验收单</el-button>
               </div>
             </div>
           </div>
@@ -166,7 +166,7 @@
                   </div>
                   <div class="zg-pj-accept__fileactions">
                     <el-button link type="primary" size="small" @click="onPreviewDrawing(f)">预览</el-button>
-                    <el-button link size="small">下载</el-button>
+                    <el-button link size="small" @click="onDownloadFile(f)">下载</el-button>
                     <el-button link type="primary" size="small" @click="onOpenDrawings(f)">
                       <el-icon><Link /></el-icon> 联动图纸库
                     </el-button>
@@ -189,7 +189,7 @@
                   </div>
                   <div class="zg-pj-accept__fileactions">
                     <el-button link type="primary" size="small" @click="onViewReport(f)">查看</el-button>
-                    <el-button link size="small">下载</el-button>
+                    <el-button link size="small" @click="onDownloadFile(f)">下载</el-button>
                   </div>
                 </div>
               </div>
@@ -209,7 +209,7 @@
                   </div>
                   <div class="zg-pj-accept__fileactions">
                     <el-button link type="primary" size="small" @click="onViewReport(f)">查看</el-button>
-                    <el-button link size="small">下载</el-button>
+                    <el-button link size="small" @click="onDownloadFile(f)">下载</el-button>
                   </div>
                 </div>
               </div>
@@ -217,8 +217,8 @@
 
             <div class="zg-pj-accept__archive-actions">
               <el-button type="primary" @click="onUploadArchive"><el-icon><Upload /></el-icon>上传竣工资料</el-button>
-              <el-button><el-icon><Download /></el-icon>打包下载全部</el-button>
-              <el-button type="success" :disabled="currentSelected.statusKey !== 'passed'">
+              <el-button @click="onDownloadAll"><el-icon><Download /></el-icon>打包下载全部</el-button>
+              <el-button type="success" :disabled="currentSelected.statusKey !== 'passed'" @click="onFinishArchive">
                 <el-icon><CircleCheck /></el-icon>完成结项归档
               </el-button>
             </div>
@@ -498,6 +498,53 @@ const onUploadArchive = () => {
     cur.reports.push({ id: maxId + 1, name, org: '施工/监理单位', date: new Date().toISOString().slice(0, 10) })
     ElMessage.success(`竣工资料「${name}」已上传到「${cur.name}」`)
   }).catch(() => {})
+}
+// 验收结论签核通过
+function onSignPass() {
+  const cur = currentSelected.value
+  if (!cur) return
+  ElMessageBox.confirm(`确认对「${cur.name}」签核通过？`, '签核通过', { type: 'warning' }).then(() => {
+    cur.conclusion = '合格'
+    cur.conclusionDetail = cur.conclusionDetail || '验收结论：合格，同意通过验收。'
+    cur.statusKey = 'passed'
+    cur.statusLabel = '已通过'
+    ElMessage.success('已签核通过')
+  }).catch(() => {})
+}
+// 退回整改
+function onReturnRectify() {
+  const cur = currentSelected.value
+  if (!cur) return
+  ElMessageBox.prompt('请输入退回整改原因', `退回整改 · ${cur.name}`, {
+    inputPlaceholder: '例如：部分灯杆接地电阻不达标，需整改后复验',
+    inputValidator: (v) => (v && v.trim() ? true : '请填写整改原因')
+  }).then(({ value }) => {
+    cur.conclusion = '整改后复验'
+    cur.conclusionDetail = `整改要求：${value.trim()}`
+    cur.statusKey = 'rectify'
+    cur.statusLabel = '整改中'
+    ElMessage.success('已退回整改')
+  }).catch(() => {})
+}
+function onPrintAccept() {
+  const cur = currentSelected.value
+  ElMessage.success(`验收单「${cur?.name || ''}」已发送至打印队列`)
+}
+function onDownloadFile(f) {
+  if (!f) return
+  ElMessage.success(`已开始下载：${f.name || '附件'}`)
+}
+function onDownloadAll() {
+  const cur = currentSelected.value
+  if (!cur) return
+  const total = cur.drawings.length + cur.reports.length + cur.manuals.length
+  ElMessage.success(`已打包 ${total} 份竣工资料，开始下载`)
+}
+function onFinishArchive() {
+  const cur = currentSelected.value
+  if (!cur) return
+  if (cur.statusKey !== 'passed') { ElMessage.warning('仅验收通过的项目可完成结项归档'); return }
+  ElMessage.success(`「${cur.name}」已完成结项归档`)
 }
 </script>
 

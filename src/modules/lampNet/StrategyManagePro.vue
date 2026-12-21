@@ -651,8 +651,8 @@ function submitAction() {
 
 // ============ 光感策略 ============
 const lightNameError = ref('')
-const levelSensorOptions = ['智慧路灯项目', '爱克股份产业园', '园区地面', '1栋', '4栋', '园区道路']
-const levelDeviceOptions = ['智慧路灯项目', '爱克股份产业园', '园区地面', '1栋', '4栋']
+const levelSensorOptions = ['智慧路灯项目', '力唯中天股份产业园', '园区地面', '1栋', '4栋', '园区道路']
+const levelDeviceOptions = ['智慧路灯项目', '力唯中天股份产业园', '园区地面', '1栋', '4栋']
 const groupSensorOptions = []
 const groupDeviceOptions = []
 

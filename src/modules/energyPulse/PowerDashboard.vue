@@ -11,12 +11,12 @@
         <div class="zg-pd__sigil"><el-icon :size="22"><Odometer /></el-icon></div>
         <div class="zg-pd__copy">
           <h1>快捷首页</h1>
-          <p>爱克股份产业园 · 供电管理运行态势总览（参考系统 供电管理 / 快捷首页 复刻）</p>
+          <p>力唯中天股份产业园 · 供电管理运行态势总览（参考系统 供电管理 / 快捷首页 复刻）</p>
         </div>
       </div>
       <div class="zg-pd__headcta">
         <el-select v-model="project" style="width: 168px">
-          <el-option label="爱克股份产业园" value="爱克股份产业园" />
+          <el-option label="力唯中天股份产业园" value="力唯中天股份产业园" />
           <el-option label="智慧路灯项目" value="智慧路灯项目" />
         </el-select>
         <el-button :icon="Refresh" @click="refresh">刷新</el-button>
@@ -106,7 +106,7 @@ import { TitleComponent, TooltipComponent, LegendComponent } from 'echarts/compo
 import { CanvasRenderer } from 'echarts/renderers'
 use([PieChart, TitleComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 
-const project = ref('爱克股份产业园')
+const project = ref('力唯中天股份产业园')
 
 // 顶部 4 统计卡（参考截图 167）
 const topCards = [

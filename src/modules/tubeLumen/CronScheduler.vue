@@ -88,7 +88,7 @@
           <div class="zg-timeslotcard__section">适用分段: {{ slot.section }}</div>
         </div>
         <div class="zg-timeslotcard__foot">
-          <el-button type="text" size="small" @click.stop="scheduleForm.openReviser(slot)">修改</el-button>
+          <el-button type="text" size="small" @click.stop="openReviser(slot)">修改</el-button>
           <el-button type="text" size="small" @click.stop="onRetireSchedule(slot)">废止</el-button>
         </div>
       </div>
@@ -112,7 +112,7 @@
         <el-table-column label="处置" width="200">
           <template #default="{ row }">
             <el-button type="primary" size="small" @click="scheduleInspector.openInspector(row)">详情</el-button>
-            <el-button type="text" size="small" @click="scheduleForm.openReviser(row)">修改</el-button>
+            <el-button type="text" size="small" @click="openReviser(row)">修改</el-button>
             <el-button type="danger" size="small" @click="onRetireSchedule(row)">废止</el-button>
           </template>
         </el-table-column>
@@ -148,7 +148,7 @@
           <el-descriptions-item label="适用分段">{{ focusedSchedule.section }}</el-descriptions-item>
         </el-descriptions>
         <div class="zg-inspector__actions">
-          <el-button type="primary" @click="scheduleForm.openReviser(focusedSchedule)">修订</el-button>
+          <el-button type="primary" @click="openReviser(focusedSchedule)">修订</el-button>
           <el-button @click="onToggleSchedule(focusedSchedule)">
             {{ focusedSchedule.status === '在役' ? '停用' : '启用' }}
           </el-button>
@@ -168,10 +168,10 @@
           <el-input v-model="scheduleForm.draftPayload.name" placeholder="请输入时段名称" />
         </el-form-item>
         <el-form-item label="开始时间">
-          <el-time-picker v-model="scheduleForm.draftPayload.startTime" format="HH:mm" />
+          <el-time-picker v-model="scheduleForm.draftPayload.startTime" format="HH:mm" value-format="HH:mm" />
         </el-form-item>
         <el-form-item label="结束时间">
-          <el-time-picker v-model="scheduleForm.draftPayload.endTime" format="HH:mm" />
+          <el-time-picker v-model="scheduleForm.draftPayload.endTime" format="HH:mm" value-format="HH:mm" />
         </el-form-item>
         <el-form-item label="调光值">
           <el-slider v-model="scheduleForm.draftPayload.brightness" :min="0" :max="100" show-input />
@@ -245,16 +245,30 @@ const retiredCount = computed(() =>
 const executeCount = ref(128)
 
 /**
+ * 打开修订抽屉（把字符串/数组形态的适用分段统一成多选数组）
+ */
+const openReviser = (slot) => {
+  if (!slot) return
+  const section = Array.isArray(slot.section) ? [...slot.section] : [slot.section].filter(Boolean)
+  scheduleForm.openReviser({ ...slot, section })
+}
+
+/**
  * 提交时段草稿
  */
 const onCommitScheduleDraft = async () => {
   const result = await scheduleForm.onDraftCommit()
   if (result) {
+    // 适用分段在表单里是多选数组，落表时转回展示字符串
+    const payload = {
+      ...result,
+      section: Array.isArray(result.section) ? result.section.join('、') : result.section
+    }
     if (scheduleForm.editMode === 'compose') {
-      scheduleCtl.appendRecord(result)
+      scheduleCtl.appendRecord(payload)
       ElMessage.success('时段编排成功')
     } else {
-      scheduleCtl.reviseRecord(scheduleForm.originRecord.id, result)
+      scheduleCtl.reviseRecord(scheduleForm.originRecord.id, payload)
       ElMessage.success('时段修订成功')
     }
   }

@@ -47,7 +47,7 @@ export const customLeaf = (name, path, custom) => ({ name, path, custom })
 export const group = (name, leaves, icon = 'Menu') => ({ name, leaves, icon })
 
 /** 常用范围项 */
-export const LEVEL_OPTIONS = ['爱克股份产业园', '园区地面', '1栋', '4栋', '充电桩区域', '园区道路']
+export const LEVEL_OPTIONS = ['力唯中天股份产业园', '园区地面', '1栋', '4栋', '充电桩区域', '园区道路']
 
 /** 参考系统页面通用操作 */
 export const REF_TOOLBAR = ['新增', '删除']

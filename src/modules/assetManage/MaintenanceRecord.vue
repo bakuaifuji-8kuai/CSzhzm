@@ -17,7 +17,7 @@
       </div>
       <div class="zg-maint-record__cta">
         <el-button type="primary" @click="onAddRecord"><el-icon><Plus /></el-icon><span>新增记录</span></el-button>
-        <el-button><el-icon><Download /></el-icon><span>批量导出</span></el-button>
+        <el-button @click="onExportRecords"><el-icon><Download /></el-icon><span>批量导出</span></el-button>
       </div>
     </header>
 
@@ -59,7 +59,7 @@
           start-placeholder="开始日期" end-placeholder="结束日期" style="width: 260px" />
         <div class="zg-filterband__actions">
           <el-button type="primary" size="small" @click="onQuery">查询</el-button>
-          <el-button size="small">重置</el-button>
+          <el-button size="small" @click="onResetFilter">重置</el-button>
         </div>
       </div>
     </div>
@@ -101,7 +101,7 @@
         <el-table-column label="照片" width="140" align="center" fixed="right">
           <template #default="{ row }">
             <el-badge :value="row.photoCount" type="primary" :hidden="!row.photoCount" class="mr-2">
-              <el-button link type="primary" size="small" :disabled="!row.photoCount">查看</el-button>
+              <el-button link type="primary" size="small" :disabled="!row.photoCount" @click="onViewPhotos(row)">查看</el-button>
             </el-badge>
           </template>
         </el-table-column>
@@ -157,6 +157,21 @@ const filteredRecords = computed(() => {
 })
 function onAddRecord() { ElMessageBox.prompt('请输入维保设备名称', '新增维保记录').then(() => {}).catch(() => {}) }
 function onQuery() { ElMessage.success('维保记录查询已应用筛选条件') }
+function onResetFilter() {
+  filter.keyword = ''
+  filter.deviceType = ''
+  filter.maintenanceType = ''
+  filter.dateRange = null
+  ElMessage.success('筛选条件已重置')
+}
+function onExportRecords() { ElMessage.success(`维保记录已导出（${filteredRecords.value.length} 条）`) }
+function onViewPhotos(row) {
+  if (!row) return
+  ElMessageBox.alert(
+    `维保编号：${row.recordNo}\n设备ID：${row.deviceId}\n维保设备：${row.deviceType}\n维保时间：${row.maintenanceTime}\n维保人员：${row.handler}\n照片数量：${row.photoCount} 张（演示环境以占位图展示）`,
+    '维保现场照片', { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <style scoped lang="scss">

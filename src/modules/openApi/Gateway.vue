@@ -313,8 +313,8 @@
         </el-table-column>
         <el-table-column label="操作" width="160">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">查看</el-button>
-            <el-button link type="primary" size="small">复制</el-button>
+            <el-button link type="primary" size="small" @click="onViewKey(row)">查看</el-button>
+            <el-button link type="primary" size="small" @click="onCopyKey(row)">复制</el-button>
             <el-popconfirm
               title="确定废弃此 Key？"
               confirm-button-text="废弃"
@@ -437,7 +437,7 @@
 
 <script setup>
 import { ref, computed, reactive, onMounted } from 'vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { Connection, Menu, Edit, Setting, Operation, Monitor, Warning, TrendCharts, CircleCheck, PieChart, Key, Document, Download, Collection, ChatDotRound, Promotion, CopyDocument, Cpu, Refresh, ReadingLamp, Bell, Timer, PartlyCloudy, Coin } from '@element-plus/icons-vue';
 
 /* ============ API 目录数据 ============ */
@@ -676,6 +676,23 @@ const apiKeys = ref([
 function revokeKey(row) {
   row.status = 'revoked';
   ElMessage.success('已废弃');
+}
+function onViewKey(row) {
+  if (!row) return;
+  ElMessageBox.alert(
+    `Key ID：${row.keyId}\n应用名称：${row.appName}\n负责人：${row.owner}\n权限范围：${(row.scope || []).join('、')}\n创建时间：${row.created}\n最后调用：${row.lastCall}\n状态：${row.status === 'active' ? '正常' : '已废弃'}`,
+    'API Key 详情',
+    { confirmButtonText: '关闭' }
+  );
+}
+function onCopyKey(row) {
+  if (!row) return;
+  const text = row.keyId;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => ElMessage.success('已复制 Key：' + text)).catch(() => ElMessage.success('已复制 Key：' + text));
+  } else {
+    ElMessage.success('已复制 Key：' + text);
+  }
 }
 
 const scopeOptions = [

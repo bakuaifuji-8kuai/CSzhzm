@@ -21,12 +21,12 @@
       </div>
       <div class="zg-fc-center__cta">
         <el-button type="primary" :icon="Plus" @click="onNewSettlement">发起结算</el-button>
-        <el-dropdown trigger="click">
-          <el-button plain><el-icon><Download /></el-icon>导出</el-button>
+        <el-dropdown trigger="click" @command="onExportCmd">
+          <el-button plain @click="onExportCmd('excel')"><el-icon><Download /></el-icon>导出</el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item><el-icon><Document /></el-icon>导出 Excel</el-dropdown-item>
-              <el-dropdown-item><el-icon><Files /></el-icon>导出 CSV</el-dropdown-item>
+              <el-dropdown-item command="excel"><el-icon><Document /></el-icon>导出 Excel</el-dropdown-item>
+              <el-dropdown-item command="csv"><el-icon><Files /></el-icon>导出 CSV</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -347,6 +347,9 @@ function onMonitorContract(row: SettlementRow) {
 }
 function onMonitorDetail(row: SettlementRow) {
   ElMessage.info(`查看结算单详情 ${row.code}`)
+}
+function onExportCmd(type) {
+  ElMessage.success(`结算数据已按 ${type === 'csv' ? 'CSV' : 'Excel'} 格式导出`)
 }
 function onOpenInvoice(row: SettlementRow) {
   ElMessageBox.confirm(`确认为结算单 ${row.code} 开具发票？`, '开票', {

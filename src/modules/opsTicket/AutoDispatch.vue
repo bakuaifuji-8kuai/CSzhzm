@@ -317,7 +317,7 @@
         </el-form-item>
         <el-form-item label="工单类型" required>
           <el-select v-model="ruleForm.draftPayload.workOrderType" placeholder="请选择工单类型" style="width: 100%">
-            <el-option label="爱克园区巡检" value="爱克园区巡检" />
+            <el-option label="力唯中天园区巡检" value="力唯中天园区巡检" />
             <el-option label="光源故障模板" value="光源故障模板" />
             <el-option label="巡检模板" value="巡检模板" />
             <el-option label="-" value="-" />

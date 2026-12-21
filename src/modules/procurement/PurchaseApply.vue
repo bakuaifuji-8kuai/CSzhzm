@@ -15,7 +15,7 @@
       </div>
       <div class="zg-pm-apply__cta">
         <el-button type="primary" @click="onNewApply"><el-icon><Plus /></el-icon>新建申请</el-button>
-        <el-button plain><el-icon><Download /></el-icon>导出</el-button>
+        <el-button plain @click="onExportApply"><el-icon><Download /></el-icon>导出</el-button>
       </div>
     </header>
 
@@ -102,8 +102,8 @@
             <template #default="{ row }">
               <el-button v-if="row.statusKey === 'pending'" type="primary" link size="small" @click="onApplyApprove(row)">审批</el-button>
               <el-button type="primary" link size="small" @click="onApplyDetail(row)">详情</el-button>
-              <el-button v-if="row.statusKey === 'approved'" type="success" link size="small">转采购订单</el-button>
-              <el-button v-if="row.statusKey === 'draft'" link size="small">编辑</el-button>
+              <el-button v-if="row.statusKey === 'approved'" type="success" link size="small" @click="onConvertToOrder(row)">转采购订单</el-button>
+              <el-button v-if="row.statusKey === 'draft'" link size="small" @click="onEditApply(row)">编辑</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -266,6 +266,23 @@ const onApplyDetail = (row) => {
     `采购申请详情 · ${row.applyNo}`,
     { confirmButtonText: '关闭' }
   )
+}
+const onExportApply = () => ElMessage.success('采购申请清单已导出 Excel')
+const onConvertToOrder = (row) => {
+  if (!row) return
+  ElMessageBox.confirm(`确认将采购申请「${row.applyNo}」转为采购订单？`, '转采购订单', { type: 'warning' })
+    .then(() => {
+      row.statusKey = 'ordered'
+      row.statusLabel = '已转订单'
+      ElMessage.success(`「${row.applyNo}」已转为采购订单`)
+    }).catch(() => {})
+}
+const onEditApply = (row) => {
+  if (!row) return
+  ElMessageBox.prompt('请输入新的申请标题', `编辑采购申请 · ${row.applyNo}`, {
+    inputValue: row.title,
+    inputValidator: (v) => (v && v.trim() ? true : '标题不能为空')
+  }).then(({ value }) => { row.title = value.trim(); ElMessage.success('已保存修改') }).catch(() => {})
 }
 </script>
 

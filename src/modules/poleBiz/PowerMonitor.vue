@@ -482,7 +482,7 @@
         </h3>
         <div class="zg-pm__table-tools">
           <el-button size="small" :icon="Refresh" @click="resetData">重置</el-button>
-          <el-button size="small" :icon="SwitchButton" type="danger" plain>批量断电</el-button>
+          <el-button size="small" :icon="SwitchButton" type="danger" plain @click="showBreakDialog()">批量断电</el-button>
         </div>
       </div>
 

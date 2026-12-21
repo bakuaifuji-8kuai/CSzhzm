@@ -728,7 +728,7 @@ function submitDim() {
 }
 
 const dispatchDlg = reactive({ open: false, title: '策略下发', target: '', policy: '', mode: '立即下发', row: null })
-const dispatchPolicies = computed(() => view.value.policyOptions || ['光明园区照明管理（勿删）', '爱克产业园区照明策略', '春季上半夜', '春季下半夜', '052701', '0526测试灯具开关', '9:00-10:30测试'])
+const dispatchPolicies = computed(() => view.value.policyOptions || ['光明园区照明管理（勿删）', '力唯中天产业园区照明策略', '春季上半夜', '春季下半夜', '052701', '0526测试灯具开关', '9:00-10:30测试'])
 function openDispatch(label, row) {
   Object.assign(dispatchDlg, {
     open: true,

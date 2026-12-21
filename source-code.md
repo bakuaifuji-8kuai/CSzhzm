@@ -17180,7 +17180,7 @@ const refreshStatus = () => {
         </el-form-item>
         <el-form-item label="*工单类型" prop="workOrderType">
           <el-select v-model="formData.workOrderType" placeholder="请选择工单类型" class="form-select">
-            <el-option label="爱克园区巡检" value="爱克园区巡检" />
+            <el-option label="力唯中天园区巡检" value="力唯中天园区巡检" />
             <el-option label="灯具故障模板" value="灯具故障模板" />
             <el-option label="巡检模板" value="巡检模板" />
             <el-option label="-" value="-" />
@@ -17935,7 +17935,7 @@ const handleComplete = () => {
       <el-form :model="formData" label-width="100px" class="form-container">
         <el-form-item label="*工单类型" prop="type">
           <el-select v-model="formData.type" placeholder="请选择工单类型" class="form-select">
-            <el-option label="爱克园区巡检" value="爱克园区巡检" />
+            <el-option label="力唯中天园区巡检" value="力唯中天园区巡检" />
             <el-option label="11月6号灯具故障模板" value="11月6号灯具故障模板" />
             <el-option label="灯具故障模板" value="灯具故障模板" />
             <el-option label="单灯故障自动派单" value="单灯故障自动派单" />
@@ -18004,7 +18004,7 @@ const mockData = ref([
   {
     no: 1,
     name: '园区路灯巡检',
-    type: '爱克园区巡检',
+    type: '力唯中天园区巡检',
     creator: '管理员',
     isTimeout: false,
     status: 'pending',
@@ -18277,7 +18277,7 @@ const files = [
 
 // 替换规则
 const replacements = [
-  { from: /爱克股份产业园/g, to: '长沙' },
+  { from: /力唯中天股份产业园/g, to: '长沙' },
   { from: /园区地面/g, to: '岳麓区' },
   { from: /1栋地面/g, to: '先导路' },
   { from: /1栋/g, to: '力唯中天1栋' },
@@ -35371,7 +35371,7 @@ const refreshStatus = () =&gt; {
         &lt;/el-form-item&gt;
         &lt;el-form-item label=&quot;*工单类型&quot; prop=&quot;workOrderType&quot;&gt;
           &lt;el-select v-model=&quot;formData.workOrderType&quot; placeholder=&quot;请选择工单类型&quot; class=&quot;form-select&quot;&gt;
-            &lt;el-option label=&quot;爱克园区巡检&quot; value=&quot;爱克园区巡检&quot; /&gt;
+            &lt;el-option label=&quot;力唯中天园区巡检&quot; value=&quot;力唯中天园区巡检&quot; /&gt;
             &lt;el-option label=&quot;灯具故障模板&quot; value=&quot;灯具故障模板&quot; /&gt;
             &lt;el-option label=&quot;巡检模板&quot; value=&quot;巡检模板&quot; /&gt;
             &lt;el-option label=&quot;-&quot; value=&quot;-&quot; /&gt;
@@ -36111,7 +36111,7 @@ const handleComplete = () =&gt; {
       &lt;el-form :model=&quot;formData&quot; label-width=&quot;100px&quot; class=&quot;form-container&quot;&gt;
         &lt;el-form-item label=&quot;*工单类型&quot; prop=&quot;type&quot;&gt;
           &lt;el-select v-model=&quot;formData.type&quot; placeholder=&quot;请选择工单类型&quot; class=&quot;form-select&quot;&gt;
-            &lt;el-option label=&quot;爱克园区巡检&quot; value=&quot;爱克园区巡检&quot; /&gt;
+            &lt;el-option label=&quot;力唯中天园区巡检&quot; value=&quot;力唯中天园区巡检&quot; /&gt;
             &lt;el-option label=&quot;11月6号灯具故障模板&quot; value=&quot;11月6号灯具故障模板&quot; /&gt;
             &lt;el-option label=&quot;灯具故障模板&quot; value=&quot;灯具故障模板&quot; /&gt;
             &lt;el-option label=&quot;单灯故障自动派单&quot; value=&quot;单灯故障自动派单&quot; /&gt;
@@ -36180,7 +36180,7 @@ const mockData = ref([
   {
     no: 1,
     name: '园区路灯巡检',
-    type: '爱克园区巡检',
+    type: '力唯中天园区巡检',
     creator: '管理员',
     isTimeout: false,
     status: 'pending',
@@ -36448,7 +36448,7 @@ const files = [
 
 // 替换规则
 const replacements = [
-  { from: /爱克股份产业园/g, to: '长沙' },
+  { from: /力唯中天股份产业园/g, to: '长沙' },
   { from: /园区地面/g, to: '岳麓区' },
   { from: /1栋地面/g, to: '先导路' },
   { from: /1栋/g, to: '力唯中天1栋' },
@@ -53531,7 +53531,7 @@ const refreshStatus = () =&amp;gt; {
         &amp;lt;/el-form-item&amp;gt;
         &amp;lt;el-form-item label=&amp;quot;*工单类型&amp;quot; prop=&amp;quot;workOrderType&amp;quot;&amp;gt;
           &amp;lt;el-select v-model=&amp;quot;formData.workOrderType&amp;quot; placeholder=&amp;quot;请选择工单类型&amp;quot; class=&amp;quot;form-select&amp;quot;&amp;gt;
-            &amp;lt;el-option label=&amp;quot;爱克园区巡检&amp;quot; value=&amp;quot;爱克园区巡检&amp;quot; /&amp;gt;
+            &amp;lt;el-option label=&amp;quot;力唯中天园区巡检&amp;quot; value=&amp;quot;力唯中天园区巡检&amp;quot; /&amp;gt;
             &amp;lt;el-option label=&amp;quot;灯具故障模板&amp;quot; value=&amp;quot;灯具故障模板&amp;quot; /&amp;gt;
             &amp;lt;el-option label=&amp;quot;巡检模板&amp;quot; value=&amp;quot;巡检模板&amp;quot; /&amp;gt;
             &amp;lt;el-option label=&amp;quot;-&amp;quot; value=&amp;quot;-&amp;quot; /&amp;gt;
@@ -54271,7 +54271,7 @@ const handleComplete = () =&amp;gt; {
       &amp;lt;el-form :model=&amp;quot;formData&amp;quot; label-width=&amp;quot;100px&amp;quot; class=&amp;quot;form-container&amp;quot;&amp;gt;
         &amp;lt;el-form-item label=&amp;quot;*工单类型&amp;quot; prop=&amp;quot;type&amp;quot;&amp;gt;
           &amp;lt;el-select v-model=&amp;quot;formData.type&amp;quot; placeholder=&amp;quot;请选择工单类型&amp;quot; class=&amp;quot;form-select&amp;quot;&amp;gt;
-            &amp;lt;el-option label=&amp;quot;爱克园区巡检&amp;quot; value=&amp;quot;爱克园区巡检&amp;quot; /&amp;gt;
+            &amp;lt;el-option label=&amp;quot;力唯中天园区巡检&amp;quot; value=&amp;quot;力唯中天园区巡检&amp;quot; /&amp;gt;
             &amp;lt;el-option label=&amp;quot;11月6号灯具故障模板&amp;quot; value=&amp;quot;11月6号灯具故障模板&amp;quot; /&amp;gt;
             &amp;lt;el-option label=&amp;quot;灯具故障模板&amp;quot; value=&amp;quot;灯具故障模板&amp;quot; /&amp;gt;
             &amp;lt;el-option label=&amp;quot;单灯故障自动派单&amp;quot; value=&amp;quot;单灯故障自动派单&amp;quot; /&amp;gt;
@@ -54340,7 +54340,7 @@ const mockData = ref([
   {
     no: 1,
     name: '园区路灯巡检',
-    type: '爱克园区巡检',
+    type: '力唯中天园区巡检',
     creator: '管理员',
     isTimeout: false,
     status: 'pending',
@@ -54608,7 +54608,7 @@ const files = [
 
 // 替换规则
 const replacements = [
-  { from: /爱克股份产业园/g, to: '长沙' },
+  { from: /力唯中天股份产业园/g, to: '长沙' },
   { from: /园区地面/g, to: '岳麓区' },
   { from: /1栋地面/g, to: '先导路' },
   { from: /1栋/g, to: '力唯中天1栋' },

@@ -73,7 +73,7 @@
       </div>
       <div class="zg-filterband__actions">
         <el-button type="primary" :icon="Search" @click="onQuery">查询</el-button>
-        <el-button :icon="Download">导出</el-button>
+        <el-button :icon="Download" @click="onExportDoor">导出</el-button>
       </div>
     </div>
 
@@ -134,7 +134,7 @@
         </el-table-column>
         <el-table-column label="操作" width="120" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
+            <el-button link type="primary" size="small" @click="onDetailDoor(row)">详情</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -152,7 +152,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Camera, Key, Timer, User, CircleCheck, Search, Download } from "@element-plus/icons-vue"
 
 const cabinetFilter = ref('')
@@ -191,6 +191,15 @@ const filteredLogs = computed(() => {
   return list
 })
 function onQuery() { ElMessage.success('门禁记录查询已应用筛选条件') }
+function onExportDoor() { ElMessage.success(`已导出门禁抓拍记录（${filteredLogs.value.length} 条）`) }
+function onDetailDoor(row) {
+  if (!row) return
+  ElMessageBox.alert(
+    `开门时间：${row.openTime}\n配电箱编号：${row.cabinetId}\n开门人员：${row.personName}（${row.personType}）\n所属单位：${row.personDept}\n开门方式：${row.openMethod}\n停留时长：${row.duration} 分钟\n抓拍照片：${row.hasPhoto ? '已留存' : '无'}`,
+    '开门抓拍详情',
+    { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <style scoped lang="scss">

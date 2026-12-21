@@ -242,6 +242,13 @@ function statusText(s: PortStatus) {
 function statusTag(s: PortStatus): '' | 'success' | 'primary' | 'warning' | 'info' {
   return { free: 'success', takeoff: 'primary', landing: 'warning', closed: 'info' }[s] as any
 }
+function onAddSlot() {
+  ElMessage.success(`已新增资源位 ZG-H${String(ports.value.length + 1).padStart(3, '0')}（演示数据，待完善后签约）`)
+}
+function onSign(row: any) {
+  if (!row) return
+  ElMessage.success(`已发起签约流程：${row.operator || '运营方'} · ${row.location || ''}`)
+}
 </script>
 
 <style lang="scss" scoped>

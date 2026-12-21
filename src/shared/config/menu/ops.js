@@ -11,8 +11,8 @@ const PEOPLE_OPTIONS = ['张伟', '李强', '王敏', '刘洋', '陈杰', '杨�
 const TEAM_OPTIONS = ['路灯运维一班', '路灯运维二班', '控制中心值班组', '应急抢修队', '夜巡班组', '电气试验班']
 const PROJECT_OPTIONS = ['长沙市功能照明提升工程（一期）', '湘江两岸景观照明工程', '五一大道照明改造工程', '岳麓山南路照明提质工程', '芙蓉路隧道照明工程', '先导区智慧路灯新建工程']
 const ORG_OPTIONS = ['长沙市城市照明运营中心', '岳麓片区运维班组', '芙蓉片区运维班组', '天心片区运维班组', '开福片区运维班组', '雨花片区运维班组', '望城片区运维班组']
-const LEVEL_OPTIONS = ['爱克股份产业园', '园区地面', '1栋', '4栋', '充电桩区域', '园区道路', '路灯展厅']
-const TICKET_TYPE_OPTIONS = ['爱克园区巡检', '11月6号灯具故障模板', '灯具故障模板', '单灯故障自动派单', '巡检模板']
+const LEVEL_OPTIONS = ['力唯中天股份产业园', '园区地面', '1栋', '4栋', '充电桩区域', '园区道路', '路灯展厅']
+const TICKET_TYPE_OPTIONS = ['力唯中天园区巡检', '11月6号灯具故障模板', '灯具故障模板', '单灯故障自动派单', '巡检模板']
 const CATEGORY_OPTIONS = ['配电柜', '控制设备', '变压器', '灯头', '单灯', '地笼']
 
 export default {
@@ -62,7 +62,7 @@ export default {
           field('remark', '配置说明', 'textarea')
         ],
         rows: [
-          { typeName: '爱克园区巡检', creator: 'admin', createdAt: '2025-03-13 21:18', status: '启用' },
+          { typeName: '力唯中天园区巡检', creator: 'admin', createdAt: '2025-03-13 21:18', status: '启用' },
           { typeName: '11月6号灯具故障模板', creator: 'test08', createdAt: '2024-11-06 14:35', status: '启用' },
           { typeName: '灯具故障模板', creator: 'test08', createdAt: '2024-10-24 10:18', status: '启用' },
           { typeName: '单灯故障自动派单', creator: 'fangchao', createdAt: '2024-03-01 14:10', status: '启用' },
@@ -92,7 +92,7 @@ export default {
               field('remark', '配置说明', 'textarea')
             ],
             rows: [
-              { typeName: '爱克园区巡检', creator: 'admin', createdAt: '2025-03-13 21:18', templateCount: 6, status: '启用' },
+              { typeName: '力唯中天园区巡检', creator: 'admin', createdAt: '2025-03-13 21:18', templateCount: 6, status: '启用' },
               { typeName: '11月6号灯具故障模板', creator: 'test08', createdAt: '2024-11-06 14:35', templateCount: 5, status: '启用' },
               { typeName: '灯具故障模板', creator: 'test08', createdAt: '2024-10-24 10:18', templateCount: 8, status: '启用' },
               { typeName: '单灯故障自动派单', creator: 'fangchao', createdAt: '2024-03-01 14:10', templateCount: 4, status: '启用' },

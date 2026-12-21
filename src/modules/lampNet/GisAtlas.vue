@@ -215,7 +215,7 @@ function filterTreeNode (value, data) {
 const treeData = [
   {
     id: 'root',
-    label: '爱克股份产业园',
+    label: '力唯中天股份产业园',
     children: [
       { id: '园区地面', label: '园区地面' },
       { id: '1栋', label: '1栋' },
@@ -295,7 +295,7 @@ const visibleMarkers = computed(() => markers.value.filter((m) => {
   if (!statusFilter.value.includes(m.status)) return false
   if (checkedNodes.value.length === 0) return false
   const levelHit = checkedNodes.value.some((id) => {
-    if (id === 'root') return m.level.startsWith('爱克股份产业园')
+    if (id === 'root') return m.level.startsWith('力唯中天股份产业园')
     return m.level.startsWith(id) || m.level.includes(`/ ${id}`)
   })
   if (!levelHit) return false

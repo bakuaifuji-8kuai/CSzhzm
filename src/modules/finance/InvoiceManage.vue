@@ -25,12 +25,12 @@
         <el-button :disabled="activeTab !== 'input'" @click="onReceiveInput">
           <el-icon><Upload /></el-icon>进项收票
         </el-button>
-        <el-dropdown trigger="click">
-          <el-button plain><el-icon><Download /></el-icon>导出</el-button>
+        <el-dropdown trigger="click" @command="onExportCmd">
+          <el-button plain @click="onExportCmd('excel')"><el-icon><Download /></el-icon>导出</el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item><el-icon><Document /></el-icon>导出 Excel</el-dropdown-item>
-              <el-dropdown-item><el-icon><Files /></el-icon>导出 CSV</el-dropdown-item>
+              <el-dropdown-item command="excel"><el-icon><Document /></el-icon>导出 Excel</el-dropdown-item>
+              <el-dropdown-item command="csv"><el-icon><Files /></el-icon>导出 CSV</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -336,6 +336,7 @@ function onRedFlush(row: InvoiceRow) {
 }
 function onCreateOutput() { ElMessage.info('新建销项开票表单…') }
 function onReceiveInput() { ElMessage.info('录入进项发票信息…') }
+function onExportCmd(type) { ElMessage.success(`发票数据已按 ${type === 'csv' ? 'CSV' : 'Excel'} 格式导出`) }
 </script>
 
 <style scoped lang="scss">

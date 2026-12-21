@@ -59,8 +59,8 @@ export const atmospherePolicyHistory = reactive([
 ])
 
 export const atmosphereGroups = reactive([
-  { id: 1, groupType: '灯具分组', groupName: '展厅灯带组', layer: '爱克股份产业园', deviceCount: 2, remark: '展厅入口灯带' },
-  { id: 2, groupType: '灯具分组', groupName: '大门洗墙灯组', layer: '爱克股份产业园', deviceCount: 2, remark: '-' },
+  { id: 1, groupType: '灯具分组', groupName: '展厅灯带组', layer: '力唯中天股份产业园', deviceCount: 2, remark: '展厅入口灯带' },
+  { id: 2, groupType: '灯具分组', groupName: '大门洗墙灯组', layer: '力唯中天股份产业园', deviceCount: 2, remark: '-' },
   { id: 3, groupType: '灯具分组', groupName: '河道轮廓灯组', layer: '园区地面', deviceCount: 2, remark: '-' }
 ])
 

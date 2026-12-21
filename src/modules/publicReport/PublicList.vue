@@ -78,7 +78,7 @@
         <el-button type="primary" :icon="Check" @click="batchTransfer" :disabled="selectedRows.length === 0">
           批量转工单 ({{ selectedRows.length }})
         </el-button>
-        <el-button :icon="Download">导出</el-button>
+        <el-button :icon="Download" @click="onExportReports">导出</el-button>
       </div>
     </div>
 
@@ -150,9 +150,9 @@
         </el-table-column>
         <el-table-column label="操作" width="140" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
-            <el-button link type="primary" size="small" v-if="row.status === '待处理'">转工单</el-button>
-            <el-button link type="danger" size="small" v-if="row.status === '待处理'">忽略</el-button>
+            <el-button link type="primary" size="small" @click="onDetailReport(row)">详情</el-button>
+            <el-button link type="primary" size="small" v-if="row.status === '待处理'" @click="onTransferReport(row)">转工单</el-button>
+            <el-button link type="danger" size="small" v-if="row.status === '待处理'" @click="onIgnoreReport(row)">忽略</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -172,7 +172,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { ReadingLamp, Postcard, Clock, CircleCheck, CircleClose, Check, Download, Location } from "@element-plus/icons-vue"
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const statusFilter = ref('')
 const faultFilter = ref('')
@@ -224,6 +224,29 @@ const faultTagType = (t) => {
 const handleSelectionChange = (rows) => { selectedRows.value = rows }
 const batchTransfer = () => {
   ElMessage.success(`已将 ${selectedRows.value.length} 条待处理上报批量转工单`)
+}
+const onExportReports = () => { ElMessage.success(`市民上报台账已导出（${filteredList.value.length} 条）`) }
+const onDetailReport = (row) => {
+  if (!row) return
+  ElMessageBox.alert(
+    `上报编号：${row.reportId}\n灯杆位置：${row.poleLocation}\n经纬度：${row.lng}, ${row.lat}\n故障类型：${row.faultType}\n问题描述：${row.description}\n上报时间：${row.reportTime}\n关联工单：${row.ticketId || '—'}\n状态：${row.status}`,
+    '市民上报详情', { confirmButtonText: '关闭' }
+  )
+}
+const onTransferReport = (row) => {
+  if (!row) return
+  ElMessageBox.confirm(`确认将上报 ${row.reportId} 转为运维工单？`, '转工单确认', { type: 'warning' })
+    .then(() => {
+      row.status = '已转工单'
+      if (!row.ticketId) row.ticketId = 'WO-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '-' + String(Math.floor(Math.random() * 9000) + 1000)
+      ElMessage.success(`已转工单：${row.ticketId}`)
+    }).catch(() => {})
+}
+const onIgnoreReport = (row) => {
+  if (!row) return
+  ElMessageBox.confirm(`确认忽略上报 ${row.reportId}？`, '忽略确认', { type: 'warning' })
+    .then(() => { row.status = '已忽略'; ElMessage.info('已忽略该上报') })
+    .catch(() => {})
 }
 </script>
 

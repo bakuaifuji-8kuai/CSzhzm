@@ -85,19 +85,19 @@
                 <div class="zg-sd-action-card__title">箱体冒烟</div>
                 <div class="zg-sd-action-card__desc">已自动派工单 WO-20261029-0042 给维保张工</div>
                 <div class="zg-sd-action-card__time">2 分钟前 · 麓谷产业园 A 区</div>
-                <el-button type="danger" size="small" class="zg-sd-action-card__btn">查看工单详情</el-button>
+                <el-button type="danger" size="small" class="zg-sd-action-card__btn" @click="onViewWorkOrder">查看工单详情</el-button>
               </div>
               <div class="zg-sd-action-card">
                 <div class="zg-sd-action-card__badge warn">⚠️ 中危告警</div>
                 <div class="zg-sd-action-card__title">箱体门被撬开</div>
                 <div class="zg-sd-action-card__desc">AI 识别门与闭合状态不符，可能被撬或维修未关</div>
-                <el-button type="warning" size="small" plain class="zg-sd-action-card__btn">派遣安防岗</el-button>
+                <el-button type="warning" size="small" plain class="zg-sd-action-card__btn" @click="onDispatchSecurity">派遣安防岗</el-button>
               </div>
               <div class="zg-sd-action-card">
                 <div class="zg-sd-action-card__badge info">🐾 小动物入侵</div>
                 <div class="zg-sd-action-card__title">发现野猫进入箱体</div>
                 <div class="zg-sd-action-card__desc">存在拉弧风险 · 建议清理</div>
-                <el-button size="small" plain class="zg-sd-action-card__btn">通知运维</el-button>
+                <el-button size="small" plain class="zg-sd-action-card__btn" @click="onNotifyOps">通知运维</el-button>
               </div>
             </div>
           </div>
@@ -312,6 +312,15 @@ function onViewCapture(row) {
   )
 }
 function onHandleAlert(row) { ElMessage.success('已标记处理：' + row.location) }
+function onViewWorkOrder() {
+  ElMessageBox.alert(
+    '工单编号：WO-20261029-0042\n关联告警：箱体冒烟 + 箱体被撬（高危）\n告警位置：麓谷产业园 A 区配电箱 B-08\n置信度：99% · 2 分钟前\n派单对象：维保张工\n当前状态：已派工，处理中',
+    '工单详情 · WO-20261029-0042',
+    { confirmButtonText: '关闭' }
+  )
+}
+function onDispatchSecurity() { ElMessage.success('已派遣安防岗前往：麓谷产业园 A 区配电箱 B-08') }
+function onNotifyOps() { ElMessage.success('已通知运维人员处理小动物入侵风险') }
 </script>
 
 <style lang="scss" scoped>

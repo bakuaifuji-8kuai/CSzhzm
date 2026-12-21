@@ -197,9 +197,9 @@
         <section class="zg-sos__dsec">
           <h4>🎙 操作</h4>
           <div class="zg-sos__dactions">
-            <el-button type="primary" :disabled="focusPillar.status !== 'idle'" :icon="Microphone">发起对讲</el-button>
-            <el-button type="warning" :icon="Warning">触发 SOS 测试</el-button>
-            <el-button :icon="VideoCamera">查看摄像头</el-button>
+            <el-button type="primary" :disabled="focusPillar.status !== 'idle'" :icon="Microphone" @click="onStartTalk">发起对讲</el-button>
+            <el-button type="warning" :icon="Warning" @click="onTestSos">触发 SOS 测试</el-button>
+            <el-button :icon="VideoCamera" @click="onViewCamera">查看摄像头</el-button>
           </div>
         </section>
         <section class="zg-sos__dsec">
@@ -220,6 +220,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
+import { ElMessage } from 'element-plus'
 import { Promotion, Microphone, PhoneFilled, Headset, CircleClose, VideoPause, School, CircleCheck, Warning, Timer, Location, Clock, Service, VideoCamera, Bell, Monitor, CircleCheckFilled } from '@element-plus/icons-vue'
 
 const detailVisible = ref(false)
@@ -279,6 +280,26 @@ const eventTagType = (t) => ({ alert: 'danger', call: 'warning', dispatch: 'prim
 const eventTypeLabel = (t) => ({ alert: 'SOS 触发', call: '对讲', dispatch: '派单', resolve: '解决', maintenance: '维护', end: '结束' }[t] || t)
 
 const openPillarDetail = (p) => { focusPillar.value = p; detailVisible.value = true }
+// 打开对讲控制台
+const onOpenConsole = () => {
+  const calling = pillarList.value.filter(p => p.status === 'calling' || p.status === 'answering')
+  ElMessage.success(calling.length
+    ? `对讲控制台已打开：当前 ${calling.length} 路进行中（${calling.map(p => p.id).join('、')}）`
+    : '对讲控制台已打开：当前无进行中的呼叫')
+}
+const onStartTalk = () => {
+  if (!focusPillar.value) return
+  focusPillar.value.status = 'answering'
+  ElMessage.success(`已对 ${focusPillar.value.id} 发起对讲`)
+}
+const onTestSos = () => {
+  if (!focusPillar.value) return
+  ElMessage.success(`已向 ${focusPillar.value.id} 下发 SOS 测试指令`)
+}
+const onViewCamera = () => {
+  if (!focusPillar.value) return
+  ElMessage.success(`正在调取 ${focusPillar.value.id} 现场摄像头画面`)
+}
 </script>
 
 <style scoped lang="scss">

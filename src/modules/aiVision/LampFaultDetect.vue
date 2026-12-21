@@ -176,9 +176,9 @@
           </template>
         </el-table-column>
         <el-table-column label="操作" width="120" fixed="right">
-          <template #default>
+          <template #default="{ row }">
             <el-button type="primary" link size="small" @click="onDispatchFault(row)">派单</el-button>
-            <el-button link size="small">详情</el-button>
+            <el-button link size="small" @click="onDetailFault(row)">详情</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -188,7 +188,7 @@
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Sunny, Monitor, Warning, Tickets, ReadingLamp, Coin, Bell, TrendCharts } from '@element-plus/icons-vue'
 
 const kpis = [
@@ -272,6 +272,14 @@ onUnmounted(() => { if (simTimer) clearInterval(simTimer) })
 
 /* ---- 按钮 stub ---- */
 function onDispatchFault(row) { ElMessage.success('已派单：' + row.pole + ' / ' + row.lampId) }
+function onDetailFault(row) {
+  if (!row) return
+  ElMessageBox.alert(
+    `灯杆：${row.pole}\n灯具编号：${row.lampId}\n故障类型：${row.type || '-'}\n当前亮度：${row.cur} lm / 基准 ${row.base} lm\n偏差：${row.diff}\n检测时间：${row.time}\n状态：${row.status || '-'}${row.ticket ? ' · ' + row.ticket : ''}`,
+    '灯具故障详情',
+    { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <style lang="scss" scoped>

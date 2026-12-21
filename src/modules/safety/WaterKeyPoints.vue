@@ -204,7 +204,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Watermelon, MapLocation, Warning, Connection, Switch, AlarmClock, Plus, Download, CircleCheck, CircleClose, Grid } from "@element-plus/icons-vue"
 
 const typeFilter = ref('')
@@ -245,6 +245,28 @@ const filteredPoints = computed(() => typeFilter.value
   ? pointList.value.filter(p => p.type === typeFilter.value)
   : pointList.value)
 function onExportWater() { ElMessage.success('积水监测点清单已导出') }
+function onAddPoint() {
+  const n = pointList.value.length + 1
+  pointList.value.push({
+    id: 'WP-' + String(n).padStart(3, '0'),
+    name: '新增浸水点位（待完善）',
+    type: typeFilter.value || '低洼',
+    district: '岳麓区',
+    isCritical: false,
+    fence: true,
+    linkLeak: false,
+    linkPower: false
+  })
+  ElMessage.success('已新增浸水监测点位')
+}
+function onDetail(row) {
+  if (!row) return
+  ElMessageBox.alert(
+    `点位编号：${row.id}\n点位名称：${row.name}\n点位类型：${row.type} · ${row.district}\n是否关键点位：${row.isCritical ? '是' : '否'}\n地理围栏：${row.fence ? '已配置' : '未配置'}\n联动漏电：${row.linkLeak ? '已联动' : '未联动'}\n联动断电：${row.linkPower ? '已联动' : '未联动'}`,
+    '浸水点位详情',
+    { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <style scoped lang="scss">

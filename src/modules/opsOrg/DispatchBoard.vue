@@ -89,6 +89,7 @@
                 </div>
                 <el-button type="primary" size="small" @click="doDispatch(t, rec.staff)">立即派单</el-button>
               </div>
+              <div v-if="!recommendStaff(t, 3).length" class="rec-empty">暂无满足资质 / 负载要求的推荐人员</div>
             </template>
           </div>
         </div>
@@ -195,7 +196,7 @@
         </div>
       </div>
       <template #footer>
-        <el-button @click="confirmVisible = false">取消</el-button>
+        <el-button v-if="dispatchResult?.ok" @click="confirmVisible = false">取消</el-button>
         <el-button v-if="!dispatchResult?.ok" type="danger" @click="confirmVisible = false">关闭</el-button>
         <el-button v-else type="primary" @click="finalizeDispatch">确认派单</el-button>
       </template>
@@ -207,7 +208,7 @@
 // 智光云枢 · 运维组织 · DispatchBoard
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { staff, tickets, recommendStaff, dispatchTicket, gpsToSvg } from '@/shared/stores/opsOrgStore.js'
+import { staff, tickets, recommendStaff, validateDispatch, dispatchTicket, gpsToSvg } from '@/shared/stores/opsOrgStore.js'
 
 const viewMode = ref('grid')
 const poolFilter = ref('pending')
@@ -252,22 +253,25 @@ const onDrop = (e, s) => {
   if (!ticket) { ElMessage.warning('工单已被派走'); return }
   pendingTicket.value = ticket
   pendingStaff.value = s
-  dispatchResult.value = null
+  // 仅预览校验结果，真正派单在用户点击「确认派单」时执行
+  dispatchResult.value = validateDispatch(ticket, s)
   confirmVisible.value = true
-  // 预览结果
-  dispatchResult.value = dispatchTicket(ticket, s)
-  // 恢复：因为 dispatchTicket 是直接修改 store，我们需要在这里重新模拟
 }
 
 const doDispatch = (ticket, s) => {
   pendingTicket.value = ticket
   pendingStaff.value = s
-  dispatchResult.value = dispatchTicket(ticket, s)
+  dispatchResult.value = validateDispatch(ticket, s)
   confirmVisible.value = true
 }
 
 const finalizeDispatch = () => {
-  // dispatchTicket 已在 doDispatch/onDrop 中执行过
+  if (!pendingTicket.value || !pendingStaff.value) return
+  const res = dispatchTicket(pendingTicket.value, pendingStaff.value)
+  if (!res.ok) {
+    dispatchResult.value = res
+    return
+  }
   confirmVisible.value = false
   selectedIds.value = selectedIds.value.filter(id => id !== pendingTicket.value.id)
   ElMessage.success(`已派给 ${pendingStaff.value.name}`)
@@ -336,6 +340,7 @@ const statusDotClass = (s) => `status-dot--${s}`
   &__sub { font-size: 11px; color: var(--zg-ink-tertiary); margin-top: 2px; }
   &__score { text-align: center; min-width: 70px; strong { display: block; font-size: 18px; color: var(--zg-brand-primary); font-variant-numeric: tabular-nums; } span { font-size: 10px; color: var(--zg-ink-tertiary); } }
 }
+.rec-empty { padding: 10px 12px; font-size: 12px; color: var(--zg-ink-tertiary); background: rgba(255,255,255,.7); border-radius: var(--zg-radius-sm); }
 
 .staff-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .staff-card {

@@ -101,8 +101,8 @@
               </el-table-column>
               <el-table-column label="操作" width="120" align="center" fixed="right">
                 <template #default="{ row }">
-                  <el-button link type="primary" size="small" @click="onEditRule(rule)">编辑</el-button>
-                  <el-button link type="danger" size="small">删除</el-button>
+                  <el-button link type="primary" size="small" @click="onEditRule(row)">编辑</el-button>
+                  <el-button link type="danger" size="small" @click="onDeleteRule(row)">删除</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -190,8 +190,8 @@
               </el-table-column>
               <el-table-column label="操作" width="120" align="center" fixed="right">
                 <template #default="{ row }">
-                  <el-button link type="primary" size="small" @click="onEditRule(rule)">编辑</el-button>
-                  <el-button link type="danger" size="small">删除</el-button>
+                  <el-button link type="primary" size="small" @click="onEditRule(row)">编辑</el-button>
+                  <el-button link type="danger" size="small" @click="onDeleteRule(row)">删除</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -204,6 +204,7 @@
 
 <script setup>
 import { ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Setting, Plus } from "@element-plus/icons-vue"
 
 const activeTab = ref('ops')
@@ -269,6 +270,50 @@ const opsLevelTag = (code) => {
 const techLevelTag = (code) => {
   const m = { 'TECH-P0': 'danger', 'TECH-P1': 'warning', 'TECH-P2': 'success', 'TECH-P3': 'info', 'TECH-A0': 'danger', 'TECH-M0': 'danger', 'TECH-E1': 'success', '紧急': 'danger', '重要': 'warning', '一般': 'success', '低': 'info' }
   return m[code] || ''
+}
+
+// 新增规则（按当前 Tab 归属 OPS / TECH 口径）
+function onAddRule(kind) {
+  const isOps = activeTab.value === 'ops'
+  if (isOps) {
+    const n = opsRules.value.length + 1
+    opsRules.value.push({
+      code: `OPS-NEW${n}`, name: `OPS 新规则 ${n}`, enabled: true, action: '待配置', ticketType: '常规运维工单',
+      channel: ['企业微信'], notifyLeaders: [], enableUpgrade: false, upgradeMinutes: 0,
+      condition: { scale: '单点故障', scope: '待配置', safetyType: '设备安全' }
+    })
+  } else {
+    const n = techRules.value.length + 1
+    techRules.value.push({
+      code: `TECH-NEW${n}`, name: `TECH 新规则 ${n}`, enabled: true, action: '待配置', ticketType: '系统日志',
+      channel: ['HTTP/POST'], notifyLeaders: [], enableUpgrade: false, upgradeMinutes: 0,
+      condition: { eventType: '待配置', pushLevel: '一般', receiver: '待配置' }
+    })
+  }
+  ElMessage.success('已新增规则')
+}
+
+// 编辑规则（修改级别名称）
+function onEditRule(rule) {
+  if (!rule) return
+  ElMessageBox.prompt('请输入级别名称', '编辑规则', {
+    inputValue: rule.name,
+    inputValidator: (v) => (v && v.trim() ? true : '名称不能为空')
+  }).then(({ value }) => {
+    rule.name = value.trim()
+    ElMessage.success('规则已更新')
+  }).catch(() => {})
+}
+// 删除规则（按当前 Tab 所属口径移除）
+function onDeleteRule(row) {
+  if (!row) return
+  ElMessageBox.confirm(`确认删除规则「${row.name}」？`, '删除规则', { type: 'warning' })
+    .then(() => {
+      const list = activeTab.value === 'ops' ? opsRules : techRules
+      const idx = list.value.indexOf(row)
+      if (idx >= 0) list.value.splice(idx, 1)
+      ElMessage.success('规则已删除')
+    }).catch(() => {})
 }
 </script>
 

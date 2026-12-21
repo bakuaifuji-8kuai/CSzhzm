@@ -113,7 +113,7 @@
       <div class="zg-leakmon__panel">
         <div class="zg-leakmon__panel-head">
           <strong>⚖️ 回路电流比对面板</strong>
-          <el-button size="small" :icon="Refresh">刷新</el-button>
+          <el-button size="small" :icon="Refresh" @click="onRefreshLeak">刷新</el-button>
         </div>
         <el-table :data="loopCompare" stripe size="default" style="width: 100%" height="280">
           <el-table-column prop="loopId" label="回路ID" width="100">
@@ -197,8 +197,8 @@
         </el-table-column>
         <el-table-column label="操作" width="140" align="center">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
-            <el-button link type="primary" size="small">确认</el-button>
+            <el-button link type="primary" size="small" @click="onDetailAlarm(row)">详情</el-button>
+            <el-button link type="primary" size="small" @click="onConfirmAlarm(row)">确认</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -208,7 +208,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Warning, Cpu, Connection, Refresh, Download, CircleCheck, CircleClose } from "@element-plus/icons-vue"
 
 const alarmFilter = ref('')
@@ -249,6 +249,19 @@ const filteredAlarms = computed(() => alarmFilter.value
   ? alarmList.value.filter(a => a.level === alarmFilter.value)
   : alarmList.value)
 function onExportLeak() { ElMessage.success('漏电监测数据已导出') }
+function onRefreshLeak() { ElMessage.success(`漏电监测数据已刷新（${new Date().toLocaleTimeString('zh-CN', { hour12: false })}）`) }
+function onDetailAlarm(row) {
+  if (!row) return
+  ElMessageBox.alert(
+    `告警时间：${row.time}\n设备编号：${row.deviceId}\n位置：${row.location}\n上报方式：${row.method}\n漏电电流：${row.current}mA\n告警等级：${row.level}\n联动断电：${row.powerOff ? '已执行' : '未执行'}`,
+    '漏电告警详情',
+    { confirmButtonText: '关闭' }
+  )
+}
+function onConfirmAlarm(row) {
+  if (!row) return
+  ElMessage.success(`已确认漏电告警：${row.deviceId}（${row.level}）`)
+}
 </script>
 
 <style scoped lang="scss">

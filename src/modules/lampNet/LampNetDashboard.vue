@@ -16,7 +16,7 @@
       </div>
       <div class="zg-lh__headcta">
         <el-select v-model="project" size="default" style="width: 168px" @change="onProjectChange">
-          <el-option label="爱克股份产业园" value="爱克股份产业园" />
+          <el-option label="力唯中天股份产业园" value="力唯中天股份产业园" />
           <el-option label="智慧路灯项目" value="智慧路灯项目" />
         </el-select>
         <el-button :icon="Refresh" @click="refresh">刷新</el-button>
@@ -139,7 +139,7 @@ import { lampRows, poleRows } from '@/shared/stores/lightingAssetStore'
 
 use([CanvasRenderer, BarChart, LineChart, PieChart, GridComponent, TooltipComponent, LegendComponent])
 
-const project = ref('爱克股份产业园')
+const project = ref('力唯中天股份产业园')
 const switchTime = ref({ open: '18:51', close: '05:47' })
 
 const deviceOverview = computed(() => {

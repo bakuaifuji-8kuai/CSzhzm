@@ -69,7 +69,6 @@ export default {
         toolbar: ['新增', '批量导入', '批量导出', '删除'],
         filters: [filter('kw', '编号或名称', 'input', null, { placeholder: '请输入编号或名称' })],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('code', '设备编号', { width: 150 }),
           col('name', '设备名称', { width: 160 }),
           col('temp', '温度(℃)', { width: 90 }),
@@ -107,7 +106,6 @@ export default {
         toolbar: ['新增', '批量导入'],
         filters: [filter('cabinet', '所属配电柜', 'select', ['云梦1', 'thomas_集控_v2.6.2', '测试128-1', '测试128M', '展厅配电柜', '园区道路照明001'], { placeholder: '请选择配电柜' }), filter('kw', '线路名称', 'input', null, { placeholder: '请输入线路名称或编号' })],
         columns: [
-          col('idx', 'No', { width: 60, seq: true }),
           col('lineName', '线路名称', { width: 160 }),
           col('lineCode', '线路编号', { width: 120 }),
           col('lampCount', '关联灯控数', { width: 110 })
@@ -145,7 +143,6 @@ export default {
           filter('kw', '关键字', 'input', null, { placeholder: '请输入关键字查询' })
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 150 }),
           col('devName', '设备名称', { width: 130 }),
           col('mac', 'MAC地址', { width: 150 }),
@@ -185,7 +182,6 @@ export default {
           filter('kw', '回路/模块名称', 'input', null, { placeholder: '请输入回路/模块名称' })
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('devName', '设备名称', { width: 130 }),
           col('loopName', '回路名称', { width: 160 }),
           col('moduleName', '模块名称', { width: 140 }),
@@ -220,7 +216,6 @@ export default {
         pageSize: 10,
         filters: [filter('devName', '集控名称', 'input', null, { placeholder: '请输入集控名称' }), filter('status', '模块状态', 'select', ['正常', '异常', '离线', '在线'])],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('devName', '设备名称', { width: 130, sortable: true }),
           col('moduleType', '模块类型', { width: 140 }),
           col('moduleName', '模块名称', { width: 120 }),
@@ -256,7 +251,6 @@ export default {
         toolbar: ['新增', '光感策略', '删除'],
         filters: [filter('kw', '场景名称', 'input', null, { placeholder: '请输入场景名称' })],
         columns: [
-          col('idx', 'No', { width: 60, seq: true }),
           col('sceneName', '场景名称', { width: 160 }),
           col('policyType', '策略类型', { width: 100 }),
           col('startDate', '开始日期', { width: 120 }),
@@ -284,7 +278,6 @@ export default {
         headerActions: ['刷新'],
         filters: [filter('kw', '场景名称', 'input', null, { placeholder: '请输入场景名称' })],
         columns: [
-          col('idx', 'No', { width: 60, seq: true }),
           col('sceneName', '场景名称', { width: 160 }),
           col('operator', '下发人员', { width: 110 }),
           col('sentAt', '下发时间', { width: 165, time: true })
@@ -315,7 +308,6 @@ export default {
         toolbar: ['新增', '删除'],
         filters: [filter('kw', '分组名称查询', 'input', null, { placeholder: '请输入分组名称查询' })],
         columns: [
-          col('idx', 'No', { width: 60, seq: true }),
           col('groupName', '分组名称', { width: 160 }),
           col('loopCount', '关联设备数', { width: 100 }),
           col('creator', '创建人', { width: 100 }),
@@ -341,12 +333,11 @@ export default {
         icon: 'Link',
         toolbar: ['新增', '删除'],
         filters: [filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号' })],
-        views: [
+        tabs: [
           {
             name: '灯控绑定',
             columns: [
-              col('idx', 'No', { width: 60, seq: true }),
-              col('ctrlName', '集控名称', { pool: 'controllers' }),
+                  col('ctrlName', '集控名称', { pool: 'controllers' }),
               col('ctrlCode', '集控编号', { width: 120 }),
               col('lampCount', '关联灯控数', { width: 100 })
             ],
@@ -365,8 +356,7 @@ export default {
           {
             name: '组播分组',
             columns: [
-              col('idx', 'No', { width: 60, seq: true }),
-              col('groupName', '组播分组名称'),
+                  col('groupName', '组播分组名称'),
               col('memberCount', '成员数'),
               col('remark', '备注')
             ],
@@ -390,7 +380,6 @@ export default {
         headerActions: ['地图'],
         filters: [filter('kw', '名称查询', 'input', null, { placeholder: '请输入名称进行查询' })],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('poleName', '灯杆名称', { width: 160, sortable: true }),
           col('poleCode', '灯杆编号', { width: 120, sortable: true }),
           col('spec', '规格(米)', { width: 80 }),
@@ -430,7 +419,6 @@ export default {
           filter('kw', 'IMEI号或名称', 'input', null, { placeholder: '请输入IMEI号或名称' })
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 150 }),
           col('imei', 'IMEI号', { width: 160 }),
           col('ctrlName', '灯控名称', { width: 150 }),
@@ -471,7 +459,6 @@ export default {
           filter('kw', 'IMEI号或名称', 'input', null, { placeholder: '请输入IMEI号或名称' })
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 120 }),
           col('imei', 'IMEI号', { width: 140, sortable: true }),
           col('lampName', '灯具名称', { width: 140, sortable: true }),
@@ -505,7 +492,6 @@ export default {
           NET_FILTER
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 140 }),
           col('devCode', '设备编号', { width: 150, sortable: true }),
           col('devName', '设备名称', { width: 140, sortable: true }),
@@ -542,7 +528,6 @@ export default {
           NET_FILTER
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 140 }),
           col('devCode', '设备编号', { width: 180, sortable: true }),
           col('devName', '设备名称', { width: 140, sortable: true }),
@@ -586,7 +571,6 @@ export default {
           NET_FILTER
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 120 }),
           col('conn', '连接方式', { width: 110 }),
           col('devCode', '设备编号', { width: 160, sortable: true }),
@@ -621,7 +605,6 @@ export default {
           NET_FILTER
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 130 }),
           col('conn', '连接方式', { width: 110 }),
           col('devCode', '设备编号', { width: 160, sortable: true }),
@@ -658,7 +641,6 @@ export default {
           NET_FILTER
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 120 }),
           col('conn', '连接方式', { width: 110 }),
           col('devCode', '设备编号', { width: 160, sortable: true }),
@@ -695,7 +677,6 @@ export default {
           NET_FILTER
         ],
         columns: [
-          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 120 }),
           col('conn', '连接方式', { width: 110 }),
           col('devCode', '设备编号', { width: 160, sortable: true }),
@@ -881,7 +862,7 @@ export default {
         form: [
           field('groupType', '分组类型', 'select', true, ['灯具分组', '灯杆分组']),
           field('groupName', '分组名称', 'input', true),
-          field('layer', '所属层级', 'select', true, ['爱克股份产业园', '园区地面', '1栋', '4栋']),
+          field('layer', '所属层级', 'select', true, ['力唯中天股份产业园', '园区地面', '1栋', '4栋']),
           field('deviceCount', '关联设备数', 'number'),
           field('remark', '备注信息', 'textarea')
         ],
@@ -949,7 +930,7 @@ export default {
             actions: ['发布', '暂停', '详情', '删除'],
             form: [
               field('title', '发布标题', 'input', true),
-              field('screen', '发布屏幕', 'select', true, ['爱克产业园东门信息屏', '爱克产业园1栋大堂屏', '爱克产业园园区道路屏01', '园区道路屏02', '智慧路灯项目示范屏']),
+              field('screen', '发布屏幕', 'select', true, ['力唯中天产业园东门信息屏', '力唯中天产业园1栋大堂屏', '力唯中天产业园园区道路屏01', '园区道路屏02', '智慧路灯项目示范屏']),
               field('contentType', '内容类型', 'select', true, ['文本', '图片', '视频', '字幕']),
               field('startTime', '开始时间', 'datetime', true),
               field('endTime', '结束时间', 'datetime', true),
@@ -957,9 +938,9 @@ export default {
               field('content', '内容摘要', 'textarea')
             ],
             rows: [
-              { taskNo: 'PUB-20260528-001', title: '园区安全宣传片轮播', screen: '爱克产业园东门信息屏', contentType: '视频', startTime: '2026-05-28 08:00:00', endTime: '2026-05-31 22:00:00', operator: '路灯项目', status: '发布中' },
-              { taskNo: 'PUB-20260527-003', title: '端午节园区温馨提示', screen: '爱克产业园1栋大堂屏', contentType: '文本', startTime: '2026-05-27 09:00:00', endTime: '2026-06-02 20:00:00', operator: 'admin', status: '发布中' },
-              { taskNo: 'PUB-20260526-002', title: '园区照明节能宣传海报', screen: '爱克产业园园区道路屏01', contentType: '图片', startTime: '2026-05-26 18:00:00', endTime: '2026-06-10 22:00:00', operator: '路灯项目', status: '已完成' },
+              { taskNo: 'PUB-20260528-001', title: '园区安全宣传片轮播', screen: '力唯中天产业园东门信息屏', contentType: '视频', startTime: '2026-05-28 08:00:00', endTime: '2026-05-31 22:00:00', operator: '路灯项目', status: '发布中' },
+              { taskNo: 'PUB-20260527-003', title: '端午节园区温馨提示', screen: '力唯中天产业园1栋大堂屏', contentType: '文本', startTime: '2026-05-27 09:00:00', endTime: '2026-06-02 20:00:00', operator: 'admin', status: '发布中' },
+              { taskNo: 'PUB-20260526-002', title: '园区照明节能宣传海报', screen: '力唯中天产业园园区道路屏01', contentType: '图片', startTime: '2026-05-26 18:00:00', endTime: '2026-06-10 22:00:00', operator: '路灯项目', status: '已完成' },
               { taskNo: 'PUB-20260525-001', title: '暴雨天气出行提醒', screen: '智慧路灯项目示范屏', contentType: '字幕', startTime: '2026-05-25 14:00:00', endTime: '2026-05-25 22:00:00', operator: 'admin', status: '已暂停' },
               { taskNo: 'PUB-20260524-004', title: '园区招商信息发布', screen: '园区道路屏02', contentType: '图片', startTime: '2026-05-24 08:00:00', endTime: '2026-05-30 20:00:00', operator: '路灯项目', status: '待发布' }
             ]
@@ -981,9 +962,9 @@ export default {
             ],
             actions: ['详情'],
             rows: [
-              { taskNo: 'PUB-20260528-001', title: '园区安全宣传片轮播', screen: '爱克产业园东门信息屏', sentAt: '2026-05-28 08:00:02', operator: '路灯项目', result: '成功' },
-              { taskNo: 'PUB-20260527-003', title: '端午节园区温馨提示', screen: '爱克产业园1栋大堂屏', sentAt: '2026-05-27 09:00:01', operator: 'admin', result: '成功' },
-              { taskNo: 'PUB-20260526-002', title: '园区照明节能宣传海报', screen: '爱克产业园园区道路屏01', sentAt: '2026-05-26 18:00:03', operator: '路灯项目', result: '成功' },
+              { taskNo: 'PUB-20260528-001', title: '园区安全宣传片轮播', screen: '力唯中天产业园东门信息屏', sentAt: '2026-05-28 08:00:02', operator: '路灯项目', result: '成功' },
+              { taskNo: 'PUB-20260527-003', title: '端午节园区温馨提示', screen: '力唯中天产业园1栋大堂屏', sentAt: '2026-05-27 09:00:01', operator: 'admin', result: '成功' },
+              { taskNo: 'PUB-20260526-002', title: '园区照明节能宣传海报', screen: '力唯中天产业园园区道路屏01', sentAt: '2026-05-26 18:00:03', operator: '路灯项目', result: '成功' },
               { taskNo: 'PUB-20260525-001', title: '暴雨天气出行提醒', screen: '智慧路灯项目示范屏', sentAt: '2026-05-25 14:00:05', operator: 'admin', result: '失败' }
             ]
           },
@@ -1047,9 +1028,9 @@ export default {
           field('brightness', '亮度(%)', 'number', false, null, { min: 0, max: 100 })
         ],
         rows: [
-          { screenName: '爱克产业园东门信息屏', location: '爱克产业园东门入口', resolution: '1920x1080', brightness: 80, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:15:00' },
-          { screenName: '爱克产业园1栋大堂屏', location: '爱克产业园1栋大堂', resolution: '1280x720', brightness: 70, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:15:02' },
-          { screenName: '爱克产业园园区道路屏01', location: '园区道路主入口', resolution: '1920x1080', brightness: 85, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:14:58' },
+          { screenName: '力唯中天产业园东门信息屏', location: '力唯中天产业园东门入口', resolution: '1920x1080', brightness: 80, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:15:00' },
+          { screenName: '力唯中天产业园1栋大堂屏', location: '力唯中天产业园1栋大堂', resolution: '1280x720', brightness: 70, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:15:02' },
+          { screenName: '力唯中天产业园园区道路屏01', location: '园区道路主入口', resolution: '1920x1080', brightness: 85, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:14:58' },
           { screenName: '园区道路屏02', location: '园区道路次入口', resolution: '1280x720', brightness: 75, net: '离线', runStatus: '关', lastOnline: '2026-05-27 21:40:11' },
           { screenName: '智慧路灯项目示范屏', location: '智慧路灯项目示范路段', resolution: '1024x256', brightness: 90, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:15:05' }
         ]
@@ -1178,7 +1159,7 @@ export default {
           field('intro', '简介', 'textarea')
         ],
         rows: [
-          { level: '爱克股份产业园/1栋/路灯展厅', tunnelName: '展厅隧道', length: 100 },
+          { level: '力唯中天股份产业园/1栋/路灯展厅', tunnelName: '展厅隧道', length: 100 },
           { level: '长沙市天心区', tunnelName: '湘府路隧道', length: 860 },
           { level: '长沙市开福区', tunnelName: '营盘路隧道', length: 1420 },
           { level: '长沙市雨花区', tunnelName: '浏阳河隧道', length: 1280 }
@@ -1320,7 +1301,7 @@ export default {
         filters: [filter('protocol', '接入协议', 'select', ['MQTT', 'CoAP', 'NB-IoT', 'PLC', 'Modbus-TCP']), filter('net', '连接状态', 'select', ['在线', '离线', '已鉴权']), filter('kw', '终端编号或名称', 'input', null, { placeholder: '请输入终端编号或名称' })],
         columns: [col('terminalNo', '终端编号', { width: 140 }), col('terminalName', '终端名称'), col('type', '终端类型'), col('protocol', '接入协议'), col('vendor', '厂商', { pool: 'vendors' }), col('net', '连接状态'), col('connectedAt', '接入时间', { width: 160, time: true }), col('lastHeartbeat', '最后心跳', { width: 160, time: true })],
         actions: ['详情', '鉴权', '断开', '删除'],
-        form: [field('terminalNo', '终端编号', 'input', true), field('terminalName', '终端名称', 'input', true), field('type', '终端类型', 'select', true, ['单灯控制器', '集中控制器', '智能配电柜', '环境传感器', '摄像设备']), field('protocol', '接入协议', 'select', true, ['MQTT', 'CoAP', 'NB-IoT', 'PLC', 'Modbus-TCP']), field('vendor', '所属厂商', 'select', false, ['爱克股份', '湖南华灯电气', '长沙智光科技', '华为数字能源']), field('imei', 'IMEI/序列号', 'input'), field('remark', '备注', 'textarea')],
+        form: [field('terminalNo', '终端编号', 'input', true), field('terminalName', '终端名称', 'input', true), field('type', '终端类型', 'select', true, ['单灯控制器', '集中控制器', '智能配电柜', '环境传感器', '摄像设备']), field('protocol', '接入协议', 'select', true, ['MQTT', 'CoAP', 'NB-IoT', 'PLC', 'Modbus-TCP']), field('vendor', '所属厂商', 'select', false, ['力唯中天股份', '湖南华灯电气', '长沙智光科技', '华为数字能源']), field('imei', 'IMEI/序列号', 'input'), field('remark', '备注', 'textarea')],
         stats: [stat('已接入终端', '251,860', '台', 'primary', '覆盖 5 类终端'), stat('在线连接数', '248,420', '', 'success', '在线率 98.63%'), stat('待鉴权', '12', '台', 'warning', '需管理员审核'), stat('异常离线', '86', '台', 'danger', '超过 30 分钟未心跳')]
       }),
       leaf('协议适配与统一设备模型', '/control/access/protocols', {
@@ -1379,7 +1360,7 @@ export default {
         desc: '不同厂商、型号终端与平台协议/物模型的兼容性测试用例与结果管理',
         icon: 'Finished',
         toolbar: ['新增测试', '批量导出'],
-        filters: [filter('vendor', '厂商', 'select', ['爱克股份', '湖南华灯电气', '长沙智光科技', '华为数字能源']), filter('result', '测试结果', 'select', ['通过', '不通过', '待测试'])],
+        filters: [filter('vendor', '厂商', 'select', ['力唯中天股份', '湖南华灯电气', '长沙智光科技', '华为数字能源']), filter('result', '测试结果', 'select', ['通过', '不通过', '待测试'])],
         columns: [col('caseNo', '用例编号'), col('vendor', '厂商', { pool: 'vendors' }), col('model', '设备型号'), col('protocol', '协议类型'), col('testItem', '测试项'), col('result', '测试结果'), col('tester', '测试人'), col('testAt', '测试时间', { width: 160, time: true })],
         actions: ['详情', '执行测试', '导出报告'],
         stats: [stat('兼容性用例', '128', '条', 'primary', '覆盖 8 家厂商 32 个型号'), stat('通过', '121', '条', 'success', '通过率 94.5%'), stat('不通过', '5', '条', 'danger', '已提交适配整改'), stat('待测试', '2', '条', 'warning', '本周计划完成')]

@@ -76,7 +76,7 @@
         <el-button type="danger" size="default" :icon="Refresh" @click="retryPush" :disabled="failCount === 0">
           重新推送失败报文 ({{ failCount }})
         </el-button>
-        <el-button :icon="Download">导出</el-button>
+        <el-button :icon="Download" @click="onExportHotline">导出</el-button>
       </div>
     </div>
 
@@ -129,8 +129,8 @@
         </el-table-column>
         <el-table-column label="操作" width="140" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
-            <el-button link type="primary" size="small" v-if="row.replyStatus === '待回单'">回单</el-button>
+            <el-button link type="primary" size="small" @click="onDetailHotline(row)">详情</el-button>
+            <el-button link type="primary" size="small" v-if="row.replyStatus === '待回单'" @click="onReplyHotline(row)">回单</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -149,7 +149,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { PhoneFilled, Message, Clock, Setting, CircleCheck, Refresh, Download } from "@element-plus/icons-vue"
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const statusFilter = ref('')
 const replyFilter = ref('')
@@ -196,6 +196,20 @@ const statusTag = (s) => {
 
 const retryPush = () => {
   ElMessage.success('已触发 7 条回单失败报文的重新推送')
+}
+const onExportHotline = () => { ElMessage.success(`12345 回单台账已导出（${filteredList.value.length} 条）`) }
+const onDetailHotline = (row) => {
+  if (!row) return
+  ElMessageBox.alert(
+    `12345 原始编号：${row.sourceId}\n工单类型：${row.ticketType}\n上报内容：${row.content}\n市民电话：${row.callerPhone}\n位置：${row.location}\n推送时间：${row.pushTime}\n平台工单ID：${row.platformId || '—'}\n处理状态：${row.handleStatus}\n回单状态：${row.replyStatus}`,
+    '12345 工单详情', { confirmButtonText: '关闭' }
+  )
+}
+const onReplyHotline = (row) => {
+  if (!row) return
+  ElMessageBox.confirm(`确认对 ${row.sourceId} 执行回单操作？`, '回单确认', { type: 'warning' })
+    .then(() => { row.replyStatus = '已回单'; ElMessage.success('回单成功') })
+    .catch(() => {})
 }
 </script>
 

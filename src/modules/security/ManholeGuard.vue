@@ -242,6 +242,18 @@ const dispatchTicket = (m) => {
   ElMessage.success(`已为 ${m.id} 派发告警工单`)
   detailVisible.value = false
 }
+// 新增井盖监测点
+const onAddManhole = () => {
+  const n = manholeList.value.length + 1
+  const id = 'MH-' + String(n).padStart(3, '0')
+  manholeList.value.push({
+    id, location: '先导路 · 新增监测点', status: 'online', alert: false,
+    tilt: 0, vibration: 0, waterLevel: 0, battery: 100,
+    lastInspect: new Date().toISOString().slice(0, 10), lastOnline: '-',
+    lat: '34.230', lng: '12.540', mapX: 200 + n * 8, mapY: 150 + n * 4, logs: []
+  })
+  ElMessage.success(`已新增井盖监测点 ${id}`)
+}
 </script>
 
 <style scoped lang="scss">

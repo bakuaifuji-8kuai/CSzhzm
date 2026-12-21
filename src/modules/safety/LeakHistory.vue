@@ -52,8 +52,8 @@
       </div>
       <div class="zg-filterband__actions">
         <el-button type="primary" :icon="Search" @click="onQuery">查询</el-button>
-        <el-button :icon="Refresh">重置</el-button>
-        <el-button :icon="Download">导出 Excel</el-button>
+        <el-button :icon="Refresh" @click="onResetQuery">重置</el-button>
+        <el-button :icon="Download" @click="onExportHistory">导出 Excel</el-button>
       </div>
     </div>
 
@@ -138,8 +138,8 @@
         </el-table-column>
         <el-table-column label="操作" width="160" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small">详情</el-button>
-            <el-button link type="primary" size="small" v-if="!row.handled">转工单</el-button>
+            <el-button link type="primary" size="small" @click="onDetailHistory(row)">详情</el-button>
+            <el-button link type="primary" size="small" v-if="!row.handled" @click="onToTicket(row)">转工单</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -158,7 +158,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Clock, Search, Refresh, Download, Warning, Connection, CircleCheck, CircleClose } from "@element-plus/icons-vue"
 
 const dateRange = ref([])
@@ -206,6 +206,27 @@ const handledRate = computed(() => {
   return Math.round(filteredList.value.filter(i => i.handled).length / total * 100)
 })
 function onQuery() { ElMessage.success('漏电历史查询已应用筛选条件') }
+function onResetQuery() {
+  dateRange.value = []
+  deviceFilter.value = ''
+  loopFilter.value = ''
+  levelFilter.value = ''
+  ElMessage.success('筛选条件已重置')
+}
+function onExportHistory() { ElMessage.success(`已导出漏电历史记录（${filteredList.value.length} 条）`) }
+function onDetailHistory(row) {
+  if (!row) return
+  ElMessageBox.alert(
+    `告警时间：${row.alarmTime}\n设备编号：${row.deviceId}\n检测方式：${row.detectMethod}\n漏电电流：${row.currentValue}mA（阈值 ${row.threshold}mA）\n告警等级：${row.alarmLevel}\n联动断电：${row.powerOff ? '已执行' : '未执行'}\n处理状态：${row.handled ? '已处理' : '未处理'}`,
+    '漏电历史详情',
+    { confirmButtonText: '关闭' }
+  )
+}
+function onToTicket(row) {
+  if (!row) return
+  row.handled = true
+  ElMessage.success(`已为 ${row.deviceId} 生成漏电排查工单`)
+}
 </script>
 
 <style scoped lang="scss">

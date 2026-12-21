@@ -4,6 +4,22 @@
  */
 import { reactive, computed, ref } from 'vue'
 
+// ============ 资质定义（页面展示名 ↔ staff.certs 键名） ============
+const CERT_KEY_MAP = {
+  '登高证': 'dengao',
+  '电工证': 'dengong',
+  '380V操作证': 'xianjin',
+  '有限空间作业证': 'youxianspace',
+  '焊工证': 'hg'
+}
+const CERT_DEFS = [
+  { key: 'dengao', label: '登高证' },
+  { key: 'dengong', label: '电工证' },
+  { key: 'xianjin', label: '380V操作证' },
+  { key: 'youxianspace', label: '有限空间作业证' },
+  { key: 'hg', label: '焊工证' }
+]
+
 // ============ 真实 GPS 工具 ============
 export function calcDistance(a, b) {
   const R = 6371000
@@ -277,27 +293,35 @@ export function calcStaffPerformance(staffId) {
 
 // ============ 派工单（公共方法） ============
 /**
- * 执行派单：把 ticket 派给 staff
- * 返回 { ok, reason? }
+ * 派单前置校验（只校验、不修改任何状态）
+ * 校验项：人员负载上限（3）、所需资质是否有效
+ * @returns {{ ok: boolean, reason?: string }}
  */
-export function dispatchTicket(ticket, s) {
-  // 1) 资质校验
+export function validateDispatch(ticket, s) {
+  if (!ticket || !s) return { ok: false, reason: '工单或人员信息缺失' }
+  if ((s.load || 0) >= 3) {
+    return { ok: false, reason: `${s.name} 当前负载已满（3/3），暂不可派单` }
+  }
   if (ticket.certNeeded) {
-    const certMap = {
-      '登高证': 'dengao',
-      '电工证': 'dengong',
-      '380V操作证': 'xianjin',
-      '有限空间作业证': 'youxianspace',
-      '焊工证': 'hg'
-    }
-    const key = certMap[ticket.certNeeded]
+    const key = CERT_KEY_MAP[ticket.certNeeded]
     if (key) {
-      const c = s.certs[key]
-      if (!c || !c.valid) {
+      const info = getCertInfo(s, key)
+      if (!info || info.status === 'none' || info.status === 'expired') {
         return { ok: false, reason: `${s.name} 的${ticket.certNeeded}已过期或未持，禁止派此类工单` }
       }
     }
   }
+  return { ok: true }
+}
+
+/**
+ * 执行派单：把 ticket 派给 staff
+ * 返回 { ok, reason? }
+ */
+export function dispatchTicket(ticket, s) {
+  // 1) 前置校验（负载 + 资质）
+  const check = validateDispatch(ticket, s)
+  if (!check.ok) return check
 
   // 2) 更新工单状态
   ticket.status = 'assigned'
@@ -364,21 +388,86 @@ export function stopSimulation() {
 }
 
 // ============ v3 扩展：获取资质信息 ============
+// 返回统一结构：{ key, label, status: 'ok' | '30d' | 'expired' | 'none', days, expiry, certNo, valid }
+// 供 OrgChart / CertCenter / PersonDetail 等页面直接使用（含未持证书的 none 项）
+function certStatusOf(entry) {
+  if (!entry) return { status: 'none', days: null }
+  const expiry = entry.expiry || null
+  if (!expiry) return { status: entry.valid === false ? 'expired' : 'ok', days: null }
+  const ts = new Date(expiry + 'T23:59:59').getTime()
+  const days = Math.ceil((ts - Date.now()) / 86400000)
+  if (entry.valid === false || days < 0) {
+    return { status: 'expired', days: days < 0 ? days : -1 }
+  }
+  if (days <= 30) return { status: '30d', days }
+  return { status: 'ok', days }
+}
+
 export function getCertInfo(staffIdOrObj, certKey) {
   // 支持两种调用：getCertInfo(staffId, certKey) 或 getCertInfo(staffObj)
   const s = typeof staffIdOrObj === 'object' ? staffIdOrObj : staff.find(x => x.id === staffIdOrObj)
-  if (!s || !s.certs) return certKey ? null : []
-  if (!certKey) {
-    // 返回所有有值的 cert 对象数组，供 OrgChart 等组件遍历
-    return Object.entries(s.certs)
-      .filter(([, v]) => v && v.valid !== false)
-      .map(([key, val]) => ({ cert: key, ...val }))
-  }
-  return s.certs[certKey] || null
+  if (!s) return certKey ? null : []
+  const certs = s.certs || {}
+  const list = CERT_DEFS.map((def) => {
+    const entry = certs[def.key] || null
+    const { status, days } = certStatusOf(entry)
+    return {
+      key: def.key,
+      label: def.label,
+      status,
+      days,
+      expiry: (entry && entry.expiry) || null,
+      certNo: (entry && entry.certNo) || '',
+      valid: status === 'ok' || status === '30d'
+    }
+  })
+  if (certKey) return list.find((c) => c.key === certKey) || null
+  return list
 }
 
-// ============ v3 扩展：人员推荐（别名，兼容旧调用） ============
-export const recommendStaff = recommendScore
+// ============ v3 扩展：人员推荐（按技能 / 距离 / 负载 / 资质综合打分） ============
+/**
+ * 为工单推荐可用人员
+ * @param {Object} ticket 工单（含 skillNeeded / certNeeded / gps）
+ * @param {Number} limit 返回条数，默认 3
+ * @returns {Array<{ staff, score, distance, skillLv }>}
+ */
+export function recommendStaff(ticket, limit = 3) {
+  if (!ticket) return []
+  const needSkill = ticket.skillNeeded || ''
+  const needCert = ticket.certNeeded || ''
+  const certKey = CERT_KEY_MAP[needCert] || ''
+  const result = []
+
+  for (const s of staff) {
+    if (!s || !s.gps) continue
+    // 管理层不参与一线派单
+    if (['manager', 'director', 'ceo'].includes(s.leadLevel)) continue
+    // 负载已满（>=3）不参与推荐
+    if ((s.load || 0) >= 3) continue
+    // 资质不满足（未持 / 已过期）直接过滤
+    if (certKey) {
+      const info = getCertInfo(s, certKey)
+      if (!info || info.status === 'none' || info.status === 'expired') continue
+    }
+
+    const distance = ticket.gps ? calcDistance(s.gps, ticket.gps) : 0
+    const levelMap = staffSkillLevels[s.id] || {}
+    const skillMatch = !!needSkill && (s.skills || []).includes(needSkill)
+    const skillLv = (needSkill && levelMap[needSkill]) || (skillMatch ? 3 : 1)
+    // 综合打分：技能（最高60）+ 距离（最高25）+ 负载（最高15）+ 资质（10）
+    const skillScore = skillMatch ? 45 + skillLv * 3 : 15
+    const distanceScore = Math.max(0, 25 - distance / 1000)
+    const loadScore = (3 - (s.load || 0)) * 5
+    const certScore = needCert ? 10 : 5
+    const score = Math.round(Math.max(0, Math.min(100, skillScore + distanceScore + loadScore + certScore)))
+
+    result.push({ staff: s, score, distance, skillLv })
+  }
+
+  result.sort((a, b) => b.score - a.score || a.distance - b.distance)
+  return result.slice(0, limit > 0 ? limit : 3)
+}
 
 // ============ v3 扩展：技能标签库 ============
 export const skillTags = reactive([

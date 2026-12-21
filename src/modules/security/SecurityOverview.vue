@@ -231,6 +231,7 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Lock, Bell, Grid, VideoCamera, Warning, WarningFilled, Refresh, Promotion, Delete } from '@element-plus/icons-vue'
 
 const nowStr = ref('')
@@ -293,6 +294,28 @@ const typeTag = (t) => {
 }
 
 const liveWarningFilledCount = computed(() => eventList.value.filter(e => e.status === '处理中').length)
+
+// 刷新态势数据
+function onRefreshSecurity() {
+  ElMessage.success(`安防态势数据已刷新（${new Date().toLocaleTimeString('zh-CN', { hour12: false })}）`)
+}
+
+// 查看安全事件详情
+function onDetailAlert(row) {
+  if (!row) return
+  ElMessageBox.alert(
+    `事件类型：${row.type}\n位置：${row.location}\n等级：${row.level}\n时间：${row.time}\n状态：${row.status}`,
+    '安全事件详情',
+    { confirmButtonText: '关闭' }
+  )
+}
+
+// 对未处理事件派单
+function onDispatchAlert(row) {
+  if (!row) return
+  row.status = '处理中'
+  ElMessage.success(`已为「${row.type} · ${row.location}」派单处置`)
+}
 </script>
 
 <style scoped lang="scss">

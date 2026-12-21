@@ -227,7 +227,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { FolderOpened, Plus, Search, RefreshLeft, ArrowRight, ArrowLeft } from '@element-plus/icons-vue'
 import { lampRows, poleRows, groupRows, nextGroupId } from '@/shared/stores/lightingAssetStore'
 
-const layerOptions = ['爱克股份产业园', '园区地面', '1栋', '4栋', '智慧路灯项目']
+const layerOptions = ['力唯中天股份产业园', '园区地面', '1栋', '4栋', '智慧路灯项目']
 
 // ---------- 列表 ----------
 const leftTableRef = ref(null)
@@ -275,7 +275,7 @@ const dlg = reactive({
   editId: null,
   groupType: '灯具分组',
   groupName: '',
-  layer: '爱克股份产业园',
+  layer: '力唯中天股份产业园',
   remark: '',
   leftKw: '',
   leftKwApplied: '',
@@ -374,7 +374,7 @@ function moveLeft () {
 
 function resetDlg () {
   Object.assign(dlg, {
-    groupName: '', layer: '爱克股份产业园', remark: '',
+    groupName: '', layer: '力唯中天股份产业园', remark: '',
     leftKw: '', leftKwApplied: '', direction: '', directionApplied: '',
     rightKw: '', rightKwApplied: '', rightDirection: '', rightDirectionApplied: '',
     leftChecked: [], rightChecked: []
@@ -392,7 +392,7 @@ function openEdit (row) {
     editId: row.id,
     groupType: row.groupType,
     groupName: row.groupName,
-    layer: row.layer || '爱克股份产业园',
+    layer: row.layer || '力唯中天股份产业园',
     remark: row.remark === '-' ? '' : row.remark,
     selectedPoles: [...row.poles],
     selectedLamps: [...row.lamps]

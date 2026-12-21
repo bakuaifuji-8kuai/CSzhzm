@@ -145,7 +145,7 @@
         <el-table-column label="操作" width="180" fixed="right">
           <template #default="{ row }">
             <el-button v-if="row.status !== 'received'" link type="primary" size="small" @click="doApprove(row)">批准 → {{ nextStatusLabel(row.status) }}</el-button>
-            <el-button link type="primary" size="small">详情</el-button>
+            <el-button link type="primary" size="small" @click="onDetailPO(row)">详情</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -173,7 +173,7 @@
 
 <script setup>
 import { ref, computed, reactive } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { ShoppingCart, Warning, Operation, Check, ArrowRight } from '@element-plus/icons-vue'
 import { warehouseStore } from '@/shared/stores/warehouseStore.js'
 
@@ -233,6 +233,13 @@ function nextStatusLabel(s) { const i = FLOW.indexOf(s); return i < FLOW.length 
 function nextTagType(s) { return { pending: 'warning', approved: 'primary', shipped: 'success', received: 'success' }[FLOW[FLOW.indexOf(s)+1]] }
 function statusTagType(s) { return { pending: 'warning', approved: 'primary', shipped: 'success', received: 'success' }[s] }
 
+function onDetailPO(row) {
+  if (!row) return
+  ElMessageBox.alert(
+    `采购单号：${row.id}\n供应商：${row.supplier || '-'}\n仓库：${warehouseStore.getWarehouse(row.warehouse)?.name || row.warehouse || '-'}\n金额：¥${Number(row.totalPrice || 0).toLocaleString()}\n状态：${statusLabel(row.status)}\n申请时间：${row.createdAt || '-'}`,
+    '采购申请详情', { confirmButtonText: '关闭' }
+  )
+}
 function doApprove(row) {
   const approver = { pending: '主管赵刚', approved: '财务陈敏', shipped: '仓储李明', received: '系统自动' }[row.status] || '审批人'
   const step = { pending: '主管审批', approved: '财务审批', shipped: '确认到货', received: '自动入库' }[row.status] || '审批'

@@ -17,7 +17,7 @@
       </div>
       <div class="zg-outsource__cta">
         <el-button type="primary" :icon="Plus" @click="onNewOutsourcing">新建委外工单</el-button>
-        <el-button><el-icon><Download /></el-icon><span>批量导出</span></el-button>
+        <el-button @click="onExportOutsourcing"><el-icon><Download /></el-icon><span>批量导出</span></el-button>
       </div>
     </header>
 
@@ -66,7 +66,7 @@
           start-placeholder="开始日期" end-placeholder="结束日期" style="width: 260px" />
         <div class="zg-filterband__actions">
           <el-button type="primary" size="small" @click="onFilter">筛选</el-button>
-          <el-button size="small">重置</el-button>
+          <el-button size="small" @click="onResetFilter">重置</el-button>
         </div>
       </div>
     </div>
@@ -132,10 +132,10 @@
         </div>
 
         <div class="zg-outsource-card__actions">
-          <el-button link type="primary" size="small" @click="onDetailTicket(row)">详情</el-button>
-          <el-button link type="primary" size="small" @click="onEditTicket(row)">编辑</el-button>
-          <el-button link type="primary" size="small" @click="onAcceptTicket(row)">验收</el-button>
-          <el-button link type="primary" size="small" @click="onInvoiceTicket(row)">开票</el-button>
+          <el-button link type="primary" size="small" @click="onDetailTicket(item)">详情</el-button>
+          <el-button link type="primary" size="small" @click="onEditTicket(item)">编辑</el-button>
+          <el-button link type="primary" size="small" @click="onAcceptTicket(item)">验收</el-button>
+          <el-button link type="primary" size="small" @click="onInvoiceTicket(item)">开票</el-button>
         </div>
       </article>
     </div>
@@ -149,7 +149,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { House, Plus, Download, Search, Document, Calendar } from "@element-plus/icons-vue"
 
 const summary = ref({ total: 48, pending: 6, inProgress: 22, completed: 14, verified: 6 })
@@ -207,6 +207,66 @@ function progressColor(p) {
   return '#94a3b8'
 }
 function onFilter() { ElMessage.success('外包工单筛选已应用') }
+function onResetFilter() {
+  filter.keyword = ''
+  filter.status = ''
+  filter.invoice = ''
+  filter.dateRange = null
+  ElMessage.success('筛选条件已重置')
+}
+function onExportOutsourcing() { ElMessage.success('委外工单清单已导出') }
+function onNewOutsourcing() {
+  ElMessageBox.prompt('请输入实施单位名称', '新建委外工单', {
+    inputPlaceholder: '例如：湖南恒通电力工程有限公司',
+    inputValidator: (v) => (v && v.trim() ? true : '实施单位不能为空')
+  }).then(({ value }) => {
+    const no = 'OUT-' + Date.now().toString().slice(-10)
+    const today = new Date().toISOString().slice(0, 10)
+    const end = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10)
+    outsourceList.value.unshift({
+      no, internalNo: 'RPR-' + no.slice(-8), vendor: value.trim(), content: '新建委外施工项目（待补充实施内容）',
+      startDate: today, endDate: end, progress: 0, amount: 0, invoiceStatus: '未开票', status: 'PENDING'
+    })
+    ElMessage.success('已新建委外工单：' + no)
+  }).catch(() => {})
+}
+function onDetailTicket(item) {
+  if (!item) return
+  ElMessageBox.alert(
+    `委外单号：${item.no}\n关联内部工单：${item.internalNo}\n实施单位：${item.vendor}\n实施内容：${item.content}\n工期：${item.startDate} ~ ${item.endDate}\n完成进度：${item.progress}%\n结算金额：¥${item.amount.toLocaleString()}\n开票状态：${item.invoiceStatus}\n当前状态：${statusLabel(item.status)}`,
+    '委外工单详情',
+    { confirmButtonText: '关闭' }
+  )
+}
+function onEditTicket(item) {
+  if (!item) return
+  ElMessageBox.prompt(`请输入「${item.no}」的最新完成进度（0-100）`, '编辑委外工单', {
+    inputValue: String(item.progress),
+    inputPattern: /^(100|[1-9]?\d)$/,
+    inputErrorMessage: '请输入 0-100 的整数'
+  }).then(({ value }) => {
+    item.progress = Number(value)
+    ElMessage.success('完成进度已更新为 ' + value + '%')
+  }).catch(() => {})
+}
+function onAcceptTicket(item) {
+  if (!item) return
+  ElMessageBox.confirm(`确认验收委外工单 ${item.no} 吗？验收后状态将变为「已验收」。`, '验收确认', { type: 'warning' })
+    .then(() => {
+      item.progress = 100
+      item.status = 'VERIFIED'
+      ElMessage.success('已验收通过')
+    }).catch(() => {})
+}
+function onInvoiceTicket(item) {
+  if (!item) return
+  if (item.invoiceStatus === '已开票') { ElMessage.info('该委外工单已完成开票'); return }
+  ElMessageBox.confirm(`确认对 ${item.no} 开票（¥${item.amount.toLocaleString()}）吗？`, '开票确认', { type: 'warning' })
+    .then(() => {
+      item.invoiceStatus = '已开票'
+      ElMessage.success('开票状态已更新为「已开票」')
+    }).catch(() => {})
+}
 </script>
 
 <style scoped lang="scss">

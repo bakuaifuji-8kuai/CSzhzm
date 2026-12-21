@@ -20,13 +20,13 @@
       </div>
       <div class="zg-fc-plan__cta">
         <el-button type="primary" @click="onNewPlan"><el-icon><Plus /></el-icon>新建计划</el-button>
-        <el-button plain><el-icon><Bell /></el-icon>提醒设置</el-button>
-        <el-dropdown trigger="click">
-          <el-button plain><el-icon><Download /></el-icon>导出</el-button>
+        <el-button plain @click="onRemindSetting"><el-icon><Bell /></el-icon>提醒设置</el-button>
+        <el-dropdown trigger="click" @command="onExportCmd">
+          <el-button plain @click="onExportCmd('excel')"><el-icon><Download /></el-icon>导出</el-button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item><el-icon><Document /></el-icon>导出 Excel</el-dropdown-item>
-              <el-dropdown-item><el-icon><Files /></el-icon>导出 CSV</el-dropdown-item>
+              <el-dropdown-item command="excel"><el-icon><Document /></el-icon>导出 Excel</el-dropdown-item>
+              <el-dropdown-item command="csv"><el-icon><Files /></el-icon>导出 CSV</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -418,6 +418,10 @@ function onPostpone(row: PlanRow) {
   }).catch(() => {})
 }
 function onNewPlan() { ElMessageBox.prompt('请输入计划名称', '新建收付款计划').then(() => {}).catch(() => {}) }
+function onRemindSetting() {
+  ElMessageBox.alert('提醒规则：到期前 7 天 / 3 天 / 当天分别通过站内消息、短信提醒经办人；当前已开启', '收付款提醒设置', { confirmButtonText: '知道了' })
+}
+function onExportCmd(type) { ElMessage.success(`收付款计划已按 ${type === 'csv' ? 'CSV' : 'Excel'} 格式导出`) }
 </script>
 
 <style scoped lang="scss">

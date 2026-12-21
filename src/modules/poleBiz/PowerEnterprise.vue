@@ -235,6 +235,39 @@ const roleIcon = (role) => ({
   '管理员': '🔑', '经办人': '👷', '财务': '💰'
 }[role] || '👤')
 function onQuery() { ElMessage.success('用电企业查询已应用筛选条件') }
+// 认证资料查看/下载
+function onViewMaterial(m) {
+  ElMessageBox.alert(`资料名称：${m.title}\n资料编号：${m.code}\n状态：已上传（演示占位）`, '认证资料查看', { confirmButtonText: '关闭' })
+}
+function onDownloadMaterial(m) { ElMessage.success(`已下载认证资料：${m.title}`) }
+// 订单筛选重置
+function onResetOrderFilter() {
+  dateRange.value = []
+  termFilter.value = ''
+  statusFilter.value = '全部'
+  invoiceFilter.value = '全部'
+  ElMessage.success('筛选条件已重置')
+}
+// 开票相关操作
+function onIssueInvoice(row) {
+  if (!row) return
+  row.status = '开票中'
+  ElMessage.success(`订单 ${row.id} 已提交开票，预计 1-3 个工作日完成`)
+}
+function onViewInvoice(row) {
+  if (!row) return
+  ElMessageBox.alert(
+    `订单号：${row.id}\n企业抬头：${row.company}\n税号：${row.taxNo}\n用电量：${row.kwh} kWh\n金额：¥${Number(row.amount).toFixed(2)}\n状态：${row.status}`,
+    '开票订单详情', { confirmButtonText: '关闭' }
+  )
+}
+function onDownloadInvoice(row) { ElMessage.success(`发票 ${row.invoiceNo} PDF 已开始下载`) }
+function onViewInvoiceDetail(row) {
+  ElMessageBox.alert(
+    `发票号：${row.invoiceNo}\n发票类型：${row.type}\n企业抬头：${row.company}\n金额：¥${row.amount}\n开票日期：${row.date}\n状态：${row.status}`,
+    '开票记录详情', { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <template>
@@ -338,8 +371,8 @@ function onQuery() { ElMessage.success('用电企业查询已应用筛选条件'
                   </div>
                   <div class="thumb-title">{{ m.title }}</div>
                   <div class="thumb-actions">
-                    <el-button link type="primary" size="small">查看</el-button>
-                    <el-button link type="primary" size="small">下载</el-button>
+                    <el-button link type="primary" size="small" @click="onViewMaterial(m)">查看</el-button>
+                    <el-button link type="primary" size="small" @click="onDownloadMaterial(m)">下载</el-button>
                   </div>
                 </div>
               </div>
@@ -477,7 +510,7 @@ function onQuery() { ElMessage.success('用电企业查询已应用筛选条件'
             <el-option label="待开票" value="待开票" />
           </el-select>
           <el-button type="primary" :icon="Search" @click="onQuery">查询</el-button>
-          <el-button :icon="Refresh">重置</el-button>
+          <el-button :icon="Refresh" @click="onResetOrderFilter">重置</el-button>
           <el-button type="success" :icon="Download" @click="exportCSV">导出 Excel</el-button>
           <el-button v-if="downloadVisible" type="warning" :icon="Download" @click="exportCSV">↓ 再次下载</el-button>
         </div>
@@ -556,9 +589,9 @@ function onQuery() { ElMessage.success('用电企业查询已应用筛选条件'
           </el-table-column>
           <el-table-column label="操作" width="140" fixed="right">
             <template #default="{ row }">
-              <el-button v-if="row.status === '待开票'" link type="primary" size="small">立即开票</el-button>
+              <el-button v-if="row.status === '待开票'" link type="primary" size="small" @click="onIssueInvoice(row)">立即开票</el-button>
               <el-button v-else-if="row.status === '失败'" link type="danger" size="small" @click="reissueFailed(row)">重新提交</el-button>
-              <el-button v-else link type="primary" size="small" :disabled="row.status === '开票中'">查看</el-button>
+              <el-button v-else link type="primary" size="small" :disabled="row.status === '开票中'" @click="onViewInvoice(row)">查看</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -587,9 +620,9 @@ function onQuery() { ElMessage.success('用电企业查询已应用筛选条件'
             </template>
           </el-table-column>
           <el-table-column label="操作" width="180">
-            <template #default>
-              <el-button link type="primary" size="small" :icon="Download">下载 PDF</el-button>
-              <el-button link type="primary" size="small" :icon="Document">查看详情</el-button>
+            <template #default="{ row }">
+              <el-button link type="primary" size="small" :icon="Download" @click="onDownloadInvoice(row)">下载 PDF</el-button>
+              <el-button link type="primary" size="small" :icon="Document" @click="onViewInvoiceDetail(row)">查看详情</el-button>
             </template>
           </el-table-column>
         </el-table>

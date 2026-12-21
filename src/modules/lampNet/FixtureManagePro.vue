@@ -328,7 +328,7 @@ function filterTreeNode (value, data) {
 }
 const treeData = [
   { id: 'xm', label: '智慧路灯项目' },
-  { id: 'aike', label: '爱克股份产业园', children: [{ id: '园区地面', label: '园区地面' }, { id: '1栋', label: '1栋' }, { id: '4栋', label: '4栋' }] }
+  { id: 'aike', label: '力唯中天股份产业园', children: [{ id: '园区地面', label: '园区地面' }, { id: '1栋', label: '1栋' }, { id: '4栋', label: '4栋' }] }
 ]
 const checkedLevels = ref(['xm', 'aike', '园区地面', '1栋', '4栋'])
 function onTreeCheck () {
@@ -354,7 +354,7 @@ function onReset () {
 const filteredRows = computed(() => lampRows.filter((r) => {
   if (!checkedLevels.value.length) return false
   const levelHit = checkedLevels.value.some((id) => {
-    if (id === 'aike') return r.levelPath.startsWith('爱克股份产业园')
+    if (id === 'aike') return r.levelPath.startsWith('力唯中天股份产业园')
     return r.levelPath.includes(id)
   })
   if (!levelHit) return false

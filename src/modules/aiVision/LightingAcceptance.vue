@@ -155,7 +155,7 @@
           <el-button type="primary" size="default" class="zg-la-actions__btn" @click="onGenAcceptReport">
             <el-icon><ReadingLamp /></el-icon> 生成验收报告（PDF）
           </el-button>
-          <el-button type="warning" size="default" plain>
+          <el-button type="warning" size="default" plain @click="onGenRectifyTicket">
             自动创建整改工单
           </el-button>
         </div>
@@ -326,6 +326,11 @@ function onDownloadReport(row) {
   document.body.removeChild(a)
   URL.revokeObjectURL(url)
   ElMessage.success(`「${row.project}」验收报告已下载`)
+}
+function onGenRectifyTicket() {
+  ElMessageBox.confirm('根据 AI 整改建议自动创建 1 张整改工单？', '自动创建整改工单', { type: 'warning' })
+    .then(() => ElMessage.success('已自动创建整改工单（关联当前验收任务）'))
+    .catch(() => {})
 }
 function onRectifyTrack(row) {
   ElMessageBox.prompt(`请填写「${row.project}」的整改说明`, '整改跟踪', { confirmButtonText: '提交整改', cancelButtonText: '取消', inputPlaceholder: '例如：已增加补光灯头，复测中' })
