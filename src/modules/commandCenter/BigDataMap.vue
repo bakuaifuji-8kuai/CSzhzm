@@ -1,14 +1,19 @@
 <!--
-  智光云枢 · 数据概览（三维城市地图大屏）
-  参考系统「数据概览 / bigDataMap」复刻并升级为系统首页（深色大屏）：
-  左侧：实时时间/日出日落 + 项目概况图层（灯杆/灯控/信息屏/摄像头/传感器/集控，可勾选、可搜索联想）+ 今日计划时间表（可点击执行）+ 开关灯记录
-  中间：三维城市地图（2.5D 等距投影建筑、地标光束、雷达扫描、道路流动光点、设备点位、片区标注，
-        支持点位点击详情与快捷控制、搜索联想、3D/2D 切换、缩放、定位、全屏、图例、实时播报）
-  右侧：今日告警（可点击查看列表）、灯控总览（亮灯率/在线率）、灯杆统计、灯控能耗对比
-  底部：智慧照明 / 供电管理 / 智能安防 / 智能场景 / 设备管理 / 信息发布 / 氛围灯 快捷入口
+  智光云枢 · 数据概览（三维城市地图大屏）· 系统首页
+  B+C 融合版：three.js WebGL 真 3D 城市 + 大屏视觉体系 + 深度交互
+  - 中央：WebGL 3D 城市（建筑群/湘江/绿地/路网流光/地标光束/粒子/点位/片区标签），支持拖拽旋转、滚轮缩放、
+          右键平移、点位悬停气泡与快捷控制、片区下钻、搜索飞行定位、昼夜时间轴、自动巡航
+          WebGL 不可用时自动降级为 SVG 2.5D 城市
+  - 顶部：实时时钟 + 4 个大号动态 KPI（接入设备 / 在线率 / 亮灯率 / 今日告警，可点击联动）
+  - 左右：玻璃拟态面板（图层搜索 / 今日计划 / 开关灯记录；今日告警 / 灯控总览 / 灯杆统计 / 能耗对比），
+          支持一键收起为悬浮球
+  - 底部：7 个模块快捷入口 dock + 实时播报 + 图例 + 缩放/3D-2D/全屏工具条
 -->
 <template>
-  <section class="zg-bdm" :class="{ 'is-flat': !is3D, 'is-mapfull': mapFull }">
+  <section
+    class="zg-bdm"
+    :class="{ 'is-flat': !is3D, 'is-mapfull': mapFull, 'is-collapsed': panelsCollapsed, 'is-nogpu': webglFailed }"
+  >
     <!-- 氛围背景 -->
     <div class="zg-bdm__aurora" aria-hidden="true">
       <i class="orb orb-1"></i>
@@ -25,11 +30,6 @@
         <b>{{ clockDate }}</b>
         <b class="zg-bdm__clocktxt">{{ clockTime }}</b>
         <span class="zg-bdm__sun">日出 {{ sunrise }} · 日落 {{ sunset }}</span>
-        <div class="zg-bdm__stats">
-          <span class="zg-bdm__stat"><i class="dot dot--cyan"></i>接入设备 <b>{{ totalDevices }}</b></span>
-          <span class="zg-bdm__stat"><i class="dot dot--green"></i>在线率 <b>{{ onlineRate }}%</b></span>
-          <span class="zg-bdm__stat"><i class="dot dot--amber"></i>今日告警 <b>{{ todayAlarmCount }}</b></span>
-        </div>
       </div>
       <div class="zg-bdm__title">
         <span class="zg-bdm__title-deco"></span>
@@ -40,13 +40,52 @@
         <span class="zg-bdm__title-deco"></span>
       </div>
       <div class="zg-bdm__top-right">
+        <button class="zg-bdm__cfgbtn" @click="togglePanels">
+          <el-icon :size="14"><Grid /></el-icon>{{ panelsCollapsed ? '展开面板' : '收起面板' }}
+        </button>
         <button class="zg-bdm__cfgbtn" @click="cfgOpen = true"><el-icon :size="14"><Setting /></el-icon>可视化配置</button>
         <button class="zg-bdm__cfgbtn" @click="go('/twin/screen/overview')"><el-icon :size="14"><DataBoard /></el-icon>综合大屏</button>
       </div>
     </header>
 
+    <!-- KPI 指标带 -->
+    <section class="zg-bdm__kpi">
+      <button class="zg-bdm__kpicard tone-cyan" @click="onKpiClick('devices')">
+        <div class="zg-bdm__kpiico"><el-icon :size="20"><Monitor /></el-icon></div>
+        <div class="zg-bdm__kpibody">
+          <div class="zg-bdm__kpinum">{{ kpi.devices.toLocaleString() }}<em>台</em></div>
+          <div class="zg-bdm__kpilbl">接入设备总数</div>
+        </div>
+        <div class="zg-bdm__kpisub">灯杆 2,186<br />灯控 2,540</div>
+      </button>
+      <button class="zg-bdm__kpicard tone-green" @click="onKpiClick('online')">
+        <div class="zg-bdm__kpiico"><el-icon :size="20"><Connection /></el-icon></div>
+        <div class="zg-bdm__kpibody">
+          <div class="zg-bdm__kpinum">{{ kpi.online.toFixed(1) }}<em>%</em></div>
+          <div class="zg-bdm__kpilbl">设备在线率</div>
+        </div>
+        <div class="zg-bdm__kpisub">在线 4,982<br />离线 364</div>
+      </button>
+      <button class="zg-bdm__kpicard tone-indigo" @click="onKpiClick('light')">
+        <div class="zg-bdm__kpiico"><el-icon :size="20"><Sunny /></el-icon></div>
+        <div class="zg-bdm__kpibody">
+          <div class="zg-bdm__kpinum">{{ kpi.light.toFixed(1) }}<em>%</em></div>
+          <div class="zg-bdm__kpilbl">今日亮灯率</div>
+        </div>
+        <div class="zg-bdm__kpisub">亮灯 52,180<br />灯具 53,900</div>
+      </button>
+      <button class="zg-bdm__kpicard tone-amber" :class="{ 'is-active': alarmFocus }" @click="onKpiClick('alarm')">
+        <div class="zg-bdm__kpiico"><el-icon :size="20"><Warning /></el-icon></div>
+        <div class="zg-bdm__kpibody">
+          <div class="zg-bdm__kpinum">{{ kpi.alarms }}<em>条</em></div>
+          <div class="zg-bdm__kpilbl">今日告警{{ alarmFocus ? '（聚焦中）' : '' }}</div>
+        </div>
+        <div class="zg-bdm__kpisub">已恢复 1<br />持续 1</div>
+      </button>
+    </section>
+
     <!-- 左侧栏 -->
-    <aside v-show="!mapFull" class="zg-bdm__left">
+    <aside v-show="!mapFull && !panelsCollapsed" class="zg-bdm__left">
       <div class="zg-bdm__panel zg-bdm__layers">
         <div class="zg-bdm__panel-title">
           <span>项目概况</span>
@@ -63,7 +102,7 @@
         <div class="zg-bdm__search">
           <el-input
             v-model="keyword"
-            placeholder="请输入关键字查询"
+            placeholder="搜索点位 / 片区 / 设备"
             size="small"
             clearable
             @input="suggestOpen = true"
@@ -92,7 +131,7 @@
       </div>
 
       <div class="zg-bdm__panel zg-bdm__clock">
-        <div class="zg-bdm__panel-title"><span>今日计划</span><em>点击条目可执行</em></div>
+        <div class="zg-bdm__panel-title"><span>今日计划</span><em>点击条目执行</em></div>
         <div class="zg-bdm__digital">{{ clockTime }}</div>
         <div class="zg-bdm__sunrow">
           <div class="zg-bdm__sunitem">
@@ -137,9 +176,7 @@
             <line x1="34" :y1="10 + i * 26" x2="228" :y2="10 + i * 26" stroke="rgba(148,190,255,0.14)" stroke-dasharray="3 4" />
             <text x="2" :y="14 + i * 26" fill="#7ea6dd" font-size="8.5">{{ t }}</text>
           </g>
-          <polyline :points="openLine" fill="none" stroke="url(#bdmOpenGrad)" stroke-width="2" stroke-linecap="round">
-            <animate attributeName="stroke-dashoffset" from="240" to="0" dur="1.6s" fill="freeze" />
-          </polyline>
+          <polyline :points="openLine" fill="none" stroke="url(#bdmOpenGrad)" stroke-width="2" stroke-linecap="round" />
           <polyline :points="closeLine" fill="none" stroke="url(#bdmCloseGrad)" stroke-width="2" stroke-linecap="round" />
           <circle v-for="(p, i) in openDots" :key="'o' + i" :cx="p[0]" :cy="p[1]" r="2.6" fill="#fbbf24">
             <title>开灯 {{ openHours[i] }}:00</title>
@@ -159,112 +196,114 @@
     </aside>
 
     <!-- 中央地图 -->
-    <main class="zg-bdm__map" @click="onMapClick">
+    <main ref="mapRef" class="zg-bdm__map" @click="onMapClick">
       <div class="zg-bdm__map-bg"></div>
-      <div v-show="fx.radar" class="zg-bdm__radar"></div>
-      <div class="zg-bdm__map-scan"></div>
 
-      <!-- 可缩放 / 3D-2D 切换的世界层 -->
-      <div class="zg-bdm__world" :style="worldStyle">
-        <!-- 等距投影 2.5D 城市 -->
-        <svg viewBox="0 0 1000 720" class="zg-bdm__city" preserveAspectRatio="xMidYMid slice">
-          <defs>
-            <linearGradient id="bdmTop" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#4f8ff0" />
-              <stop offset="100%" stop-color="#2a61c4" />
-            </linearGradient>
-            <linearGradient id="bdmTop2" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#6bb0ff" />
-              <stop offset="100%" stop-color="#2f6ad0" />
-            </linearGradient>
-            <linearGradient id="bdmBeam" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.75" />
-              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
-            </linearGradient>
-            <radialGradient id="bdmGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.85" />
-              <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
-            </radialGradient>
-            <radialGradient id="bdmGlowRed" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#fb7185" stop-opacity="0.9" />
-              <stop offset="100%" stop-color="#fb7185" stop-opacity="0" />
-            </radialGradient>
-            <filter id="bdmBlur"><feGaussianBlur stdDeviation="5" /></filter>
-          </defs>
+      <!-- three.js WebGL 真 3D 城市 -->
+      <CityScene3D
+        v-if="!webglFailed"
+        ref="sceneRef"
+        :markers="markers"
+        :zones="zones"
+        :layers="layers"
+        :time-of-day="hour"
+        :is3d="is3D"
+        @ready="onSceneReady"
+        @fallback="onSceneFallback"
+        @pick="onScenePick"
+        @hover="onSceneHover"
+        @zone="onSceneZone"
+        @zoom="(pct) => (zoomPct = pct)"
+      />
 
-          <!-- 道路网 -->
-          <g opacity="0.95">
-            <line v-for="(r, i) in roadLines" :key="'road' + i" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2" stroke="#12356e" :stroke-width="r.w" stroke-linecap="round" />
-            <line v-for="(r, i) in roadLines" :key="'roadc' + i" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2" stroke="#4b8fe6" stroke-width="1.2" stroke-dasharray="7 9" opacity="0.55">
-              <animate v-if="i < 8" attributeName="stroke-dashoffset" from="0" to="-64" dur="2.8s" repeatCount="indefinite" />
-            </line>
-          </g>
+      <!-- WebGL 不可用：SVG 2.5D 降级 -->
+      <template v-if="webglFailed">
+        <div class="zg-bdm__world" :style="fallbackWorldStyle">
+          <svg viewBox="0 0 1000 720" class="zg-bdm__city" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <linearGradient id="bdmTop" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#4f8ff0" />
+                <stop offset="100%" stop-color="#2a61c4" />
+              </linearGradient>
+              <linearGradient id="bdmTop2" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#6bb0ff" />
+                <stop offset="100%" stop-color="#2f6ad0" />
+              </linearGradient>
+              <radialGradient id="bdmGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.7" />
+                <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+              </radialGradient>
+            </defs>
+            <g opacity="0.95">
+              <line v-for="(r, i) in roadLines" :key="'road' + i" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2" stroke="#12356e" :stroke-width="r.w" stroke-linecap="round" />
+              <line v-for="(r, i) in roadLines" :key="'roadc' + i" :x1="r.x1" :y1="r.y1" :x2="r.x2" :y2="r.y2" stroke="#4b8fe6" stroke-width="1.2" stroke-dasharray="7 9" opacity="0.55" />
+            </g>
+            <ellipse cx="520" cy="392" rx="316" ry="150" fill="none" stroke="rgba(56,189,248,0.22)" stroke-width="2" stroke-dasharray="12 10" />
+            <ellipse cx="520" cy="392" rx="210" ry="100" fill="none" stroke="rgba(99,102,241,0.25)" stroke-width="1.5" stroke-dasharray="5 9" />
+            <g v-for="(b, i) in buildingPolys" :key="'b' + i" :opacity="0.96">
+              <polygon :points="b.left" fill="#173f86" stroke="rgba(130,185,255,0.25)" stroke-width="0.6" />
+              <polygon :points="b.right" fill="#1d4fa3" stroke="rgba(130,185,255,0.25)" stroke-width="0.6" />
+              <polygon :points="b.top" :fill="b.grad ? 'url(#bdmTop2)' : 'url(#bdmTop)'" stroke="rgba(160,205,255,0.4)" stroke-width="0.7" />
+              <polyline :points="b.ridge" fill="none" stroke="rgba(190,225,255,0.35)" stroke-width="0.8" />
+            </g>
+            <circle v-for="(p, i) in flowDots" :key="'f' + i" :cx="p.x" :cy="p.y" r="2.2" fill="#7dd3fc" opacity="0.9" />
+          </svg>
+          <div v-for="l in mapLabels" :key="l.name" class="zg-bdm__maplabel" :style="{ left: l.x + '%', top: l.y + '%' }">{{ l.name }}</div>
+          <template v-if="layersOn">
+            <div
+              v-for="m in visibleMarkers"
+              :key="m.id"
+              class="zg-bdm__marker"
+              :class="['is-' + m.tone, { 'is-active': selectedMarker && selectedMarker.id === m.id, 'is-dim': appliedKeyword && !m.match }]"
+              :style="{ left: m.x + '%', top: m.y + '%' }"
+              :title="`${m.layer} · ${m.name} · ${m.status}`"
+              @click.stop="selectMarker(m)"
+            >
+              <span class="zg-bdm__marker-ring"></span>
+              <span class="zg-bdm__marker-dot"></span>
+            </div>
+          </template>
+        </div>
+      </template>
 
-          <!-- 环形光带（模拟城市环线） -->
-          <ellipse cx="520" cy="392" rx="316" ry="150" fill="none" stroke="rgba(56,189,248,0.22)" stroke-width="2" stroke-dasharray="12 10" />
-          <ellipse cx="520" cy="392" rx="210" ry="100" fill="none" stroke="rgba(99,102,241,0.25)" stroke-width="1.5" stroke-dasharray="5 9" />
-
-          <!-- 建筑体 -->
-          <g v-for="(b, i) in buildingPolys" :key="'b' + i" :opacity="0.96">
-            <polygon :points="b.left" fill="#173f86" stroke="rgba(130,185,255,0.25)" stroke-width="0.6" />
-            <polygon :points="b.right" fill="#1d4fa3" stroke="rgba(130,185,255,0.25)" stroke-width="0.6" />
-            <polygon :points="b.top" :fill="b.grad ? 'url(#bdmTop2)' : 'url(#bdmTop)'" stroke="rgba(160,205,255,0.4)" stroke-width="0.7" />
-            <polyline :points="b.ridge" fill="none" stroke="rgba(190,225,255,0.35)" stroke-width="0.8" />
-          </g>
-
-          <!-- 地标塔光束 -->
-          <g v-if="fx.beams" v-for="(t, i) in towerBeams" :key="'tw' + i">
-            <polygon :points="t.beam" fill="url(#bdmBeam)">
-              <animate attributeName="opacity" values="0.25;0.65;0.25" :dur="(2.6 + i * 0.7) + 's'" repeatCount="indefinite" />
-            </polygon>
-            <circle :cx="t.x" :cy="t.y" r="30" fill="url(#bdmGlow)" opacity="0.55">
-              <animate attributeName="opacity" values="0.25;0.8;0.25" :dur="(2.2 + i * 0.6) + 's'" repeatCount="indefinite" />
-            </circle>
-            <circle :cx="t.x" :cy="t.y" r="3.2" fill="#e0f2fe">
-              <animate attributeName="opacity" values="0.4;1;0.4" dur="1.6s" repeatCount="indefinite" />
-            </circle>
-          </g>
-
-          <!-- 道路流动光点 -->
-          <circle v-for="(p, i) in flowDots" :key="'f' + i" :cx="p.x" :cy="p.y" r="2.2" fill="#7dd3fc" opacity="0.9">
-            <animate attributeName="opacity" values="0.2;1;0.2" :dur="(2 + (i % 4) * 0.6) + 's'" repeatCount="indefinite" />
-          </circle>
-        </svg>
-
-        <!-- 片区标注 -->
-        <div v-for="l in mapLabels" :key="l.name" class="zg-bdm__maplabel" :style="{ left: l.x + '%', top: l.y + '%' }">{{ l.name }}</div>
-
-        <!-- 设备点位 -->
-        <template v-if="layersOn">
-          <div
-            v-for="m in visibleMarkers"
-            :key="m.id"
-            class="zg-bdm__marker"
-            :class="['is-' + m.tone, { 'is-active': selectedMarker && selectedMarker.id === m.id, 'is-dim': appliedKeyword && !m.match }]"
-            :style="{ left: m.x + '%', top: m.y + '%' }"
-            :title="`${m.layer} · ${m.name} · ${m.status}`"
-            @click.stop="selectMarker(m)"
-          >
-            <span class="zg-bdm__marker-ring"></span>
-            <span class="zg-bdm__marker-dot"></span>
-            <span v-if="m.match && appliedKeyword" class="zg-bdm__marker-hit"></span>
-          </div>
-        </template>
+      <!-- 加载占位 -->
+      <div v-if="!webglOk && !webglFailed" class="zg-bdm__loading">
+        <span class="ring"></span>正在构建三维城市…
       </div>
 
-      <!-- 图例 -->
-      <div class="zg-bdm__legend">
-        <span v-for="l in layerList.filter(x => layers[x.key])" :key="l.key" class="zg-bdm__legenditem">
-          <i :style="{ background: l.color }"></i>{{ l.key }}
-        </span>
+      <!-- 点位悬停气泡 -->
+      <div
+        v-if="hoverMarker && hoverInfo"
+        class="zg-bdm__hover"
+        :style="{ left: hoverInfo.x + 'px', top: hoverInfo.y + 'px' }"
+      >
+        <b>{{ hoverMarker.name }}</b>
+        <span>{{ hoverMarker.layer }} · {{ hoverMarker.status }}</span>
       </div>
 
-      <!-- 点位详情卡（点击点位/搜索定位/联想选择） -->
+      <!-- 自动巡航状态 -->
+      <div class="zg-bdm__tourpill" @click.stop>
+        <span class="dot" :class="{ 'is-on': tourOn }"></span>
+        <span class="txt">{{ tourOn ? (activeZone ? `自动巡航 · ${activeZone}` : '自动巡航 · 已开启') : '自动巡航 · 已暂停' }}</span>
+        <button class="btn" @click="toggleTour">{{ tourOn ? '暂停' : '开启' }}</button>
+      </div>
+
+      <!-- 光照时间轴 -->
+      <div class="zg-bdm__timebar" @click.stop>
+        <span class="lbl">{{ hourLabel }} · {{ timePeriod }}</span>
+        <button class="tb" @click="setHour(6)">清晨</button>
+        <input class="slider" type="range" min="0" max="24" step="0.1" :value="hour" @input="onHourInput" />
+        <button class="tb" @click="setHour(12)">白天</button>
+        <button class="tb" @click="setHour(18.5)">傍晚</button>
+        <button class="tb" @click="setHour(22)">夜间</button>
+      </div>
+
+      <!-- 点位详情卡 -->
       <div v-if="selectedMarker" class="zg-bdm__detail" @click.stop>
         <div class="zg-bdm__detail-head">
           <span class="zg-bdm__detail-dot" :class="'is-' + selectedMarker.tone"></span>
           <b>{{ selectedMarker.name }}</b>
-          <button class="zg-bdm__detail-close" @click="selectedMarker = null">×</button>
+          <button class="zg-bdm__detail-close" @click="closeDetail">×</button>
         </div>
         <div class="zg-bdm__detail-row"><span>对象类型</span><b>{{ selectedMarker.layer }}</b></div>
         <div class="zg-bdm__detail-row"><span>运行状态</span><b :class="'tone-' + selectedMarker.tone">{{ selectedMarker.status }}</b></div>
@@ -280,19 +319,44 @@
         <button class="zg-bdm__detail-btn" @click="goMarkerPage">进入{{ selectedMarker.layer }}管理 →</button>
       </div>
 
-      <!-- 地图右上工具 -->
-      <div class="zg-bdm__map-tools">
-        <div class="zg-bdm__zoombox">
-          <button class="zg-bdm__zoomb" title="放大" @click.stop="zoomIn"><el-icon :size="13"><Plus /></el-icon></button>
-          <span class="zg-bdm__zoomval">{{ Math.round(zoom * 100) }}%</span>
-          <button class="zg-bdm__zoomb" title="缩小" @click.stop="zoomOut"><el-icon :size="13"><Minus /></el-icon></button>
-          <button class="zg-bdm__zoomb" title="复位视图" @click.stop="resetView"><el-icon :size="13"><RefreshLeft /></el-icon></button>
+      <!-- 片区下钻卡 -->
+      <div v-if="zoneOpen && zoneCard" class="zg-bdm__zonecard" @click.stop>
+        <div class="zg-bdm__detail-head">
+          <span class="zg-bdm__detail-dot"></span>
+          <b>{{ zoneCard.name }}</b>
+          <button class="zg-bdm__detail-close" @click="closeZone">×</button>
         </div>
-        <span class="zg-bdm__map-badge">{{ is3D ? '3D 模式' : '2D 模式' }}</span>
-        <span class="zg-bdm__map-badge">点位 {{ visibleMarkers.length }}</span>
+        <div class="zg-bdm__zonegrid">
+          <div><b>{{ zoneCard.total }}</b><span>设备点位</span></div>
+          <div><b>{{ zoneCard.online }}</b><span>在线</span></div>
+          <div><b :class="{ 'tone-red': zoneCard.alarm > 0 }">{{ zoneCard.alarm }}</b><span>告警</span></div>
+          <div><b>{{ zoneCard.avgBright }}%</b><span>平均亮度</span></div>
+        </div>
+        <div class="zg-bdm__detail-row"><span>覆盖图层</span><b>{{ zoneCard.layersText }}</b></div>
+        <div class="zg-bdm__detail-row"><span>片区在线率</span><b class="tone-green">{{ zoneCard.onlineRate }}%</b></div>
+        <button class="zg-bdm__detail-btn" @click="focusActiveZone">聚焦该片区 →</button>
       </div>
 
-      <!-- 实时播报条 -->
+      <!-- 地图工具（右下） -->
+      <div class="zg-bdm__map-tools">
+        <div class="zg-bdm__zoombox">
+          <button class="zg-bdm__zoomb" title="缩小" @click.stop="zoomOut"><el-icon :size="13"><Minus /></el-icon></button>
+          <span class="zg-bdm__zoomval">{{ zoomPct }}%</span>
+          <button class="zg-bdm__zoomb" title="放大" @click.stop="zoomIn"><el-icon :size="13"><Plus /></el-icon></button>
+          <button class="zg-bdm__zoomb" title="复位视图" @click.stop="resetView"><el-icon :size="13"><RefreshLeft /></el-icon></button>
+        </div>
+        <button class="zg-bdm__toolbtn" @click.stop="toggle3D">{{ is3D ? '3D 视角' : '2D 平面' }}</button>
+        <button class="zg-bdm__toolbtn" @click.stop="toggleFull">{{ mapFull ? '退出全屏' : '全屏' }}</button>
+      </div>
+
+      <!-- 图例（右下上方） -->
+      <div class="zg-bdm__legend">
+        <span v-for="l in layerList.filter(x => layers[x.key])" :key="l.key" class="zg-bdm__legenditem">
+          <i :style="{ background: l.color }"></i>{{ l.key }}
+        </span>
+      </div>
+
+      <!-- 实时播报条（左下） -->
       <div v-if="fx.feed" class="zg-bdm__feed" @click.stop>
         <span class="zg-bdm__feed-tag"><i></i>实时播报</span>
         <transition name="bdmfeed" mode="out-in">
@@ -302,7 +366,7 @@
     </main>
 
     <!-- 右侧栏 -->
-    <aside v-show="!mapFull" class="zg-bdm__right">
+    <aside v-show="!mapFull && !panelsCollapsed" class="zg-bdm__right">
       <div class="zg-bdm__panel zg-bdm__ringpanel zg-bdm__panel--click" @click="showAlarmDetail">
         <div class="zg-bdm__panel-title"><span>今日告警</span><em>点击查看明细</em></div>
         <div class="zg-bdm__ringrow">
@@ -377,6 +441,19 @@
       </div>
     </aside>
 
+    <!-- 面板收起后的悬浮球 -->
+    <transition name="bdmball">
+      <button
+        v-if="panelsCollapsed && !mapFull"
+        class="zg-bdm__ball"
+        title="展开数据面板"
+        @click="panelsCollapsed = false"
+      >
+        <el-icon :size="20"><Grid /></el-icon>
+        <span>面板</span>
+      </button>
+    </transition>
+
     <!-- 底部模块快捷入口 -->
     <nav class="zg-bdm__dock">
       <button v-for="d in dockItems" :key="d.label" class="zg-bdm__dockbtn" :class="{ 'is-active': d.active }" @click="go(d.path)">
@@ -396,17 +473,13 @@
         <div class="zg-bdm__cfgrow">
           <span>地图视角</span>
           <el-radio-group v-model="is3D" size="small">
-            <el-radio-button :value="true">3D 视角</el-radio-button>
-            <el-radio-button :value="false">2D 平面</el-radio-button>
+            <el-radio-button :value="true">3D 立体视角</el-radio-button>
+            <el-radio-button :value="false">2D 俯视平面</el-radio-button>
           </el-radio-group>
         </div>
         <div class="zg-bdm__cfgrow">
-          <span>雷达扫描特效</span>
-          <el-switch v-model="fx.radar" size="small" />
-        </div>
-        <div class="zg-bdm__cfgrow">
-          <span>地标光束</span>
-          <el-switch v-model="fx.beams" size="small" />
+          <span>自动巡航（每 10 秒切换片区）</span>
+          <el-switch v-model="tourOn" size="small" />
         </div>
         <div class="zg-bdm__cfgrow">
           <span>实时播报条</span>
@@ -427,8 +500,9 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Setting, DataBoard, Sunny, Lightning, Lock, Operation, Monitor, Promotion, MagicStick,
-  Plus, Minus, RefreshLeft
+  Plus, Minus, RefreshLeft, Grid, Connection, Warning
 } from '@element-plus/icons-vue'
+import CityScene3D from './bigDataMap/CityScene3D.vue'
 
 const router = useRouter()
 
@@ -443,7 +517,106 @@ const sunset = '17:45'
 const sunriseOpen = '18:51'
 const sunsetClose = '05:47'
 
-// ============ 今日计划（可点击执行） ============
+// ============ 光照时间轴（昼夜） ============
+const initHour = (() => {
+  const d = new Date()
+  return +(d.getHours() + d.getMinutes() / 60).toFixed(1)
+})()
+const hour = ref(initHour)
+const hourLabel = computed(() => {
+  const h = Math.floor(hour.value) % 24
+  const m = Math.round((hour.value - Math.floor(hour.value)) * 60)
+  return `${pad(h)}:${pad(m)}`
+})
+const timePeriod = computed(() => {
+  const h = hour.value
+  if (h >= 6 && h < 8) return '清晨'
+  if (h >= 8 && h < 17) return '白天'
+  if (h >= 17 && h < 20) return '傍晚'
+  return '夜间'
+})
+function setHour(v) {
+  hour.value = v
+  ElMessage.success(`已切换光照时段：${pad(Math.floor(v) % 24)}:${pad(Math.round((v - Math.floor(v)) * 60))}`)
+}
+function onHourInput(e) {
+  hour.value = Number(e.target.value)
+}
+
+// ============ 3D 场景状态 ============
+const sceneRef = ref(null)
+const webglOk = ref(false)
+const webglFailed = ref(false)
+const is3D = ref(true)
+const mapFull = ref(false)
+const panelsCollapsed = ref(false)
+const zoomPct = ref(100)
+
+function onSceneReady() {
+  webglOk.value = true
+  webglFailed.value = false
+  if (selectedMarker.value) sceneRef.value?.setSelected(selectedMarker.value.id)
+  if (alarmFocus.value) sceneRef.value?.setAlarmFocus(true)
+}
+function onSceneFallback() {
+  webglFailed.value = true
+  webglOk.value = false
+}
+
+// ============ KPI（滚动数字） ============
+const kpi = reactive({ devices: 0, online: 0, light: 0, alarms: 0 })
+const KPI_TARGET = { devices: 5346, online: 93.2, light: 96.8, alarms: 2 }
+let kpiRaf = 0
+function runKpiCount() {
+  const start = performance.now()
+  const dur = 1500
+  const tick = (t) => {
+    const p = Math.min(1, (t - start) / dur)
+    const e = 1 - Math.pow(1 - p, 3)
+    kpi.devices = Math.round(KPI_TARGET.devices * e)
+    kpi.online = +(KPI_TARGET.online * e).toFixed(1)
+    kpi.light = +(KPI_TARGET.light * e).toFixed(1)
+    kpi.alarms = Math.round(KPI_TARGET.alarms * e)
+    if (p < 1) kpiRaf = requestAnimationFrame(tick)
+  }
+  kpiRaf = requestAnimationFrame(tick)
+}
+const alarmFocus = ref(false)
+function onKpiClick(type) {
+  if (type === 'devices') {
+    alarmFocus.value = false
+    sceneRef.value?.setAlarmFocus(false)
+    layerList.forEach((l) => { layers[l.key] = true })
+    keyword.value = ''
+    appliedKeyword.value = ''
+    selectedMarker.value = null
+    zoneOpen.value = false
+    sceneRef.value?.setSelected(null)
+    sceneRef.value?.resetView()
+    ElMessage.success('已重置筛选并回到全景视图')
+  } else if (type === 'online') {
+    ElMessage.success('设备在线率 93.2%：在线 4,982 台 / 离线 364 台，离线设备已纳入巡检计划')
+  } else if (type === 'light') {
+    ElMessage.success('今日亮灯率 96.8%：全市功能照明运行正常，异常灯具已自动派单')
+  } else if (type === 'alarm') {
+    alarmFocus.value = !alarmFocus.value
+    sceneRef.value?.setAlarmFocus(alarmFocus.value)
+    if (alarmFocus.value) {
+      pauseTourForInteraction()
+      const m = markers.find((x) => x.id === 'm3')
+      if (m) {
+        selectedMarker.value = { ...m, match: true }
+        sceneRef.value?.setSelected('m3')
+        sceneRef.value?.flyToMarker('m3')
+      }
+      ElMessage.warning('已聚焦今日告警点位（五一大道箱变02）')
+    } else {
+      ElMessage.info('已取消告警聚焦')
+    }
+  }
+}
+
+// ============ 今日计划（点击执行 + 联动昼夜光照） ============
 const todayPlans = reactive([
   { time: '18:51', name: '全市功能照明开灯', state: '待执行', done: false },
   { time: '22:30', name: '主次干道调光至 45%', state: '待执行', done: false },
@@ -453,12 +626,82 @@ function togglePlan(p) {
   p.done = !p.done
   p.state = p.done ? '已执行' : '待执行'
   if (p.done) {
+    const [hh, mm] = p.time.split(':').map(Number)
+    hour.value = +(hh + mm / 60).toFixed(1)
     pushFeed(`计划任务「${p.name}」已下发执行`)
     ElMessage.success(`已执行计划：${p.time} ${p.name}`)
   } else {
     ElMessage.info(`已撤销计划「${p.name}」的执行状态`)
   }
 }
+
+// ============ 片区 & 自动巡航 ============
+const zones = [
+  { name: '五一商圈', x: -22, z: -53 },
+  { name: '芙蓉广场', x: 135, z: -124 },
+  { name: '湘江风光带', x: -142, z: -146 },
+  { name: '麓山片区', x: -232, z: 94 },
+  { name: '解放西片区', x: 36, z: 57 },
+  { name: '高新技术产业开发区', x: 218, z: 50 },
+  { name: '人民东路片区', x: 310, z: -59 }
+]
+const tourOn = ref(true)
+const tourIndex = ref(-1)
+const activeZone = ref('')
+const zoneOpen = ref(false)
+let tourTimer = null
+function toggleTour() {
+  tourOn.value = !tourOn.value
+  if (tourOn.value) ElMessage.success('自动巡航已开启：每 10 秒切换聚焦片区')
+  else ElMessage.info('自动巡航已暂停')
+}
+// 用户手动操作（选点 / 搜索 / 片区 / 告警聚焦）时自动暂停巡航，避免打断操作；可点击左上角「巡航」恢复
+function pauseTourForInteraction() {
+  if (tourOn.value) {
+    tourOn.value = false
+    ElMessage.info('已切换为手动操作，自动巡航已暂停（点击左上角「巡航」可恢复）')
+  }
+}
+function nextTour() {
+  if (!tourOn.value) return
+  if (document.hidden) return
+  tourIndex.value = (tourIndex.value + 1) % zones.length
+  const z = zones[tourIndex.value]
+  activeZone.value = z.name
+  zoneOpen.value = true
+  selectedMarker.value = null
+  sceneRef.value?.setSelected(null)
+  sceneRef.value?.focusZone(z.name)
+}
+function focusActiveZone() {
+  if (!activeZone.value) return
+  pauseTourForInteraction()
+  sceneRef.value?.focusZone(activeZone.value)
+  ElMessage.success(`已聚焦片区：${activeZone.value}`)
+}
+function closeZone() {
+  zoneOpen.value = false
+  activeZone.value = ''
+}
+const zoneCard = computed(() => {
+  if (!activeZone.value) return null
+  const ms = markers.filter((m) => m.area === activeZone.value)
+  if (!ms.length) return null
+  const online = ms.filter((m) => m.status === '在线' || m.status === '正常').length
+  const alarm = ms.filter((m) => m.status === '告警').length
+  const brights = ms.filter((m) => typeof m.brightness === 'number').map((m) => m.brightness)
+  const avgBright = brights.length ? Math.round(brights.reduce((a, b) => a + b, 0) / brights.length) : 88
+  const layerSet = [...new Set(ms.map((m) => m.layer))]
+  return {
+    name: activeZone.value,
+    total: ms.length,
+    online,
+    alarm,
+    avgBright,
+    onlineRate: Math.round((online / ms.length) * 100),
+    layersText: layerSet.join(' / ')
+  }
+})
 
 // ============ 图层与点位 ============
 const layerList = [
@@ -471,9 +714,6 @@ const layerList = [
 ]
 const layers = reactive({ 灯杆: true, 灯控: true, 信息屏: true, 摄像头: true, 传感器: true, 集控: true })
 const layersOn = computed(() => layerList.some((l) => layers[l.key]))
-const totalDevices = computed(() => layerList.reduce((n, l) => n + l.count, 0).toLocaleString())
-const onlineRate = 93.2
-
 const toneColor = { cyan: '#38bdf8', red: '#fb7185', green: '#34d399', amber: '#fbbf24', pink: '#f472b6' }
 
 const markers = [
@@ -509,6 +749,8 @@ const keyword = ref('')
 const appliedKeyword = ref('')
 const selectedMarker = ref(null)
 const suggestOpen = ref(false)
+const mapRef = ref(null)
+const hoverInfo = ref(null)
 
 const visibleMarkers = computed(() => {
   const kw = appliedKeyword.value.trim().toLowerCase()
@@ -516,8 +758,8 @@ const visibleMarkers = computed(() => {
     .filter((m) => layers[m.layer])
     .map((m) => ({ ...m, match: !kw || `${m.name} ${m.layer} ${m.area}`.toLowerCase().includes(kw) }))
 })
+const hoverMarker = computed(() => (hoverInfo.value ? markers.find((m) => m.id === hoverInfo.value.id) : null))
 
-// 搜索联想（输入即匹配，点击直接定位）
 const suggestions = computed(() => {
   if (!suggestOpen.value) return []
   const kw = keyword.value.trim().toLowerCase()
@@ -526,19 +768,31 @@ const suggestions = computed(() => {
     .filter((m) => layers[m.layer] && `${m.name} ${m.layer} ${m.area}`.toLowerCase().includes(kw))
     .slice(0, 5)
 })
-function pickSuggestion(m) {
+
+function putMarker(m) {
+  pauseTourForInteraction()
   keyword.value = m.name
   appliedKeyword.value = ''
   suggestOpen.value = false
   selectedMarker.value = { ...m, match: true }
-  ElMessage.success(`已定位：${m.name}`)
+  zoneOpen.value = false
+  sceneRef.value?.setSelected(m.id)
 }
-
+function pickSuggestion(m) {
+  putMarker(m)
+  sceneRef.value?.flyToMarker(m.id)
+  ElMessage.success(`已飞行定位：${m.name}`)
+}
 function onSearch() {
   appliedKeyword.value = keyword.value
   suggestOpen.value = false
   const hit = visibleMarkers.value.filter((m) => m.match)
-  if (appliedKeyword.value.trim() && hit.length) selectedMarker.value = hit[0]
+  if (appliedKeyword.value.trim() && hit.length) {
+    selectedMarker.value = hit[0]
+    zoneOpen.value = false
+    sceneRef.value?.setSelected(hit[0].id)
+    sceneRef.value?.flyToMarker(hit[0].id)
+  }
   ElMessage.success(`查询完成，共定位 ${hit.length} 个对象`)
 }
 function onResetSearch() {
@@ -546,31 +800,43 @@ function onResetSearch() {
   appliedKeyword.value = ''
   suggestOpen.value = false
   selectedMarker.value = null
+  zoneOpen.value = false
+  sceneRef.value?.setSelected(null)
+  sceneRef.value?.resetView()
   ElMessage.success('查询条件已重置')
 }
 function onLayerToggle() {
-  if (selectedMarker.value && !layers[selectedMarker.value.layer]) selectedMarker.value = null
+  if (selectedMarker.value && !layers[selectedMarker.value.layer]) {
+    selectedMarker.value = null
+    sceneRef.value?.setSelected(null)
+  }
 }
 function showAllLayers() {
   layerList.forEach((l) => { layers[l.key] = true })
   ElMessage.success('已显示全部图层')
 }
 function locateMe() {
-  selectMarker({ id: 'm1' })
-  zoom.value = 1.25
-  ElMessage.success('已定位到当前位置：五一商圈')
+  const m = markers.find((x) => x.id === 'm1') || markers[0]
+  if (!m) return
+  putMarker(m)
+  sceneRef.value?.flyToMarker(m.id)
+  ElMessage.success(`已定位到当前位置：${m.area} · ${m.name}`)
 }
 
 // 点位选择 & 快捷控制
 function selectMarker(m) {
+  pauseTourForInteraction()
   const origin = markers.find((x) => x.id === m.id) || m
   selectedMarker.value = { ...origin, match: true }
+  zoneOpen.value = false
+  sceneRef.value?.setSelected(origin.id)
 }
 function patchMarker(id, patch) {
   const origin = markers.find((x) => x.id === id)
   if (origin) Object.assign(origin, patch)
-  const cur = selectedMarker.value && selectedMarker.value.id === id ? { ...(markers.find((x) => x.id === id)), match: true } : null
-  if (cur) selectedMarker.value = cur
+  if (selectedMarker.value && selectedMarker.value.id === id) {
+    selectedMarker.value = { ...(markers.find((x) => x.id === id)), match: true }
+  }
 }
 const markerActions = computed(() => {
   const m = selectedMarker.value
@@ -596,7 +862,7 @@ function onMarkerAction(key) {
     pushFeed(`${m.name} 执行关灯指令成功`)
     ElMessage.success(`${m.name} 已关灯`)
   } else if (key === 'dim') {
-    ElMessageBox.prompt(`请输入目标亮度（0-100）`, `调光 · ${m.name}`, {
+    ElMessageBox.prompt('请输入目标亮度（0-100）', `调光 · ${m.name}`, {
       inputValue: String(m.brightness ?? 80),
       inputPattern: /^(100|[1-9]?\d)$/,
       inputErrorMessage: '请输入 0-100 的整数'
@@ -616,32 +882,78 @@ function onMarkerAction(key) {
   }
 }
 
-// ============ 3D / 全屏 / 缩放 / 配置 ============
-const is3D = ref(true)
-const mapFull = ref(false)
-const zoom = ref(1)
-const fx = reactive({ radar: true, beams: true, feed: true })
-const worldStyle = computed(() => {
-  const base = is3D.value ? 1 : 1.05
-  return { transform: `scale(${(zoom.value * base).toFixed(3)})`, transition: 'transform .55s cubic-bezier(.22,.9,.36,1)' }
-})
+// 3D 场景事件
+function onScenePick(id) {
+  if (!id) {
+    selectedMarker.value = null
+    zoneOpen.value = false
+    sceneRef.value?.setSelected(null)
+    return
+  }
+  const m = markers.find((x) => x.id === id)
+  if (m) selectMarker(m)
+}
+function onSceneHover(h) {
+  if (!h) { hoverInfo.value = null; return }
+  const rect = mapRef.value ? mapRef.value.getBoundingClientRect() : { left: 0, top: 0 }
+  hoverInfo.value = { id: h.id, x: h.clientX - rect.left + 16, y: h.clientY - rect.top + 14 }
+}
+function onSceneZone(name) {
+  pauseTourForInteraction()
+  activeZone.value = name
+  zoneOpen.value = true
+  selectedMarker.value = null
+  sceneRef.value?.setSelected(null)
+  ElMessage.success(`已聚焦片区：${name}`)
+}
+function closeDetail() {
+  selectedMarker.value = null
+  sceneRef.value?.setSelected(null)
+}
+function onMapClick() {
+  if (selectedMarker.value) {
+    selectedMarker.value = null
+    sceneRef.value?.setSelected(null)
+  }
+  if (zoneOpen.value) zoneOpen.value = false
+}
+
+// ============ 视图 / 缩放 / 全屏 / 配置 ============
+const fallbackWorldStyle = computed(() => ({
+  transform: `scale(${is3D.value ? 1 : 1.05}) scale(${zoomPct.value / 100})`
+}))
 function toggle3D() {
   is3D.value = !is3D.value
-  ElMessage.success(is3D.value ? '已切换为 3D 立体视角' : '已切换为 2D 平面视角')
+  ElMessage.success(is3D.value ? '已切换为 3D 立体视角' : '已切换为 2D 俯视平面')
 }
 function toggleFull() {
   mapFull.value = !mapFull.value
-  if (mapFull.value) ElMessage.success('已进入地图全屏模式，再次点击或按 ESC 退出')
+  if (mapFull.value) {
+    // 进入全屏时收起详情/片区卡，ESC 可直接退出全屏
+    selectedMarker.value = null
+    zoneOpen.value = false
+    sceneRef.value?.setSelected(null)
+    ElMessage.success('已进入全屏模式，再次点击或按 ESC 退出')
+  }
 }
-function zoomIn() { zoom.value = Math.min(1.6, +(zoom.value + 0.15).toFixed(2)) }
-function zoomOut() { zoom.value = Math.max(0.8, +(zoom.value - 0.15).toFixed(2)) }
+function togglePanels() {
+  panelsCollapsed.value = !panelsCollapsed.value
+}
+function zoomIn() {
+  if (webglOk.value) sceneRef.value?.zoomBy(0.82)
+  else zoomPct.value = Math.min(160, zoomPct.value + 15)
+}
+function zoomOut() {
+  if (webglOk.value) sceneRef.value?.zoomBy(1.22)
+  else zoomPct.value = Math.max(80, zoomPct.value - 15)
+}
 function resetView() {
-  zoom.value = 1
+  sceneRef.value?.resetView()
+  if (!webglOk.value) zoomPct.value = 100
   selectedMarker.value = null
+  zoneOpen.value = false
+  sceneRef.value?.setSelected(null)
   ElMessage.success('视图已复位')
-}
-function onMapClick() {
-  if (selectedMarker.value) selectedMarker.value = null
 }
 const cfgOpen = ref(false)
 function saveConfig() {
@@ -657,6 +969,7 @@ const liveFeeds = reactive([
   { time: '18:01:18', text: '全市亮灯率 96.8% · 灯控在线率 98.6%' }
 ])
 const feedIndex = ref(0)
+const fx = reactive({ feed: true })
 let feedTimer = null
 function pushFeed(text) {
   liveFeeds.unshift({ time: clockTime.value, text })
@@ -667,13 +980,13 @@ function pushFeed(text) {
 // ============ 告警明细 ============
 function showAlarmDetail() {
   ElMessageBox.alert(
-    '1. 一级告警 · 芙蓉区五一大道箱变02 设备掉电告警（持续中，已派单）\n2. 一级告警 · 岳麓区麓山南路 036 号灯控 通信离线（已恢复）\n\n点击地图上的告警点位（红色标记）可查看详情并处理。',
+    '1. 一级告警 · 芙蓉区五一大道箱变02 设备掉电告警（持续中，已派单）\n2. 一级告警 · 岳麓区麓山南路 036 号灯控 通信离线（已恢复）\n\n提示：点击顶部 KPI「今日告警」可在地图上聚焦告警点位。',
     '今日告警明细',
     { confirmButtonText: '关闭' }
   )
 }
 
-// ============ 地图几何（等距投影） ============
+// ============ SVG 降级几何（WebGL 不可用时使用） ============
 function mulberry32(a) {
   return function () {
     a |= 0; a = (a + 0x6d2b79f5) | 0
@@ -684,7 +997,6 @@ function mulberry32(a) {
 }
 const iso = (x, y, z = 0) => [500 + (x - y) * 0.5, 96 + (x + y) * 0.3 - z]
 const pt = (p) => `${p[0].toFixed(1)},${p[1].toFixed(1)}`
-
 const roadLines = (() => {
   const lines = []
   const range = [0, 110, 220, 330, 440, 550, 660, 770, 880]
@@ -698,7 +1010,6 @@ const roadLines = (() => {
   })
   return lines
 })()
-
 const buildingPolys = (() => {
   const rnd = mulberry32(20261221)
   const cells = [16, 128, 240, 352, 464, 576, 688, 800]
@@ -719,34 +1030,18 @@ const buildingPolys = (() => {
       const left = [iso(x, y2, height), iso(x2, y2, height), iso(x2, y2, 0), iso(x, y2, 0)]
       const right = [iso(x2, y, height), iso(x2, y2, height), iso(x2, y2, 0), iso(x2, y, 0)]
       const ridge = [iso(x2, y2, height), iso(x2, y2, 0)]
-      list.push({ order: x + y, height, top: top.map(pt).join(' '), left: left.map(pt).join(' '), right: right.map(pt).join(' '), ridge: ridge.map(pt).join(' '), grad: rnd() > 0.5 })
+      list.push({ order: x + y, top: top.map(pt).join(' '), left: left.map(pt).join(' '), right: right.map(pt).join(' '), ridge: ridge.map(pt).join(' '), grad: rnd() > 0.5 })
     }
   }
-  // 地标塔（三根高塔）
   ;[[430, 430, 260], [560, 300, 230], [300, 560, 200]].forEach(([x, y, h]) => {
     const s = 36
     const top = [iso(x, y, h), iso(x + s, y, h), iso(x + s, y + s, h), iso(x, y + s, h)]
     const left = [iso(x, y + s, h), iso(x + s, y + s, h), iso(x + s, y + s, 0), iso(x, y + s, 0)]
     const right = [iso(x + s, y, h), iso(x + s, y + s, h), iso(x + s, y + s, 0), iso(x + s, y, 0)]
-    list.push({ order: x + y + 1, height: h, top: top.map(pt).join(' '), left: left.map(pt).join(' '), right: right.map(pt).join(' '), ridge: `${iso(x + s, y + s, h).map((n) => n.toFixed(1))} ${iso(x + s, y + s, 0).map((n) => n.toFixed(1))}`, grad: true, tower: true })
+    list.push({ order: x + y + 1, top: top.map(pt).join(' '), left: left.map(pt).join(' '), right: right.map(pt).join(' '), ridge: `${iso(x + s, y + s, h).map((n) => n.toFixed(1))} ${iso(x + s, y + s, 0).map((n) => n.toFixed(1))}`, grad: true })
   })
   return list.sort((a, b) => a.order - b.order)
 })()
-
-// 地标塔光柱（取塔顶中心点）
-const towerBeams = (() => {
-  return buildingPolys.filter((b) => b.tower).map((b) => {
-    const p = b.top.split(' ')[0].split(',').map(Number)
-    const x = p[0]
-    const y = p[1]
-    return {
-      x,
-      y,
-      beam: `${x - 7},${y} ${x + 7},${y} ${x + 26},${y - 190} ${x - 26},${y - 190}`
-    }
-  })
-})()
-
 const flowDots = (() => {
   const pts = []
   const rnd = mulberry32(9988)
@@ -758,7 +1053,6 @@ const flowDots = (() => {
   }
   return pts
 })()
-
 const mapLabels = [
   { name: '高新技术产业开发区', x: 73, y: 61 },
   { name: '麓山片区', x: 21, y: 76 },
@@ -771,8 +1065,8 @@ const mapLabels = [
 
 // ============ 图表数据 ============
 const weekDays = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
-function timeToY(hour) {
-  return 10 + ((24 - hour) / 24) * 100
+function timeToY(h) {
+  return 10 + ((24 - h) / 24) * 100
 }
 const openHours = [18.85, 18.87, 18.9, 18.88, 18.92, 18.95, 18.9]
 const closeHours = [5.78, 5.75, 5.72, 5.8, 5.78, 5.82, 5.8]
@@ -780,7 +1074,6 @@ const openDots = openHours.map((h, i) => [40 + i * 30, timeToY(h)])
 const closeDots = closeHours.map((h, i) => [40 + i * 30, timeToY(h)])
 const openLine = openDots.map((p) => p.join(',')).join(' ')
 const closeLine = closeDots.map((p) => p.join(',')).join(' ')
-
 function ringDash(percent) {
   return ((Math.max(0, Math.min(100, percent)) / 100) * 175.93).toFixed(1)
 }
@@ -798,15 +1091,9 @@ const poleStats = [
   { label: '普通杆', value: '700' }
 ]
 const energyBars = [
-  { day: '12-15', value: 6.2 },
-  { day: '12-16', value: 8.1 },
-  { day: '12-17', value: 7.4 },
-  { day: '12-18', value: 9.3 },
-  { day: '12-19', value: 8.6 },
-  { day: '12-20', value: 7.8 },
-  { day: '12-21', value: 8.9 }
+  { day: '12-15', value: 6.2 }, { day: '12-16', value: 8.1 }, { day: '12-17', value: 7.4 },
+  { day: '12-18', value: 9.3 }, { day: '12-19', value: 8.6 }, { day: '12-20', value: 7.8 }, { day: '12-21', value: 8.9 }
 ]
-
 const dockItems = [
   { label: '智慧照明', icon: Sunny, path: '/control/lighting/home', active: true },
   { label: '供电管理', icon: Lightning, path: '/control/power/home' },
@@ -834,17 +1121,21 @@ function go(path) {
   router.push(path).catch(() => {})
 }
 
-// 键盘快捷键：ESC 退出全屏/关闭详情，+/- 缩放
+// ============ 键盘快捷键 ============
 function onKey(e) {
   const tag = (e.target && e.target.tagName) || ''
-  if (['INPUT', 'TEXTAREA'].includes(tag)) return
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return
   if (e.key === 'Escape') {
-    if (selectedMarker.value) selectedMarker.value = null
+    if (selectedMarker.value) closeDetail()
+    else if (zoneOpen.value) closeZone()
     else if (mapFull.value) mapFull.value = false
   } else if (e.key === '+' || e.key === '=') {
     zoomIn()
   } else if (e.key === '-') {
     zoomOut()
+  } else if (e.key === ' ') {
+    e.preventDefault()
+    toggleTour()
   }
 }
 
@@ -853,11 +1144,15 @@ onMounted(() => {
   feedTimer = setInterval(() => {
     feedIndex.value = (feedIndex.value + 1) % liveFeeds.length
   }, 4200)
+  tourTimer = setInterval(nextTour, 10000)
+  runKpiCount()
   window.addEventListener('keydown', onKey)
 })
 onUnmounted(() => {
   if (timer) clearInterval(timer)
   if (feedTimer) clearInterval(feedTimer)
+  if (tourTimer) clearInterval(tourTimer)
+  if (kpiRaf) cancelAnimationFrame(kpiRaf)
   window.removeEventListener('keydown', onKey)
 })
 </script>
@@ -867,9 +1162,10 @@ onUnmounted(() => {
   position: relative;
   display: grid;
   grid-template-columns: 250px 1fr 258px;
-  grid-template-rows: 60px 1fr 78px;
+  grid-template-rows: 58px 78px 1fr 78px;
   grid-template-areas:
     'top top top'
+    'kpi kpi kpi'
     'left map right'
     'left dock right';
   min-height: calc(100vh - 98px);
@@ -878,21 +1174,23 @@ onUnmounted(() => {
   border-radius: 14px;
   color: #cfe3ff;
   font-family: 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  background:
-    radial-gradient(ellipse 70% 60% at 50% 42%, #17458a 0%, #0b2554 42%, #05122e 100%);
+  background: radial-gradient(ellipse 70% 60% at 50% 42%, #123c7e 0%, #0a2250 44%, #040f26 100%);
   box-shadow: 0 22px 60px -22px rgba(2, 12, 34, 0.95), inset 0 0 0 1px rgba(96, 165, 250, 0.16);
+  animation: bdmFadeIn 0.6s ease-out;
 }
-.zg-bdm.is-mapfull {
+@keyframes bdmFadeIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.zg-bdm.is-mapfull,
+.zg-bdm.is-collapsed {
   grid-template-columns: 0 1fr 0;
 }
 
 /* ============ 氛围背景 ============ */
 .zg-bdm__aurora {
   position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 0;
-  .orb {
-    position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.5;
-    animation: bdmFloat 14s ease-in-out infinite alternate;
-  }
+  .orb { position: absolute; border-radius: 50%; filter: blur(60px); opacity: 0.5; animation: bdmFloat 14s ease-in-out infinite alternate; }
   .orb-1 { width: 420px; height: 420px; left: -120px; top: -160px; background: radial-gradient(circle, rgba(56, 189, 248, 0.45), transparent 70%); }
   .orb-2 { width: 520px; height: 520px; right: -160px; bottom: -200px; background: radial-gradient(circle, rgba(99, 102, 241, 0.45), transparent 70%); animation-delay: -5s; }
   .orb-3 { width: 360px; height: 360px; left: 42%; top: 30%; background: radial-gradient(circle, rgba(14, 165, 233, 0.28), transparent 70%); animation-delay: -9s; }
@@ -904,10 +1202,7 @@ onUnmounted(() => {
       radial-gradient(1.6px 1.6px at 46% 12%, rgba(255, 255, 255, 0.6) 50%, transparent 51%),
       radial-gradient(1px 1px at 64% 84%, rgba(186, 230, 253, 0.65) 50%, transparent 51%),
       radial-gradient(1.3px 1.3px at 82% 26%, rgba(255, 255, 255, 0.7) 50%, transparent 51%),
-      radial-gradient(1px 1px at 92% 68%, rgba(186, 230, 253, 0.6) 50%, transparent 51%),
-      radial-gradient(1.2px 1.2px at 6% 88%, rgba(255, 255, 255, 0.5) 50%, transparent 51%),
-      radial-gradient(1px 1px at 56% 52%, rgba(186, 230, 253, 0.5) 50%, transparent 51%);
-    background-size: 100% 100%;
+      radial-gradient(1px 1px at 92% 68%, rgba(186, 230, 253, 0.6) 50%, transparent 51%);
     animation: bdmTwinkle 4.5s ease-in-out infinite alternate;
   }
 }
@@ -928,30 +1223,16 @@ onUnmounted(() => {
   background: linear-gradient(180deg, rgba(6, 22, 56, 0.96), rgba(8, 25, 58, 0.45));
   border-bottom: 1px solid rgba(96, 165, 250, 0.28);
   position: relative; z-index: 6;
-  &::after {
-    content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.85), transparent);
-  }
+  &::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.85), transparent); }
 }
 .zg-bdm__top-left { display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: #8fb3e6; flex-shrink: 0; }
 .zg-bdm__top-left b { color: #e0f2fe; font-family: var(--zg-font-mono, monospace); font-weight: 600; }
-.zg-bdm__clocktxt { letter-spacing: 0.5px; }
 .zg-bdm__pulse { width: 7px; height: 7px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.22); animation: bdmPulse 1.8s ease-in-out infinite; }
 @keyframes bdmPulse {
   0%, 100% { box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3); }
   50% { box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.05); }
 }
 .zg-bdm__sun { margin-left: 4px; color: #7ea6dd; }
-.zg-bdm__stats { display: flex; align-items: center; gap: 12px; margin-left: 8px; }
-.zg-bdm__stat {
-  display: inline-flex; align-items: center; gap: 4px; color: #8fb3e6; font-size: 11px;
-
-  b { color: #7dd3fc; font-family: var(--zg-font-mono, monospace); }
-  .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; box-shadow: 0 0 6px currentColor; }
-  .dot--cyan { background: #38bdf8; color: #38bdf8; }
-  .dot--green { background: #34d399; color: #34d399; }
-  .dot--amber { background: #fbbf24; color: #fbbf24; }
-}
 .zg-bdm__title { display: flex; align-items: center; gap: 16px; position: absolute; left: 50%; transform: translateX(-50%); }
 .zg-bdm__title-wrap { text-align: center; }
 .zg-bdm__title h1 {
@@ -961,10 +1242,7 @@ onUnmounted(() => {
   filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.45));
   white-space: nowrap;
 }
-.zg-bdm__title p {
-  margin: 2px 0 0; font-size: 10.5px; letter-spacing: 3px; color: #7ea6dd;
-  text-transform: uppercase;
-}
+.zg-bdm__title p { margin: 2px 0 0; font-size: 10.5px; letter-spacing: 3px; color: #7ea6dd; text-transform: uppercase; }
 .zg-bdm__title-deco {
   width: 110px; height: 2px; background: linear-gradient(90deg, transparent, #38bdf8, transparent); position: relative;
   &::after { content: ''; position: absolute; top: -3px; left: 50%; width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 12px #38bdf8; transform: translateX(-50%); animation: bdmDotMove 3s ease-in-out infinite alternate; }
@@ -983,9 +1261,53 @@ onUnmounted(() => {
   &:hover { background: linear-gradient(180deg, rgba(56, 189, 248, 0.45), rgba(37, 99, 235, 0.5)); border-color: #7dd3fc; color: #fff; box-shadow: 0 0 16px rgba(56, 189, 248, 0.35); transform: translateY(-1px); }
 }
 
+/* ============ KPI 指标带 ============ */
+.zg-bdm__kpi {
+  grid-area: kpi;
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;
+  padding: 10px 14px 4px;
+  position: relative; z-index: 5;
+}
+.zg-bdm__kpicard {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px; border-radius: 11px; cursor: pointer; text-align: left;
+  border: 1px solid rgba(96, 165, 250, 0.26);
+  background: linear-gradient(160deg, rgba(16, 46, 98, 0.85), rgba(8, 25, 58, 0.78));
+  box-shadow: inset 0 0 26px rgba(56, 130, 246, 0.1), 0 6px 18px -12px rgba(0, 0, 0, 0.6);
+  transition: all 0.22s ease; position: relative; overflow: hidden;
+  &::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: #38bdf8; opacity: 0.9; }
+  &:hover { transform: translateY(-2px); border-color: rgba(125, 211, 252, 0.6); box-shadow: inset 0 0 30px rgba(56, 130, 246, 0.2), 0 12px 26px -12px rgba(56, 189, 248, 0.55); }
+  &.is-active { border-color: #fbbf24; box-shadow: 0 0 22px -6px rgba(251, 191, 36, 0.65); }
+  &.tone-cyan::after { background: #38bdf8; }
+  &.tone-green::after { background: #34d399; }
+  &.tone-indigo::after { background: #818cf8; }
+  &.tone-amber::after { background: #fbbf24; }
+}
+.zg-bdm__kpiico {
+  width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+  display: grid; place-items: center; color: #7dd3fc;
+  background: rgba(37, 99, 235, 0.38); border: 1px solid rgba(125, 211, 252, 0.35);
+  box-shadow: 0 0 14px -4px rgba(56, 189, 248, 0.6);
+  .tone-green & { color: #34d399; background: rgba(16, 185, 129, 0.2); border-color: rgba(52, 211, 153, 0.4); box-shadow: 0 0 14px -4px rgba(52, 211, 153, 0.6); }
+  .tone-indigo & { color: #a5b4fc; background: rgba(99, 102, 241, 0.3); border-color: rgba(165, 180, 252, 0.4); box-shadow: 0 0 14px -4px rgba(129, 140, 248, 0.6); }
+  .tone-amber & { color: #fbbf24; background: rgba(245, 158, 11, 0.22); border-color: rgba(251, 191, 36, 0.4); box-shadow: 0 0 14px -4px rgba(251, 191, 36, 0.6); }
+}
+.zg-bdm__kpibody { flex: 1; min-width: 0; }
+.zg-bdm__kpinum {
+  font-size: 25px; font-weight: 800; line-height: 1.05; color: #f0f9ff;
+  font-family: 'Consolas', 'SF Mono', monospace; letter-spacing: 0.5px;
+  text-shadow: 0 0 16px rgba(56, 189, 248, 0.55);
+  em { font-size: 12px; font-style: normal; color: #7ea6dd; margin-left: 3px; font-weight: 500; }
+  .tone-green & { text-shadow: 0 0 16px rgba(52, 211, 153, 0.55); }
+  .tone-indigo & { text-shadow: 0 0 16px rgba(129, 140, 248, 0.6); }
+  .tone-amber & { text-shadow: 0 0 16px rgba(251, 191, 36, 0.55); }
+}
+.zg-bdm__kpilbl { font-size: 11.5px; color: #9ec5f5; margin-top: 2px; }
+.zg-bdm__kpisub { font-size: 10px; line-height: 1.5; color: #7ea6dd; text-align: right; flex-shrink: 0; font-family: var(--zg-font-mono, monospace); }
+
 /* ============ 面板通用 ============ */
 .zg-bdm__left, .zg-bdm__right {
-  display: flex; flex-direction: column; gap: 10px; padding: 12px 10px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding: 8px 10px 10px; overflow-y: auto;
   position: relative; z-index: 5; scrollbar-width: thin; scrollbar-color: rgba(96, 165, 250, 0.3) transparent;
 }
 .zg-bdm__left { grid-area: left; }
@@ -998,13 +1320,26 @@ onUnmounted(() => {
   box-shadow: inset 0 0 26px rgba(56, 130, 246, 0.1), 0 6px 18px -12px rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(5px);
   transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
-  &::before, &::after {
-    content: ''; position: absolute; width: 10px; height: 10px; pointer-events: none; opacity: 0.85;
-  }
+  animation: bdmPanelIn 0.55s ease-out both;
+  &::before, &::after { content: ''; position: absolute; width: 10px; height: 10px; pointer-events: none; opacity: 0.85; }
   &::before { left: -1px; top: -1px; border-left: 2px solid #38bdf8; border-top: 2px solid #38bdf8; border-top-left-radius: 9px; }
   &::after { right: -1px; bottom: -1px; border-right: 2px solid #38bdf8; border-bottom: 2px solid #38bdf8; border-bottom-right-radius: 9px; }
   &:hover { border-color: rgba(125, 211, 252, 0.55); box-shadow: inset 0 0 30px rgba(56, 130, 246, 0.16), 0 10px 26px -14px rgba(56, 189, 248, 0.5); }
   &--click { cursor: pointer; }
+}
+.zg-bdm__left .zg-bdm__panel:nth-child(2) { animation-delay: 0.08s; }
+.zg-bdm__left .zg-bdm__panel:nth-child(3) { animation-delay: 0.16s; }
+.zg-bdm__right .zg-bdm__panel:nth-child(2) { animation-delay: 0.1s; }
+.zg-bdm__right .zg-bdm__panel:nth-child(3) { animation-delay: 0.18s; }
+.zg-bdm__right .zg-bdm__panel:nth-child(4) { animation-delay: 0.26s; }
+@keyframes bdmPanelIn {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.zg-bdm__right .zg-bdm__panel { animation-name: bdmPanelInR; }
+@keyframes bdmPanelInR {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: translateX(0); }
 }
 .zg-bdm__panel-title {
   display: flex; align-items: center; justify-content: space-between;
@@ -1040,7 +1375,7 @@ onUnmounted(() => {
   :deep(.el-input__inner::placeholder) { color: #6b8fc4; }
 }
 .zg-bdm__suggest {
-  position: absolute; left: 0; right: 0; top: 32px; z-index: 20;
+  position: absolute; left: 0; right: 0; top: 32px; z-index: 30;
   background: rgba(7, 22, 52, 0.98); border: 1px solid rgba(96, 165, 250, 0.5); border-radius: 8px;
   box-shadow: 0 14px 32px -10px rgba(0, 0, 0, 0.7); overflow: hidden;
 }
@@ -1090,91 +1425,69 @@ onUnmounted(() => {
 .zg-bdm__plantime { width: 42px; color: #7dd3fc; font-family: var(--zg-font-mono, monospace); }
 .zg-bdm__planname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .zg-bdm__planstate { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(245, 158, 11, 0.18); color: #fbbf24; transition: all 0.2s; }
-
 .zg-bdm__linechart, .zg-bdm__barchart { width: 100%; height: auto; display: block; }
 .zg-bdm__chartpanel { padding-bottom: 6px; }
 
 /* ============ 中央地图 ============ */
 .zg-bdm__map {
   grid-area: map;
-  position: relative; overflow: hidden; min-width: 0;
-  background: radial-gradient(ellipse at 52% 46%, rgba(37, 99, 235, 0.32) 0%, rgba(8, 25, 58, 0.05) 58%, transparent 75%);
+  position: relative; overflow: hidden; min-width: 0; min-height: 0;
+  background: radial-gradient(ellipse at 52% 46%, rgba(37, 99, 235, 0.3) 0%, rgba(8, 25, 58, 0.05) 58%, transparent 75%);
   cursor: default;
 }
 .zg-bdm__map-bg {
-  position: absolute; inset: 0;
-  background-image: linear-gradient(rgba(96, 165, 250, 0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(96, 165, 250, 0.06) 1px, transparent 1px);
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background-image: linear-gradient(rgba(96, 165, 250, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(96, 165, 250, 0.05) 1px, transparent 1px);
   background-size: 46px 46px;
   mask-image: radial-gradient(ellipse at 50% 50%, #000 30%, transparent 82%);
 }
-.zg-bdm__radar {
-  position: absolute; left: 50%; top: 52%; width: 680px; height: 680px; margin: -340px 0 0 -340px;
-  border-radius: 50%; pointer-events: none; z-index: 1;
-  background: conic-gradient(from 0deg, rgba(56, 189, 248, 0) 0deg, rgba(56, 189, 248, 0.16) 42deg, rgba(56, 189, 248, 0) 92deg);
-  mask-image: radial-gradient(circle, transparent 32%, #000 60%, transparent 80%);
-  animation: bdmSweep 9s linear infinite;
-  opacity: 0.8;
+.zg-bdm__loading {
+  position: absolute; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 13px; color: #7dd3fc; letter-spacing: 2px;
+  .ring { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(125, 211, 252, 0.25); border-top-color: #7dd3fc; animation: bdmSpin 0.9s linear infinite; }
 }
-@keyframes bdmSweep {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+@keyframes bdmSpin { to { transform: rotate(360deg); } }
+
+/* 点位悬停气泡 */
+.zg-bdm__hover {
+  position: absolute; z-index: 12; pointer-events: none;
+  display: flex; flex-direction: column; gap: 2px; max-width: 240px;
+  padding: 7px 10px; border-radius: 8px; white-space: nowrap;
+  background: rgba(6, 22, 52, 0.94); border: 1px solid rgba(125, 211, 252, 0.6);
+  box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.8), 0 0 16px -4px rgba(56, 189, 248, 0.6);
+  b { font-size: 12px; color: #e0f2fe; }
+  span { font-size: 10.5px; color: #7dd3fc; }
 }
-.zg-bdm__map-scan {
-  position: absolute; left: 50%; top: 50%; width: 72%; height: 72%; transform: translate(-50%, -50%);
-  border-radius: 50%; border: 1px solid rgba(56, 189, 248, 0.12);
-  box-shadow: 0 0 0 48px rgba(56, 189, 248, 0.03), 0 0 0 98px rgba(56, 189, 248, 0.02);
-  pointer-events: none;
+
+/* 自动巡航 pill */
+.zg-bdm__tourpill {
+  position: absolute; top: 12px; left: 12px; z-index: 6;
+  display: inline-flex; align-items: center; gap: 7px; height: 28px;
+  padding: 0 6px 0 10px; border-radius: 999px;
+  background: rgba(8, 25, 58, 0.78); border: 1px solid rgba(96, 165, 250, 0.4);
+  backdrop-filter: blur(6px); font-size: 11px; color: #bfdbfe;
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #64748b; }
+  .dot.is-on { background: #34d399; box-shadow: 0 0 8px #34d399; animation: bdmPulse 1.6s infinite; }
+  .btn { border: none; height: 20px; padding: 0 8px; border-radius: 999px; cursor: pointer; font-size: 10.5px; color: #e0f2fe; background: rgba(56, 189, 248, 0.32); }
+  .btn:hover { background: rgba(56, 189, 248, 0.55); color: #fff; }
 }
-.zg-bdm__world {
-  position: absolute; inset: 0; z-index: 2;
-  transform-origin: 50% 52%;
-  transition: transform 0.55s cubic-bezier(0.22, 0.9, 0.36, 1);
-  will-change: transform;
+
+/* 光照时间轴 */
+.zg-bdm__timebar {
+  position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6;
+  display: flex; align-items: center; gap: 8px; height: 30px;
+  padding: 0 12px; border-radius: 999px;
+  background: rgba(8, 25, 58, 0.8); border: 1px solid rgba(96, 165, 250, 0.38);
+  backdrop-filter: blur(6px);
+  .lbl { font-size: 10.5px; color: #7dd3fc; font-family: var(--zg-font-mono, monospace); white-space: nowrap; }
+  .tb { border: 1px solid rgba(96, 165, 250, 0.36); background: rgba(37, 99, 235, 0.32); color: #bfdbfe; font-size: 10.5px; padding: 2px 7px; border-radius: 5px; cursor: pointer; transition: all 0.16s; }
+  .tb:hover { background: rgba(56, 189, 248, 0.45); color: #fff; border-color: #7dd3fc; }
+  .slider { width: 130px; accent-color: #38bdf8; cursor: pointer; }
 }
-.zg-bdm__city {
-  position: absolute; inset: 0; width: 100%; height: 100%;
-}
-.zg-bdm__maplabel {
-  position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; border-radius: 4px;
-  font-size: 11px; color: #dbeafe; letter-spacing: 0.5px; white-space: nowrap; pointer-events: none;
-  background: rgba(8, 25, 58, 0.62); border: 1px solid rgba(96, 165, 250, 0.28);
-  text-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
-}
-.zg-bdm__marker {
-  position: absolute; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; cursor: pointer; z-index: 3;
-  transition: transform 0.2s;
-  &.is-dim { opacity: 0.2; }
-  &:hover { z-index: 6; transform: scale(1.35); }
-  &.is-active { z-index: 7; transform: scale(1.45); }
-}
-.zg-bdm__marker-dot {
-  position: absolute; inset: 3px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 10px #38bdf8;
-  .is-cyan & { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; }
-  .is-red & { background: #fb7185; box-shadow: 0 0 12px #fb7185; }
-  .is-green & { background: #34d399; box-shadow: 0 0 10px #34d399; }
-  .is-amber & { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
-  .is-pink & { background: #f472b6; box-shadow: 0 0 10px #f472b6; }
-}
-.zg-bdm__marker-ring {
-  position: absolute; inset: -4px; border-radius: 50%; border: 1px solid rgba(125, 211, 252, 0.75);
-  animation: bdmPing 2.2s ease-out infinite;
-}
-.zg-bdm__marker.is-red .zg-bdm__marker-ring { border-color: rgba(251, 113, 133, 0.85); }
-.zg-bdm__marker.is-active .zg-bdm__marker-ring { border-color: #fff; }
-.zg-bdm__marker-hit {
-  position: absolute; inset: -9px; border-radius: 50%; border: 2px solid #fde68a;
-  box-shadow: 0 0 14px rgba(253, 230, 138, 0.9); animation: bdmHit 1.2s ease-in-out infinite alternate;
-}
-@keyframes bdmHit {
-  from { transform: scale(0.85); opacity: 0.55; }
-  to { transform: scale(1.25); opacity: 1; }
-}
-@keyframes bdmPing {
-  0% { transform: scale(0.6); opacity: 0.9; }
-  100% { transform: scale(2.1); opacity: 0; }
-}
-.zg-bdm__detail {
-  position: absolute; top: 14px; right: 14px; width: 250px; z-index: 9;
+
+/* 详情卡 / 片区卡 */
+.zg-bdm__detail, .zg-bdm__zonecard {
+  position: absolute; top: 12px; right: 12px; width: 252px; z-index: 10;
   padding: 13px 14px; border-radius: 11px;
   background: linear-gradient(160deg, rgba(12, 35, 78, 0.96), rgba(7, 22, 50, 0.96));
   border: 1px solid rgba(96, 165, 250, 0.5);
@@ -1187,17 +1500,22 @@ onUnmounted(() => {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .zg-bdm__detail-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; b { flex: 1; font-size: 12.5px; color: #e0f2fe; } }
-.zg-bdm__detail-dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; &.is-red { background: #fb7185; box-shadow: 0 0 8px #fb7185; } &.is-green { background: #34d399; box-shadow: 0 0 8px #34d399; } &.is-amber { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; } &.is-pink { background: #f472b6; box-shadow: 0 0 8px #f472b6; } }
+.zg-bdm__detail-dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8;
+  &.is-red { background: #fb7185; box-shadow: 0 0 8px #fb7185; }
+  &.is-green { background: #34d399; box-shadow: 0 0 8px #34d399; }
+  &.is-amber { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+  &.is-pink { background: #f472b6; box-shadow: 0 0 8px #f472b6; }
+}
 .zg-bdm__detail-close { border: none; background: transparent; color: #7ea6dd; font-size: 17px; cursor: pointer; line-height: 1; padding: 0 2px; &:hover { color: #fff; } }
 .zg-bdm__detail-row { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; padding: 4px 0; border-bottom: 1px dashed rgba(96, 165, 250, 0.16);
-  span { color: #8fb3e6; } b { color: #dbeafe; font-weight: 500; } b.tone-red { color: #fb7185; } b.tone-cyan { color: #7dd3fc; } b.tone-green { color: #34d399; } b.tone-amber { color: #fbbf24; } b.tone-pink { color: #f472b6; }
+  span { color: #8fb3e6; } b { color: #dbeafe; font-weight: 500; }
+  b.tone-red { color: #fb7185; } b.tone-cyan { color: #7dd3fc; } b.tone-green { color: #34d399; } b.tone-amber { color: #fbbf24; } b.tone-pink { color: #f472b6; }
 }
 .zg-bdm__typeof { font-family: var(--zg-font-mono, monospace); color: #7dd3fc !important; }
 .zg-bdm__detail-actions { display: flex; gap: 6px; margin-top: 9px; }
 .zg-bdm__actbtn {
   flex: 1; padding: 5px 0; border-radius: 6px; font-size: 11px; cursor: pointer;
-  border: 1px solid rgba(96, 165, 250, 0.5); background: rgba(37, 99, 235, 0.35); color: #dbeafe;
-  transition: all 0.18s;
+  border: 1px solid rgba(96, 165, 250, 0.5); background: rgba(37, 99, 235, 0.35); color: #dbeafe; transition: all 0.18s;
   &:hover { background: linear-gradient(180deg, rgba(56, 189, 248, 0.5), rgba(37, 99, 235, 0.55)); border-color: #7dd3fc; color: #fff; box-shadow: 0 0 12px rgba(56, 189, 248, 0.35); }
 }
 .zg-bdm__detail-btn {
@@ -1205,39 +1523,45 @@ onUnmounted(() => {
   background: linear-gradient(180deg, rgba(56, 189, 248, 0.38), rgba(37, 99, 235, 0.5)); color: #fff; font-size: 11.5px; cursor: pointer; transition: all 0.2s;
   &:hover { background: linear-gradient(180deg, rgba(56, 189, 248, 0.6), rgba(37, 99, 235, 0.65)); box-shadow: 0 0 18px rgba(56, 189, 248, 0.45); }
 }
-.zg-bdm__map-tools { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; z-index: 4; }
-.zg-bdm__map-badge { font-size: 10.5px; padding: 3px 8px; border-radius: 999px; background: rgba(8, 25, 58, 0.72); border: 1px solid rgba(96, 165, 250, 0.3); color: #9ec5f5; }
+.zg-bdm__zonegrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px;
+  div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 2px; border-radius: 7px; background: rgba(30, 64, 128, 0.4); border: 1px solid rgba(96, 165, 250, 0.2);
+    b { font-size: 15px; color: #7dd3fc; font-family: var(--zg-font-mono, monospace); }
+    b.tone-red { color: #fb7185; }
+    span { font-size: 9.5px; color: #8fb3e6; } }
+}
+
+/* 地图工具（右下） */
+.zg-bdm__map-tools { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; z-index: 6; }
 .zg-bdm__zoombox {
   display: flex; align-items: center; gap: 2px; padding: 3px 4px; border-radius: 8px;
   background: rgba(8, 25, 58, 0.78); border: 1px solid rgba(96, 165, 250, 0.34);
 }
-.zg-bdm__zoomb {
-  width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; border: none; cursor: pointer;
-  background: transparent; color: #bfdbfe; transition: all 0.15s;
-  &:hover { background: rgba(56, 189, 248, 0.3); color: #fff; }
-}
+.zg-bdm__zoomb { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 6px; border: none; cursor: pointer; background: transparent; color: #bfdbfe; transition: all 0.15s; &:hover { background: rgba(56, 189, 248, 0.3); color: #fff; } }
 .zg-bdm__zoomval { font-size: 10.5px; color: #7dd3fc; font-family: var(--zg-font-mono, monospace); width: 38px; text-align: center; }
+.zg-bdm__toolbtn {
+  height: 30px; padding: 0 10px; border-radius: 8px; cursor: pointer; font-size: 10.5px; color: #bfdbfe;
+  background: rgba(8, 25, 58, 0.78); border: 1px solid rgba(96, 165, 250, 0.34); transition: all 0.18s;
+  &:hover { background: rgba(56, 189, 248, 0.28); border-color: #7dd3fc; color: #fff; }
+}
 
 /* 图例 */
 .zg-bdm__legend {
-  position: absolute; top: 14px; left: 14px; z-index: 4; display: flex; flex-wrap: wrap; gap: 6px 10px;
-  max-width: 240px; padding: 6px 9px; border-radius: 8px;
-  background: rgba(8, 25, 58, 0.62); border: 1px solid rgba(96, 165, 250, 0.24); backdrop-filter: blur(4px);
+  position: absolute; right: 12px; bottom: 50px; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 10px;
+  max-width: 300px;
 }
 .zg-bdm__legenditem {
   display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; color: #b9d4f7;
+  padding: 2px 7px; border-radius: 999px; background: rgba(8, 25, 58, 0.6); border: 1px solid rgba(96, 165, 250, 0.22);
   i { width: 6px; height: 6px; border-radius: 50%; box-shadow: 0 0 6px currentColor; }
 }
 
 /* 实时播报 */
 .zg-bdm__feed {
-  position: absolute; left: 14px; bottom: 14px; z-index: 4;
-  display: flex; align-items: center; gap: 8px; max-width: 56%; height: 32px;
+  position: absolute; left: 12px; bottom: 12px; z-index: 5;
+  display: flex; align-items: center; gap: 8px; max-width: 44%; height: 32px;
   padding: 0 12px 0 8px; border-radius: 999px;
   background: linear-gradient(90deg, rgba(8, 25, 58, 0.9), rgba(8, 25, 58, 0.55));
-  border: 1px solid rgba(96, 165, 250, 0.35);
-  backdrop-filter: blur(6px);
-  overflow: hidden;
+  border: 1px solid rgba(96, 165, 250, 0.35); backdrop-filter: blur(6px); overflow: hidden;
 }
 .zg-bdm__feed-tag {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; flex-shrink: 0;
@@ -1250,15 +1574,39 @@ onUnmounted(() => {
 .bdmfeed-enter-from { opacity: 0; transform: translateY(8px); }
 .bdmfeed-leave-to { opacity: 0; transform: translateY(-8px); }
 
-/* 右侧环图 */
+/* ============ SVG 降级 ============ */
+.zg-bdm__world { position: absolute; inset: 0; z-index: 2; transform-origin: 50% 52%; transition: transform 0.5s ease; }
+.zg-bdm__city { position: absolute; inset: 0; width: 100%; height: 100%; }
+.zg-bdm__maplabel {
+  position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; border-radius: 4px;
+  font-size: 11px; color: #dbeafe; letter-spacing: 0.5px; white-space: nowrap; pointer-events: none;
+  background: rgba(8, 25, 58, 0.62); border: 1px solid rgba(96, 165, 250, 0.28); text-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+}
+.zg-bdm__marker {
+  position: absolute; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; cursor: pointer; z-index: 3; transition: transform 0.2s;
+  &.is-dim { opacity: 0.2; }
+  &:hover { z-index: 6; transform: scale(1.35); }
+  &.is-active { z-index: 7; transform: scale(1.45); }
+}
+.zg-bdm__marker-dot {
+  position: absolute; inset: 3px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 10px #38bdf8;
+  .is-red & { background: #fb7185; box-shadow: 0 0 12px #fb7185; }
+  .is-green & { background: #34d399; box-shadow: 0 0 10px #34d399; }
+  .is-amber & { background: #fbbf24; box-shadow: 0 0 10px #fbbf24; }
+  .is-pink & { background: #f472b6; box-shadow: 0 0 10px #f472b6; }
+}
+.zg-bdm__marker-ring { position: absolute; inset: -4px; border-radius: 50%; border: 1px solid rgba(125, 211, 252, 0.75); animation: bdmPing 2.2s ease-out infinite; }
+.zg-bdm__marker.is-red .zg-bdm__marker-ring { border-color: rgba(251, 113, 133, 0.85); }
+@keyframes bdmPing {
+  0% { transform: scale(0.6); opacity: 0.9; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+/* ============ 右侧环图 ============ */
 .zg-bdm__ringrow { display: flex; align-items: center; gap: 10px; }
 .zg-bdm__rings2 { display: flex; gap: 8px; justify-content: space-around; }
-.zg-bdm__ring {
-  position: relative; width: 108px; height: 108px; flex-shrink: 0;
-  svg { width: 100%; height: 100%; display: block; }
-  &--sm { width: 92px; height: 92px; }
-}
-.zg-bdm__ringarc { filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.75)); transition: stroke-dasharray 0.8s ease; }
+.zg-bdm__ring { position: relative; width: 108px; height: 108px; flex-shrink: 0; svg { width: 100%; height: 100%; display: block; } &--sm { width: 92px; height: 92px; } }
+.zg-bdm__ringarc { filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.75)); }
 .zg-bdm__ringtxt {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
   b { font-size: 17px; font-weight: 800; color: #e0f2fe; font-family: var(--zg-font-mono, monospace); filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.6)); }
@@ -1270,8 +1618,7 @@ onUnmounted(() => {
 .zg-bdm__polestats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
 .zg-bdm__polestat {
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 2px; border-radius: 6px;
-  background: rgba(30, 64, 128, 0.35); border: 1px solid rgba(96, 165, 250, 0.16);
-  transition: all 0.2s;
+  background: rgba(30, 64, 128, 0.35); border: 1px solid rgba(96, 165, 250, 0.16); transition: all 0.2s;
   &:hover { border-color: rgba(125, 211, 252, 0.5); background: rgba(30, 64, 128, 0.55); transform: translateY(-1px); }
   b { font-size: 14px; color: #7dd3fc; font-family: var(--zg-font-mono, monospace); }
   span { font-size: 10px; color: #8fb3e6; }
@@ -1284,10 +1631,30 @@ onUnmounted(() => {
   i { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #6366f1, #38bdf8); box-shadow: 0 0 8px rgba(56, 189, 248, 0.6); }
   &--cyan i { background: linear-gradient(90deg, #0ea5e9, #34d399); }
 }
-.zg-bdm__energybar rect { transition: filter 0.2s, opacity 0.2s; cursor: pointer; }
+.zg-bdm__energybar rect { transition: filter 0.2s; cursor: pointer; }
 .zg-bdm__energybar:hover rect { filter: brightness(1.45) drop-shadow(0 0 4px rgba(56, 189, 248, 0.8)); }
 
-/* 底部 dock */
+/* ============ 悬浮球（面板收起） ============ */
+.zg-bdm__ball {
+  position: absolute; left: 14px; top: 46%; z-index: 20; transform: translateY(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  width: 52px; height: 52px; border-radius: 50%; cursor: pointer;
+  border: 1px solid rgba(125, 211, 252, 0.7);
+  background: radial-gradient(circle at 35% 30%, rgba(56, 189, 248, 0.85), rgba(37, 99, 235, 0.85));
+  color: #fff; font-size: 10px; letter-spacing: 1px;
+  box-shadow: 0 0 0 6px rgba(56, 189, 248, 0.12), 0 10px 26px -8px rgba(56, 189, 248, 0.8);
+  transition: all 0.2s;
+  animation: bdmBallFloat 3s ease-in-out infinite;
+  &:hover { transform: translateY(-50%) scale(1.08); box-shadow: 0 0 0 10px rgba(56, 189, 248, 0.16), 0 12px 30px -8px rgba(56, 189, 248, 0.95); }
+}
+@keyframes bdmBallFloat {
+  0%, 100% { margin-top: 0; }
+  50% { margin-top: -6px; }
+}
+.bdmball-enter-active, .bdmball-leave-active { transition: opacity 0.25s, transform 0.25s; }
+.bdmball-enter-from, .bdmball-leave-to { opacity: 0; transform: translateY(-50%) scale(0.6); }
+
+/* ============ 底部 dock ============ */
 .zg-bdm__dock {
   grid-area: dock; display: flex; align-items: center; justify-content: center; gap: 12px;
   padding: 0 14px 8px; position: relative; z-index: 6; flex-wrap: wrap;
@@ -1307,13 +1674,15 @@ onUnmounted(() => {
 .zg-bdm__cfgrow { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 13px; color: #475569; }
 .zg-bdm__cfghint { font-size: 12px; color: #94a3b8; }
 
-@media (max-width: 1500px) {
-  .zg-bdm__stats { display: none; }
+@media (max-width: 1440px) {
+  .zg-bdm__kpisub { display: none; }
+  .zg-bdm__timebar .slider { width: 96px; }
 }
 @media (max-width: 1280px) {
   .zg-bdm { grid-template-columns: 214px 1fr 224px; }
   .zg-bdm__title h1 { font-size: 18px; letter-spacing: 3px; }
   .zg-bdm__title p { display: none; }
   .zg-bdm__sun { display: none; }
+  .zg-bdm__timebar .tb { padding: 2px 5px; }
 }
 </style>

@@ -19,6 +19,7 @@
     "html-to-image": "^1.11.13",
     "jspdf": "^4.2.1",
     "pdfjs-dist": "^6.5.438",
+    "three": "^0.188.0",
     "vue": "^3.4.21",
     "vue-echarts": "^8.3.2",
     "vue-router": "^4.3.0",
