@@ -51,74 +51,8 @@ export default {
     group('智慧照明', [
       legacyLeaf('快捷首页', '/control/lighting/home', 'lampNet/LampNetDashboard.vue'),
       legacyLeaf('GIS地图', '/control/lighting/gis', 'lampNet/GisAtlas.vue'),
-      leaf('照明策略', '/control/lighting/strategy', {
-        title: '照明策略',
-        desc: '按层级分组对灯具下发开关灯、调光与定时策略（参考系统 智慧照明 / 照明策略 复刻）',
-        icon: 'Sunny',
-        headerActions: ['定时控制', '清除策略'],
-        selection: true,
-        pageSize: 8,
-        filters: [
-          filter('kw', 'IMEI号或名称', 'input', null, { placeholder: '请输入IMEI号或名称' }),
-          filter('lampStatus', '灯具状态', 'select', ['开', '关'], { placeholder: '请选择灯具状态' }),
-          NET_FILTER
-        ],
-        toolbar: ['开灯', '关灯', '调光'],
-        columns: [
-          col('imei', 'IMEI号', { width: 140 }),
-          col('lampName', '灯具名称', { pool: 'lamps' }),
-          col('poleName', '灯杆名称', { pool: 'polls' }),
-          col('lampStatus', '灯具状态', { width: 86 }),
-          col('brightness', '亮度(%)', { width: 80 }),
-          col('net', '网络状态', { width: 86 }),
-          col('duration', '持续时间(分钟)', { width: 110 })
-        ],
-        actions: ['当前策略', '下发'],
-        form: [
-          field('imei', 'IMEI号', 'input', true),
-          field('lampName', '灯具名称', 'input', true),
-          field('poleName', '灯杆名称', 'select', true, ['光亚展灯杆', '1号楼-极简07', '宿舍楼02', '3号楼-极简13', '长沙路灯测试']),
-          field('lampStatus', '灯具状态', 'select', false, ['开', '关']),
-          field('net', '网络状态', 'select', false, ['在线', '离线'])
-        ],
-        rows: [
-          { imei: '862715067560391', lampName: '光亚展灯具', poleName: '光亚展灯杆', lampStatus: '关', brightness: '-', net: '在线' },
-          { imei: '863123069184162', lampName: '1号楼-极简07', poleName: '1号楼-极简07', lampStatus: '关', brightness: '-', net: '在线' },
-          { imei: '863123069133946', lampName: '宿舍楼02', poleName: '宿舍楼02', lampStatus: '关', brightness: '-', net: '离线' },
-          { imei: '863123069031165', lampName: '3号楼-极简13', poleName: '3号楼-极简13', lampStatus: '关', brightness: '-', net: '离线' },
-          { imei: '863123069267413', lampName: '食堂-极简18辅路', poleName: '食堂-极简18', lampStatus: '关', brightness: '-', net: '离线' },
-          { imei: '863123069265714', lampName: '食堂-极简18', poleName: '食堂-极简18', lampStatus: '关', brightness: '-', net: '离线' },
-          { imei: '863123069277032', lampName: '3号楼-极简14', poleName: '3号楼-极简14', lampStatus: '关', brightness: '-', net: '离线' }
-        ]
-      }),
-      leaf('策略管理', '/control/lighting/policy-manage', {
-        title: '策略管理',
-        desc: '照明策略的新增、修改、删除与下发关联（参考系统 智慧照明 / 策略管理 复刻）',
-        icon: 'SetUp',
-        toolbar: ['新增', '光感策略', '删除'],
-        filters: [filter('kw', '策略名称', 'input', null, { placeholder: '请输入策略名称' })],
-        columns: [
-          col('policyName', '策略名称', { pool: 'policies' }),
-          col('policyType', '策略类型', { options: ['常规', '光感策略'], width: 100 }),
-          col('startDate', '开始日期', { width: 110 }),
-          col('endDate', '结束日期', { width: 110 }),
-          col('deviceCount', '关联设备数', { width: 100 })
-        ],
-        actions: ['修改', '详情', '删除'],
-        form: [
-          field('policyName', '策略名称', 'input', true),
-          field('policyType', '策略类型', 'select', true, ['常规', '光感策略']),
-          field('startDate', '开始日期', 'date', true),
-          field('endDate', '结束日期', 'date', true)
-        ],
-        seed: {
-          overrides: {
-            startDate: ['2025-06-04', '2025-01-01', '2024-05-14', '2024-05-20', '2024-05-14', '2024-04-08', '2024-04-10', '2024-01-31', '2024-01-26', '2023-12-29', '2023-12-29', '2023-12-01', '2023-11-18'],
-            endDate: ['2029-08-16', '2031-12-31', '2030-05-21', '2028-06-30', '2035-06-30', '2024-05-31', '2025-05-01', '2030-01-31', '2099-01-26', '2025-01-01', '2035-01-01', '2029-01-01', '2023-11-30'],
-            deviceCount: ['0', '0', '0', '3', '0', '0', '2', '0', '0', '0', '0', '37', '0']
-          }
-        }
-      }),
+      legacyLeaf('照明策略', '/control/lighting/strategy', 'lampNet/LightingStrategyPro.vue'),
+      legacyLeaf('策略管理', '/control/lighting/policy-manage', 'lampNet/StrategyManagePro.vue'),
       leaf('历史下发策略', '/control/lighting/policy-history', {
         title: '历史下发策略',
         desc: '策略下发历史记录追溯（参考系统 智慧照明 / 历史下发策略 复刻）',

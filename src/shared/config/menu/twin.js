@@ -1,10 +1,10 @@
 /**
  * 三维数字孪生与可视化 系统菜单与页面配置
- * 唯一分组「统计决策大屏」：城市照明总览大屏（复用 commandCenter/Overview.vue）
- * + 6 个专题大屏通用页 + 2 个大屏配置管理通用页。
+ * 唯一分组「统计决策大屏」：数据概览三维地图（commandCenter/BigDataMap.vue，参考系统 bigDataMap 复刻）
+ * + 城市照明总览大屏（复用 commandCenter/Overview.vue）+ 6 个专题大屏通用页 + 2 个大屏配置管理通用页。
  * 说明：数字孪生与三维 GIS 增强不在本系统建设范围内，仅在「特殊说明」页说明，不设相关菜单。
  */
-import { col, filter, field, stat, chart, act, leaf, legacyLeaf, group } from './helpers.js'
+import { col, filter, field, stat, chart, act, leaf, legacyLeaf, customLeaf, group } from './helpers.js'
 
 const REGIONS = ['岳麓区', '芙蓉区', '天心区', '开福区', '雨花区', '望城区']
 const REGION_FILTER = filter('region', '区域', 'select', REGIONS, { placeholder: '请选择区域' })
@@ -28,8 +28,9 @@ export default {
   icon: 'Monitor',
   home: '/twin/screen/overview',
   groups: [
-    // ───────────────────────── 统计决策大屏（9 页） ─────────────────────────
+    // ───────────────────────── 统计决策大屏（10 页） ─────────────────────────
     group('统计决策大屏', [
+      customLeaf('数据概览（三维地图）', '/twin/screen/big-data-map', 'BigDataMap'),
       legacyLeaf('城市照明总览大屏', '/twin/screen/overview', 'commandCenter/Overview.vue'),
       leaf('亮灯运行专题', '/twin/screen/operation', screenSpec(
         '亮灯运行专题',

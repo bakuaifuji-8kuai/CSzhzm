@@ -51,6 +51,8 @@ export default {
   'lampNet/ClusterTopology.vue': () => import('@/modules/lampNet/ClusterTopology.vue'),
   'lampNet/GisAtlas.vue': () => import('@/modules/lampNet/GisAtlas.vue'),
   'lampNet/LampNetDashboard.vue': () => import('@/modules/lampNet/LampNetDashboard.vue'),
+  'lampNet/LightingStrategyPro.vue': () => import('@/modules/lampNet/LightingStrategyPro.vue'),
+  'lampNet/StrategyManagePro.vue': () => import('@/modules/lampNet/StrategyManagePro.vue'),
   'lineTopo/CabinetDetail.vue': () => import('@/modules/lineTopo/CabinetDetail.vue'),
   'lineTopo/LineTopology.vue': () => import('@/modules/lineTopo/LineTopology.vue'),
   'lowAltitude/DroneFleet.vue': () => import('@/modules/lowAltitude/DroneFleet.vue'),

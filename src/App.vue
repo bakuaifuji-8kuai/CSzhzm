@@ -33,7 +33,7 @@
         </nav>
 
         <div class="zg-header__trail">
-          <button class="zg-quickbtn" @click="go('/twin/screen/overview')">
+          <button class="zg-quickbtn" @click="go('/twin/screen/big-data-map')">
             <el-icon :size="15"><DataBoard /></el-icon><span>数据概览</span>
           </button>
           <button class="zg-quickbtn" @click="go(HOME_PATH)">
