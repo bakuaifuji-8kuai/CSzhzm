@@ -41,7 +41,8 @@ export const CUSTOM_PAGES = {
   PowerDashboard: () => import('@/modules/energyPulse/PowerDashboard.vue')
 }
 
-export const HOME_PATH = '/control/lighting/home'
+// 系统首页：数据概览（三维城市地图大屏），打开系统即进入该页面
+export const HOME_PATH = '/twin/screen/big-data-map'
 
 export function findSystem(key) {
   return SYSTEMS.find((s) => s.key === key)

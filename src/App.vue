@@ -221,7 +221,7 @@ const systemLastPath = {}
 SYSTEMS.forEach((s) => { systemLastPath[s.key] = s.home || (s.groups[0]?.leaves[0]?.path) || HOME_PATH })
 
 // ---------- 多页签 ----------
-const HOME_TAB = { path: HOME_PATH, title: '快捷首页', closable: false }
+const HOME_TAB = { path: HOME_PATH, title: '数据概览', closable: false }
 const tabs = ref([{ ...HOME_TAB }])
 
 function syncTab(path) {
