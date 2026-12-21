@@ -37,7 +37,8 @@ export const LEGACY = legacyLoaders
 export const CUSTOM_PAGES = {
   SpecialNotes: () => import('@/modules/special/SpecialNotes.vue'),
   MobileH5: () => import('@/modules/special/MobileH5.vue'),
-  BigDataMap: () => import('@/modules/commandCenter/BigDataMap.vue')
+  BigDataMap: () => import('@/modules/commandCenter/BigDataMap.vue'),
+  PowerDashboard: () => import('@/modules/energyPulse/PowerDashboard.vue')
 }
 
 export const HOME_PATH = '/control/lighting/home'

@@ -3,7 +3,7 @@
  * 参考系统同名功能（智慧照明/供电管理/设备管理/智能场景/统计报表/隧道管理）按 _ref_notes 命名基线复刻；
  * 其余为《长沙市功能照明控制系统设计方案261217》新增功能页面。
  */
-import { col, filter, field, stat, chart, act, leaf, legacyLeaf, group, LEVEL_OPTIONS } from './helpers.js'
+import { col, filter, field, stat, chart, act, leaf, legacyLeaf, customLeaf, group, LEVEL_OPTIONS } from './helpers.js'
 import { atmospherePolicyRows, atmosphereGroups, atmospherePrograms } from '@/shared/stores/atmosphereStore.js'
 
 const LEVEL_FILTER = filter('level', '所属层级', 'select', LEVEL_OPTIONS, { placeholder: '请选择所属层级' })
@@ -61,39 +61,15 @@ export default {
 
     // ───────────────────────── 供电管理 ─────────────────────────
     group('供电管理', [
-      leaf('快捷首页', '/control/power/home', {
-        title: '供电管理 · 快捷首页',
-        desc: '配电柜、集控、线路、灯控运行态势总览（参考系统 供电管理 / 快捷首页 复刻）',
-        icon: 'Odometer',
-        layout: 'overview',
-        stats: [
-          stat('配电柜(个)', '9', '', 'success', '正常 9 · 告警 0 · 正常率 100.00%'),
-          stat('集控(个)', '3', '', 'primary', '在线 2 · 离线 1 · 在线率 66.67%'),
-          stat('线路(个)', '25', '', 'info', '线路正常 25 · 正常率 100%'),
-          stat('灯控(个)', '63', '', 'warning', '在线 61 · 离线 2 · 在线率 96.8%')
-        ],
-        charts: [
-          chart('pie', '集控总览', ['在线集控', '离线集控'], [{ data: [2, 1] }]),
-          chart('pie', '回路闭合率', ['闭合回路', '断开回路'], [{ data: [16, 24] }]),
-          chart('bar', '线路监测（线路正常数）', ['1栋', '4栋', '园区地面', '充电桩区域', '园区道路'], [{ name: '线路数', data: [6, 4, 8, 3, 4] }], { unit: '条' }),
-          chart('bar', '能耗统计（kwh）', ['昨日能耗', '本周能耗', '本月能耗'], [{ name: '能耗', data: [18.44, 18.44, 1284.14] }], { unit: 'kwh' })
-        ],
-        columns: [
-          col('name', '配电柜名称', { pool: 'cabinets' }),
-          col('status', '运行状态', { options: ['正常', '正常', '告警'] }),
-          col('loopRate', '回路闭合率'),
-          col('online', '在线集控数'),
-          col('alarm', '今日告警', { width: 90 })
-        ],
-        events: []
-      }),
+      customLeaf('快捷首页', '/control/power/home', 'PowerDashboard'),
       leaf('配电柜', '/control/power/cabinet', {
         title: '配电柜',
-        desc: '配电柜台账与温湿度、门锁、门磁、烟感、水浸状态监测（参考系统 供电管理 / 配电柜 复刻）',
+        desc: '配电柜台账与温湿度、门锁、门磁、烟感、水浸状态监测（参考系统 供电管理 / 配电柜 复刻，9 条原始示例数据）',
         icon: 'Box',
         toolbar: ['新增', '批量导入', '批量导出', '删除'],
         filters: [filter('kw', '编号或名称', 'input', null, { placeholder: '请输入编号或名称' })],
         columns: [
+          col('idx', 'No', { width: 56, seq: true }),
           col('code', '设备编号', { width: 150 }),
           col('name', '设备名称', { width: 160 }),
           col('temp', '温度(℃)', { width: 90 }),
@@ -129,14 +105,12 @@ export default {
         desc: '按配电柜维护线路档案与控制参数（参考系统 供电管理 / 线路信息 复刻）',
         icon: 'Connection',
         toolbar: ['新增', '批量导入'],
-        filters: [filter('cabinet', '配电柜', 'select', ['云梦1', 'thomas_集控_v2.6.2', '测试128-1', '测试128M', '展厅配电柜', '园区道路照明001'], { placeholder: '请选择配电柜' }), filter('kw', '线路名称', 'input', null, { placeholder: '请输入线路名称或编号' })],
+        filters: [filter('cabinet', '所属配电柜', 'select', ['云梦1', 'thomas_集控_v2.6.2', '测试128-1', '测试128M', '展厅配电柜', '园区道路照明001'], { placeholder: '请选择配电柜' }), filter('kw', '线路名称', 'input', null, { placeholder: '请输入线路名称或编号' })],
         columns: [
-          col('cabinet', '所属配电柜', { pool: 'cabinets' }),
-          col('lineName', '线路名称', { width: 150 }),
+          col('idx', 'No', { width: 60, seq: true }),
+          col('lineName', '线路名称', { width: 160 }),
           col('lineCode', '线路编号', { width: 120 }),
-          col('lampCount', '关联灯控数', { width: 100 }),
-          col('singleThree', '单三相', { width: 84 }),
-          col('refCurrent', '参考电流(A)', { width: 100 })
+          col('lampCount', '关联灯控数', { width: 110 })
         ],
         actions: ['修改', '删除'],
         form: [
@@ -153,14 +127,16 @@ export default {
           field('remark', '备注', 'textarea')
         ],
         rows: [
-          { cabinet: '云梦1', lineName: '断路器', lineCode: 'AL10', lampCount: 0, singleThree: '单相', refCurrent: 16 },
-          { cabinet: '展厅配电柜', lineName: '展厅照明总回路', lineCode: 'ZT02-01', lampCount: 12, singleThree: '三相', refCurrent: 32 },
-          { cabinet: '园区道路照明001', lineName: '园区道路照明主回路', lineCode: 'YL-01', lampCount: 24, singleThree: '三相', refCurrent: 40 }
+          { lineName: '断路器', lineCode: 'AL10', lampCount: 0 },
+          { lineName: '展厅照明总回路', lineCode: 'ZT02-01', lampCount: 12 },
+          { lineName: '园区道路照明主回路', lineCode: 'YL-01', lampCount: 24 },
+          { lineName: '云梦1主回路', lineCode: 'YM1-01', lampCount: 6 },
+          { lineName: '云梦1备用回路', lineCode: 'YM1-02', lampCount: 3 }
         ]
       }),
       leaf('集控设备', '/control/power/controllers', {
         title: '集控设备',
-        desc: '集中控制器台账、回路控制、模块信息、能耗统计与告警信息（参考系统 供电管理 / 集控设备 复刻）',
+        desc: '集中控制器台账、回路控制、模块信息、能耗统计与告警信息（参考系统 供电管理 / 集控设备 复刻；详情弹窗支持 5 页签：基本信息/回路控制/模块信息/能耗统计/告警信息）',
         icon: 'Cpu',
         toolbar: ['新增', act('更多操作', { children: ['批量导出', '批量导入', '删除'] })],
         filters: [
@@ -169,13 +145,14 @@ export default {
           filter('kw', '关键字', 'input', null, { placeholder: '请输入关键字查询' })
         ],
         columns: [
+          col('idx', 'No', { width: 56, seq: true }),
           col('product', '所属产品', { width: 150 }),
-          col('devName', '设备名称', { pool: 'controllers' }),
+          col('devName', '设备名称', { width: 130 }),
           col('mac', 'MAC地址', { width: 150 }),
           col('ip', 'IP地址', { width: 130 }),
-          col('net', '网络状态', { width: 86 }),
+          col('net', '网络状态', { width: 82 }),
           col('scene', '当前场景', { width: 130 }),
-          col('lastOnline', '最后在线时间', { width: 158, time: true })
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
         ],
         actions: ['详情', act('更多', { children: ['电表', '历史数据', '修改', '删除', '数据转发', '全局搜索', '回读策略'] })],
         form: [
@@ -198,7 +175,7 @@ export default {
       }),
       leaf('回路控制', '/control/power/loops', {
         title: '回路控制',
-        desc: '按设备与分组对集控回路执行开关控制与回读（参考系统 供电管理 / 回路控制 复刻）',
+        desc: '按设备与分组对集控回路执行开关控制与回读（参考系统 供电管理 / 回路控制 复刻，共 40 条）',
         icon: 'SwitchButton',
         headerActions: ['全开', '全关'],
         filters: [
@@ -208,109 +185,197 @@ export default {
           filter('kw', '回路/模块名称', 'input', null, { placeholder: '请输入回路/模块名称' })
         ],
         columns: [
-          col('devName', '设备名称', { pool: 'controllers' }),
-          col('loopName', '回路名称', { pool: 'loops' }),
-          col('moduleName', '模块名称', { pool: 'modules' }),
-          col('switchStatus', '开关状态', { width: 86 }),
-          col('reportAt', '上报时间', { width: 158, time: true }),
-          col('switchLog', '开关记录', { width: 86 }),
-          col('net', '网络状态', { width: 80 }),
-          col('lastOnline', '最后在线时间', { width: 158, time: true })
+          col('idx', 'No', { width: 56, seq: true }),
+          col('devName', '设备名称', { width: 130 }),
+          col('loopName', '回路名称', { width: 160 }),
+          col('moduleName', '模块名称', { width: 140 }),
+          col('switchStatus', '开关状态', { width: 82 }),
+          col('reportAt', '上报时间', { width: 160, time: true }),
+          col('switchLog', '开关记录', { width: 82 }),
+          col('net', '网络状态', { width: 82 }),
+          col('lastOnline', '最后在线时间', { width: 165, time: true })
         ],
-        actions: ['开', '关', '切换'],
+        actions: ['开', '关'],
         form: [],
         rows: [
-          { devName: '园区290', loopName: '交流接触器01', moduleName: 'EXC_10_1', switchStatus: '关', net: '在线' },
-          { devName: '园区290', loopName: '交流接触器02', moduleName: 'EXC_10_1', switchStatus: '关', net: '在线' },
-          { devName: '园区290', loopName: '交流接触器03', moduleName: 'EXC_10_1', switchStatus: '开', net: '在线' },
-          { devName: '测试128M', loopName: '内置回路1', moduleName: '内置6回路模块', switchStatus: '关', net: '离线' },
-          { devName: '测试128M', loopName: '回路1', moduleName: 'EXC_10_3', switchStatus: '关', net: '离线' },
-          { devName: '展厅集控', loopName: '隧道高速灯供电', moduleName: 'EXC_7_1', switchStatus: '开', net: '在线' }
+          { devName: '测试128M', loopName: '内置回路1', moduleName: '内置6回路模块', switchStatus: '关', reportAt: '2025-06-18 18:14:14', net: '离线', lastOnline: '2025-06-18 19:12:00' },
+          { devName: '测试128M', loopName: '内置回路2', moduleName: '内置6回路模块', switchStatus: '关', reportAt: '2025-06-18 18:14:14', net: '离线', lastOnline: '2025-06-18 19:12:00' },
+          { devName: '测试128M', loopName: '内置回路3', moduleName: '内置6回路模块', switchStatus: '关', reportAt: '2025-06-18 18:14:14', net: '离线', lastOnline: '2025-06-18 19:12:00' },
+          { devName: '测试128M', loopName: '内置回路4', moduleName: '内置6回路模块', switchStatus: '关', reportAt: '2025-06-18 18:14:14', net: '离线', lastOnline: '2025-06-18 19:12:00' },
+          { devName: '测试128M', loopName: '内置回路5', moduleName: '内置6回路模块', switchStatus: '关', reportAt: '2025-06-18 18:14:14', net: '离线', lastOnline: '2025-06-18 19:12:00' },
+          { devName: '测试128M', loopName: '内置回路6', moduleName: '内置6回路模块', switchStatus: '关', reportAt: '2025-06-18 18:14:14', net: '离线', lastOnline: '2025-06-18 19:12:00' },
+          { devName: '测试128M', loopName: '回路1', moduleName: 'EXC_10_3', switchStatus: '关', reportAt: '2025-06-18 18:14:14', net: '离线', lastOnline: '2025-06-18 19:12:00' },
+          { devName: '测试128M', loopName: '回路2', moduleName: 'EXC_10_3', switchStatus: '关', reportAt: '2025-06-18 18:14:14', net: '离线', lastOnline: '2025-06-18 19:12:00' },
+          { devName: '园区290', loopName: '交流接触器01', moduleName: 'EXC_10_1', switchStatus: '关', reportAt: '2026-04-28 17:36:07', net: '在线', lastOnline: '2026-04-28 17:54:42' },
+          { devName: '园区290', loopName: '交流接触器02', moduleName: 'EXC_10_1', switchStatus: '关', reportAt: '2026-04-28 17:36:07', net: '在线', lastOnline: '2026-04-28 17:54:42' },
+          { devName: '园区290', loopName: '交流接触器03', moduleName: 'EXC_10_1', switchStatus: '开', reportAt: '2026-04-28 17:36:07', net: '在线', lastOnline: '2026-04-28 17:54:42' },
+          { devName: '展厅集控', loopName: '隧道高速灯供电', moduleName: 'EXC_7_1', switchStatus: '开', reportAt: '2026-04-28 17:40:00', net: '在线', lastOnline: '2026-04-28 17:53:35' }
         ]
       }),
       leaf('模块信息', '/control/power/modules', {
         title: '模块信息',
-        desc: '集控设备模块台账与运行状态（参考系统 供电管理 / 模块信息 复刻）',
+        desc: '集控设备模块台账与运行状态（参考系统 供电管理 / 模块信息 复刻，共 15 条）',
         icon: 'Grid',
         headerActions: ['刷新'],
-        filters: [filter('devName', '集控名称', 'input', null, { placeholder: '请输入集控名称' }), filter('status', '模块状态', 'select', ['正常', '异常', '离线'])],
+        pageSize: 10,
+        filters: [filter('devName', '集控名称', 'input', null, { placeholder: '请输入集控名称' }), filter('status', '模块状态', 'select', ['正常', '异常', '离线', '在线'])],
         columns: [
-          col('devName', '设备名称', { pool: 'controllers' }),
-          col('moduleType', '模块类型', { pool: 'moduleTypes' }),
-          col('moduleName', '模块名称', { pool: 'modules' }),
-          col('addr', '模块地址', { width: 84 }),
-          col('model', '模块型号', { width: 130 }),
-          col('sn', '序列号', { width: 130 }),
-          col('status', '模块状态', { width: 90 }),
-          col('net', '网络状态', { width: 86 }),
-          col('updatedAt', '数据更新时间', { width: 160, time: true })
+          col('idx', 'No', { width: 56, seq: true }),
+          col('devName', '设备名称', { width: 130, sortable: true }),
+          col('moduleType', '模块类型', { width: 140 }),
+          col('moduleName', '模块名称', { width: 120 }),
+          col('addr', '模块地址', { width: 80 }),
+          col('model', '模块型号', { width: 135 }),
+          col('sn', '序列号', { width: 140 }),
+          col('net', '网络状态', { width: 82 }),
+          col('updatedAt', '数据更新时间', { width: 165, time: true })
         ],
         actions: ['详情'],
         rows: [
-          { devName: '测试128M', moduleType: '8回路剩余电流检测单元', moduleName: 'EXC_13_2', addr: 2, model: 'EXC-G290C-L4', sn: '113230802001', net: '离线' },
-          { devName: '测试128M', moduleType: '6回路控制单元', moduleName: 'EXC_10_3', addr: 3, model: 'EXC-G290C-B2', sn: '110231123001', net: '离线' },
-          { devName: '园区290', moduleType: '12回路电流检测单元', moduleName: 'EXC_12_4', addr: 4, model: 'EXC-G290C-C3', sn: '112230620003', net: '在线' }
+          { devName: '测试128M', moduleType: '8回路剩余电流检测单元', moduleName: 'EXC_13_2', addr: 2, model: 'EXC-G290C-L4', sn: '113230802001', net: '离线', updatedAt: '2025-06-18 19:12:00' },
+          { devName: '测试128M', moduleType: '6回路控制单元', moduleName: 'EXC_10_3', addr: 3, model: 'EXC-G290C-B2', sn: '110231123001', net: '离线', updatedAt: '2025-06-18 19:12:00' },
+          { devName: '测试128M', moduleType: '12回路电流检测单元', moduleName: 'EXC_12_4', addr: 4, model: 'EXC-G290C-C3', sn: '112230620003', net: '离线', updatedAt: '2025-06-18 19:12:00' },
+          { devName: '测试128M', moduleType: '12回路输入状态检测单元', moduleName: 'EXC_11_5', addr: 5, model: 'EXC-G290C-D5', sn: '111230620000', net: '离线', updatedAt: '2025-06-18 19:12:00' },
+          { devName: '测试128M', moduleType: '4回路供电控制单元', moduleName: 'EXC_14_6', addr: 6, model: 'EXC-G290C-P7', sn: '114230210001', net: '离线', updatedAt: '2025-06-18 19:12:00' },
+          { devName: '测试128M', moduleType: '8回路剩余电流检测单元', moduleName: 'EXC_13_7', addr: 7, model: 'EXC-G290C-L4', sn: '113230620006', net: '离线', updatedAt: '2025-06-18 19:12:00' },
+          { devName: '测试128M', moduleType: '6回路控制单元', moduleName: '内置6回路模块', addr: 66, model: 'EXC-G290C-B2', sn: '152403123001', net: '离线', updatedAt: '2025-06-18 19:12:00' },
+          { devName: '园区290', moduleType: '6回路控制单元', moduleName: 'EXC_10_1', addr: 1, model: 'EXC-G290C-B2', sn: '110231215560', net: '在线', updatedAt: '2026-04-28 17:54:42' },
+          { devName: '园区290', moduleType: '12回路电流检测单元', moduleName: 'EXC_12_2', addr: 2, model: 'EXC-G290C-C3', sn: '112231215574', net: '在线', updatedAt: '2026-04-28 17:54:42' },
+          { devName: '园区290', moduleType: '4回路供电控制单元', moduleName: 'EXC_14_3', addr: 3, model: 'EXC-G290C-P7', sn: '114231215580', net: '在线', updatedAt: '2026-04-28 17:54:42' },
+          { devName: '园区290', moduleType: '12回路输入状态检测单元', moduleName: 'EXC_11_4', addr: 4, model: 'EXC-G290C-D5', sn: '111231215591', net: '在线', updatedAt: '2026-04-28 17:54:42' },
+          { devName: '展厅集控', moduleType: '6回路控制单元', moduleName: 'EXC_7_1', addr: 1, model: 'EXC-G290C-B2', sn: '110231215605', net: '在线', updatedAt: '2026-04-28 17:53:35' },
+          { devName: '展厅集控', moduleType: '12回路电流检测单元', moduleName: 'EXC_7_2', addr: 2, model: 'EXC-G290C-C3', sn: '112231215619', net: '在线', updatedAt: '2026-04-28 17:53:35' },
+          { devName: '展厅集控', moduleType: '4回路供电控制单元', moduleName: 'EXC_7_3', addr: 3, model: 'EXC-G290C-P7', sn: '114231215623', net: '在线', updatedAt: '2026-04-28 17:53:35' },
+          { devName: '展厅集控', moduleType: '8回路剩余电流检测单元', moduleName: 'EXC_7_4', addr: 4, model: 'EXC-G290C-L4', sn: '113231215637', net: '在线', updatedAt: '2026-04-28 17:53:35' }
         ]
       }),
       leaf('强电场景', '/control/power/strong-scenes', {
         title: '强电场景',
-        desc: '强电回路场景模板与一键下发（参考系统 供电管理 / 强电场景 复刻）',
+        desc: '强电场景模板与一键下发（参考系统 供电管理 / 强电场景 复刻，支持动作编排与光感策略）',
         icon: 'Lightning',
-        toolbar: ['新增', '删除'],
+        toolbar: ['新增', '光感策略', '删除'],
         filters: [filter('kw', '场景名称', 'input', null, { placeholder: '请输入场景名称' })],
         columns: [
-          col('sceneName', '场景名称', { pool: 'scenes' }),
-          col('cabinet', '关联配电柜', { pool: 'cabinets' }),
-          col('loopCount', '关联回路数'),
-          col('creator', '创建人'),
-          col('createdAt', '创建时间', { width: 160, time: true })
+          col('idx', 'No', { width: 60, seq: true }),
+          col('sceneName', '场景名称', { width: 160 }),
+          col('policyType', '策略类型', { width: 100 }),
+          col('startDate', '开始日期', { width: 120 }),
+          col('endDate', '结束日期', { width: 120 })
         ],
-        actions: ['下发', '修改', '详情', '删除'],
-        form: [field('sceneName', '场景名称', 'input', true), field('cabinet', '关联配电柜', 'select', true, ['云梦1', '展厅配电柜', '园区道路照明001', '配电柜1']), field('remark', '场景说明', 'textarea')]
+        actions: ['下发', '编辑', '详情', '删除'],
+        form: [
+          field('sceneName', '场景名称', 'input', true),
+          field('startDate', '开始日期', 'input', true),
+          field('endDate', '结束日期', 'input', true),
+          field('policyType', '策略类型', 'select', true, ['常规', '光感策略']),
+          field('remark', '场景说明', 'textarea')
+        ],
+        rows: [
+          { sceneName: '开关2', policyType: '常规', startDate: '2025-05-06', endDate: '2026-06-06' },
+          { sceneName: '开关', policyType: '常规', startDate: '2025-01-09', endDate: '2033-02-05' },
+          { sceneName: '球场照明', policyType: '常规', startDate: '2023-12-11', endDate: '2025-01-01' },
+          { sceneName: '园区路灯照明', policyType: '常规', startDate: '2023-12-01', endDate: '2028-01-01' }
+        ]
       }),
       leaf('历史下发场景', '/control/power/strong-scenes-history', {
         title: '历史下发场景',
-        desc: '强电场景下发历史记录（参考系统 供电管理 / 历史下发场景 复刻）',
+        desc: '强电场景下发历史记录（参考系统 供电管理 / 历史下发场景 复刻，共 42 条）',
         icon: 'Clock',
-        filters: [filter('kw', '场景名称', 'input', null, { placeholder: '请输入场景名称' }), filter('result', '执行结果', 'select', ['成功', '失败'])],
+        headerActions: ['刷新'],
+        filters: [filter('kw', '场景名称', 'input', null, { placeholder: '请输入场景名称' })],
         columns: [
-          col('sceneName', '场景名称', { pool: 'scenes' }),
-          col('sentAt', '下发时间', { width: 160, time: true }),
-          col('operator', '下发人员'),
-          col('result', '执行结果', { width: 90 }),
-          col('remark', '备注')
+          col('idx', 'No', { width: 60, seq: true }),
+          col('sceneName', '场景名称', { width: 160 }),
+          col('operator', '下发人员', { width: 110 }),
+          col('sentAt', '下发时间', { width: 165, time: true })
         ],
-        actions: ['详情']
+        actions: ['详情'],
+        rows: [
+          { sceneName: '园区路灯照明', operator: 'tanrongfu', sentAt: '2026-01-09 13:59:26' },
+          { sceneName: '定时', operator: 'admin', sentAt: '2026-01-05 11:33:52' },
+          { sceneName: '开关', operator: 'test08', sentAt: '2025-05-08 11:17:53' },
+          { sceneName: '开关2', operator: 'test08', sentAt: '2025-05-08 10:26:38' },
+          { sceneName: '开关2', operator: 'test08', sentAt: '2025-05-08 09:57:31' },
+          { sceneName: '开关2', operator: 'test08', sentAt: '2025-05-07 18:28:36' },
+          { sceneName: '开关', operator: 'test08', sentAt: '2025-05-07 17:41:50' },
+          { sceneName: '开关', operator: 'test08', sentAt: '2025-05-07 11:09:09' },
+          { sceneName: '开关2', operator: 'test08', sentAt: '2025-05-07 11:08:53' },
+          { sceneName: '开关', operator: 'test08', sentAt: '2025-05-07 10:43:24' },
+          { sceneName: '开关2', operator: 'test08', sentAt: '2025-05-06 18:19:53' },
+          { sceneName: '开关', operator: 'test08', sentAt: '2025-05-06 16:09:25' },
+          { sceneName: '开关', operator: 'test08', sentAt: '2025-05-06 16:07:33' },
+          { sceneName: '园区路灯照明', operator: 'test08', sentAt: '2025-05-06 16:07:18' },
+          { sceneName: '测试', operator: 'test08', sentAt: '2024-11-19 15:02:00' }
+        ]
       }),
       leaf('回路分组', '/control/power/loop-groups', {
         title: '回路分组',
         desc: '回路分组管理与批量开关（参考系统 供电管理 / 回路分组 复刻）',
         icon: 'Folder',
         toolbar: ['新增', '删除'],
-        filters: [filter('kw', '分组名称', 'input', null, { placeholder: '请输入分组名称' })],
-        columns: [col('groupName', '分组名称', { pool: 'loops' }), col('cabinet', '所属配电柜', { pool: 'cabinets' }), col('loopCount', '关联回路数'), col('creator', '创建人'), col('remark', '备注')],
-        actions: ['全开', '全关', '修改', '详情', '删除'],
-        form: [field('groupName', '分组名称', 'input', true), field('cabinet', '所属配电柜', 'select', true, ['云梦1', '展厅配电柜', '园区道路照明001', '配电柜1']), field('remark', '分组备注', 'textarea')]
+        filters: [filter('kw', '分组名称查询', 'input', null, { placeholder: '请输入分组名称查询' })],
+        columns: [
+          col('idx', 'No', { width: 60, seq: true }),
+          col('groupName', '分组名称', { width: 160 }),
+          col('loopCount', '关联设备数', { width: 100 }),
+          col('creator', '创建人', { width: 100 }),
+          col('remark', '备注')
+        ],
+        actions: ['全开', '全关', '修改', '删除'],
+        form: [
+          field('groupName', '分组名称', 'input', true),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS),
+          field('remark', '分组备注', 'textarea')
+        ],
+        rows: [
+          { groupName: '周一亮—A组', loopCount: 0, creator: 'test08', remark: '-' },
+          { groupName: '周一亮—B组', loopCount: 0, creator: 'admin', remark: '不可更改' },
+          { groupName: '园区主干道', loopCount: 8, creator: 'admin', remark: '主干道照明回路' },
+          { groupName: '球场区域', loopCount: 6, creator: 'test08', remark: '球场照明' },
+          { groupName: '展厅专用', loopCount: 4, creator: 'admin', remark: '展厅集控回路' }
+        ]
       }),
       leaf('灯控绑定', '/control/power/bindings', {
         title: '灯控绑定',
-        desc: '灯具与灯控器、回路绑定关系管理（参考系统 供电管理 / 灯控绑定 复刻）',
+        desc: '按集控维度维护灯控绑定关系（参考系统 供电管理 / 灯控绑定 复刻，含二级页签：灯控绑定 / 组播分组）',
         icon: 'Link',
-        toolbar: ['新增', '批量导入', '删除'],
-        filters: [NET_FILTER, filter('kw', 'IMEI号或名称', 'input', null, { placeholder: '请输入IMEI号或灯控名称' })],
-        columns: [
-          col('lampName', '灯具名称', { pool: 'lamps' }),
-          col('imei', 'IMEI号', { width: 140 }),
-          col('controller', '所属灯控', { pool: 'controllers' }),
-          col('loopName', '绑定回路', { pool: 'loops' }),
-          col('poleName', '所属灯杆', { pool: 'polls' }),
-          col('net', '网络状态', { width: 86 })
-        ],
-        actions: ['解绑', '修改', '详情'],
-        form: [
-          field('lampName', '灯具名称', 'select', true, ['光亚展灯具', '1号楼-极简07', '宿舍楼02', '长沙路灯测试']),
-          field('controller', '所属灯控', 'select', true, ['园区290', '展厅集控', '测试128M']),
-          field('loopName', '绑定回路', 'select', true, ['内置回路1', '内置回路2', '回路1', '回路2', '交流接触器01'])
+        toolbar: ['新增', '删除'],
+        filters: [filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号' })],
+        views: [
+          {
+            name: '灯控绑定',
+            columns: [
+              col('idx', 'No', { width: 60, seq: true }),
+              col('ctrlName', '集控名称', { pool: 'controllers' }),
+              col('ctrlCode', '集控编号', { width: 120 }),
+              col('lampCount', '关联灯控数', { width: 100 })
+            ],
+            actions: ['修改', '删除'],
+            form: [
+              field('ctrlName', '所属集控', 'select', true, ['展厅集控', '园区290', '测试128M']),
+              field('ctrlCode', '集控编号', 'input', true),
+              field('lampCount', '关联灯控数', 'number', false)
+            ],
+            rows: [
+              { ctrlName: '展厅集控', ctrlCode: 'ZTJK', lampCount: 2 },
+              { ctrlName: '园区290', ctrlCode: 'G290C-01', lampCount: 12 },
+              { ctrlName: '测试128M', ctrlCode: 'G420A-01', lampCount: 8 }
+            ]
+          },
+          {
+            name: '组播分组',
+            columns: [
+              col('idx', 'No', { width: 60, seq: true }),
+              col('groupName', '组播分组名称'),
+              col('memberCount', '成员数'),
+              col('remark', '备注')
+            ],
+            actions: ['修改', '删除'],
+            rows: [
+              { groupName: '组播组A', memberCount: 6, remark: '展厅照明' },
+              { groupName: '组播组B', memberCount: 4, remark: '园区路灯' }
+            ]
+          }
         ]
       })
     ], 'Lightning'),
