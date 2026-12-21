@@ -94,24 +94,15 @@ const PREFIX_FALLBACK = [
   ['/lineTopo', '/more/enterprise/line-topology']
 ]
 
-// 旧页面组件 → 新定制页面（被专用页面替换后旧地址仍可准确跳转）
-const LEGACY_ALIAS = {
-  'lampNet/RecipeComposer.vue': '/control/lighting/strategy',
-  'lampNet/RecipeVault.vue': '/control/lighting/policy-manage',
-  'lampNet/RecipeArchive.vue': '/control/lighting/policy-history',
-  'lampNet/LampRegistry.vue': '/control/lighting/fixtures'
-}
-
 /**
  * 旧地址 → 新菜单地址解析
- * 优先通过旧路由对应的 legacy 组件反向匹配新菜单；其次按模块前缀兜底；最后回首页
+ * 优先通过旧路由对应的 legacy 组件反向匹配新菜单（原功能页面均已保留在新菜单中）；其次按模块前缀兜底；最后回首页
  */
 export function resolveLegacyRedirect(oldPath) {
   const clean = String(oldPath || '').split('?')[0].replace(/\/+$/, '') || '/'
   if (clean === '/' || clean === '') return HOME_PATH
   const legacy = oldRoutes[clean] || oldRoutes[clean + '/']
   if (legacy) {
-    if (LEGACY_ALIAS[legacy]) return LEGACY_ALIAS[legacy]
     const hit = ALL_LEAVES.find((l) => l.legacy === legacy)
     if (hit) return hit.path
   }

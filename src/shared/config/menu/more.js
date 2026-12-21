@@ -88,6 +88,34 @@ export default {
       legacyLeaf('环境气象站', '/more/tools/weather', 'envProbe/WeatherStation.vue')
     ], 'Tools'),
 
+    // ───────────────────────── 原演示系统功能（保留） ─────────────────────────
+    // 第一版演示系统中已有、但参考系统新菜单未直接对应的功能页面，全部保留在此分组，不删除任何原有功能
+    group('原演示系统功能（保留）', [
+      legacyLeaf('创建调光方案', '/more/legacy/recipe-composer', 'lampNet/RecipeComposer.vue'),
+      legacyLeaf('策略库管理', '/more/legacy/recipe-vault', 'lampNet/RecipeVault.vue'),
+      legacyLeaf('历史策略', '/more/legacy/recipe-archive', 'lampNet/RecipeArchive.vue'),
+      legacyLeaf('光源台账', '/more/legacy/lamp-registry', 'lampNet/LampRegistry.vue'),
+      legacyLeaf('配电箱监控', '/more/legacy/feed-cabinet', 'energyPulse/FeedCabinet.vue'),
+      legacyLeaf('供电链路', '/more/legacy/line-trace', 'energyPulse/LineTrace.vue'),
+      legacyLeaf('本地边缘设备', '/more/legacy/edge-host', 'energyPulse/EdgeHost.vue'),
+      legacyLeaf('开关状态监测', '/more/legacy/loop-switch', 'energyPulse/LoopSwitch.vue'),
+      legacyLeaf('负载监测', '/more/legacy/load-prober', 'energyPulse/LoadProber.vue'),
+      legacyLeaf('模块台账', '/more/legacy/module-ledger', 'energyPulse/ModuleLedger.vue'),
+      legacyLeaf('高压电场景', '/more/legacy/strong-scene', 'energyPulse/StrongScene.vue'),
+      legacyLeaf('高压电历史回溯', '/more/legacy/strong-scene-archive', 'energyPulse/StrongSceneArchive.vue'),
+      legacyLeaf('链路分组', '/more/legacy/loop-cluster', 'energyPulse/LoopCluster.vue'),
+      legacyLeaf('光源绑定', '/more/legacy/lamp-binding', 'energyPulse/LampBinding.vue'),
+      legacyLeaf('节能绩效看板（原）', '/more/legacy/energy-savings', 'energyReport/EnergySavingsOverview.vue'),
+      legacyLeaf('节能收益计算（原）', '/more/legacy/emc-calculator', 'energyReport/EMCCalculator.vue'),
+      legacyLeaf('碳减排核算（原）', '/more/legacy/carbon-report', 'energyReport/CarbonReport.vue'),
+      legacyLeaf('政府报送模板（原）', '/more/legacy/gov-report', 'energyReport/GovernmentReport.vue'),
+      legacyLeaf('客户360°详情', '/more/legacy/customer-detail', 'poleBiz/CustomerDetail.vue'),
+      legacyLeaf('标签管理', '/more/legacy/tag-manage', 'poleBiz/TagManage.vue'),
+      legacyLeaf('自动打标规则', '/more/legacy/auto-tag-rules', 'poleBiz/AutoTagRules.vue'),
+      legacyLeaf('会员等级', '/more/legacy/member-level', 'poleBiz/MemberLevel.vue'),
+      legacyLeaf('积分规则', '/more/legacy/points-rules', 'poleBiz/PointsRules.vue')
+    ], 'Folder'),
+
     // ───────────────────────── 三维演示（非交付范围） ─────────────────────────
     group('三维演示（非交付范围）', [
       legacyLeaf('城市 3D 地图', '/more/twin-demo/city', 'digitalTwin/City.vue'),

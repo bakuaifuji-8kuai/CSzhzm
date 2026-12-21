@@ -25,6 +25,7 @@ export default {
     // ───────────────────────── 运维服务组 ─────────────────────────
     group('运维服务组', [
       legacyLeaf('工单概览', '/ops/service/workorders', 'opsTicket/DispatchPool.vue'),
+      legacyLeaf('员工详细档案', '/ops/service/person-detail', 'opsOrg/PersonDetail.vue'),
       legacyLeaf('告警自动派单', '/ops/service/auto-dispatch', 'opsTicket/AutoDispatch.vue'),
       legacyLeaf('我的工单', '/ops/service/my-tickets', 'opsTicket/MyDesk.vue'),
       legacyLeaf('工单统计', '/ops/service/stat-board', 'opsTicket/StatBoard.vue'),
@@ -361,6 +362,7 @@ export default {
       legacyLeaf('编码设置', '/ops/asset/code-rule', 'assetManage/QrCodeIssue.vue'),
       legacyLeaf('灯杆码生成', '/ops/asset/pole-code', 'assetManage/PoleCodeIssue.vue'),
       legacyLeaf('维保项目配置', '/ops/asset/maintenance-item', 'assetManage/MaintenanceItem.vue'),
+      legacyLeaf('维保记录查询', '/ops/asset/maintenance-record', 'assetManage/MaintenanceRecord.vue'),
       legacyLeaf('年限节点预警', '/ops/asset/age-alert', 'assetManage/AgeAlert.vue'),
       leaf('资产入库', '/ops/asset/stock-in', {
         title: '资产入库',

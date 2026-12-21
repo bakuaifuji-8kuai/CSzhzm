@@ -14,7 +14,8 @@ import {
 const route = useRoute()
 const router = useRouter()
 
-const currentCustomer = computed(() => customers.find(c => c.id === route.query.id))
+// 未指定 id 时默认展示第一位客户，保证从菜单直接进入也有内容
+const currentCustomer = computed(() => customers.find(c => c.id === route.query.id) || customers[0] || null)
 
 /* ---------- 活跃 Tab ---------- */
 const activeTab = ref('basic')
@@ -46,6 +47,7 @@ const formatTime = (ts) => {
 const daysSince = (ts) => ts ? Math.floor((Date.now() - ts) / 86400000) + '天前' : '-'
 const levelTagType = (lv) => ({ '普通': 'info', '银卡': '', '金卡': 'warning', '钻石': 'danger' }[lv] || 'info')
 const layerTagType = (l) => ({ '高价值': 'danger', '活跃': 'success', '沉睡': 'warning', '流失': 'info' }[l] || 'info')
+const CUSTOMER_TYPE = { C: 'C端客户（个人/个体户）', B: 'B端客户（企业/商户）' }
 
 /* ---------- 用电消费历史（折线图） ---------- */
 let consumeChart = null
@@ -71,19 +73,19 @@ const consumeOption = computed(() => ({
 
 const consumeOrders = computed(() => {
   if (!currentCustomer.value) return []
-  return customerLogs.value.filter(l => l.customerId === currentCustomer.value.id && l.type === '消费')
+  return customerLogs.filter(l => l.customerId === currentCustomer.value.id && l.type === '消费')
 })
 
 /* ---------- 积分变动 ---------- */
 const pointsLogs = computed(() => {
   if (!currentCustomer.value) return []
-  return customerLogs.value.filter(l => l.customerId === currentCustomer.value.id && (l.type === '积分获取' || l.points !== 0)).slice(0, 20)
+  return customerLogs.filter(l => l.customerId === currentCustomer.value.id && (l.type === '积分获取' || l.points !== 0)).slice(0, 20)
 })
 
 /* ---------- 参与活动 ---------- */
 const customerCampaigns = computed(() => {
   if (!currentCustomer.value) return []
-  return campaigns.value.filter(c => {
+  return campaigns.filter(c => {
     return currentCustomer.value.tags.includes(c.targetValue) || c.targetValue === currentCustomer.value.id
   })
 })
@@ -91,7 +93,7 @@ const customerCampaigns = computed(() => {
 /* ---------- 操作日志（时间轴） ---------- */
 const allLogs = computed(() => {
   if (!currentCustomer.value) return []
-  return customerLogs.value.filter(l => l.customerId === currentCustomer.value.id).sort((a, b) => b.time - a.time)
+  return customerLogs.filter(l => l.customerId === currentCustomer.value.id).sort((a, b) => b.time - a.time)
 })
 
 /* ---------- 标签操作 ---------- */

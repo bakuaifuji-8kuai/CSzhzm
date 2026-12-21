@@ -431,6 +431,7 @@ export default {
     // ───────────────────────── 手机移动端 ─────────────────────────
     group('手机移动端', [
       customLeaf('手机移动端（H5 模拟）', '/public/mobile', 'MobileH5'),
+      legacyLeaf('运维助手首页', '/public/mobile/ops-home', 'mobile/Home.vue'),
       leaf('移动端消息与推送', '/public/mobile/notify', {
         title: '移动端消息与推送',
         desc: '配置并下发手机移动端通知公告、故障告警、缴费提醒等消息，统计推送渠道与阅读情况',

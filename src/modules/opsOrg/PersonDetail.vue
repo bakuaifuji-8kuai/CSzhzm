@@ -138,11 +138,13 @@ const radarRef = ref(null)
 const loadTrendRef = ref(null)
 const perfRadarRef = ref(null)
 
-const person = computed(() => staff.find(s => s.id === Number(route.query.id)))
+// 未指定 id 时默认展示第一位员工，保证从菜单直接进入也有内容
+const targetPersonId = computed(() => Number(route.query.id) || (staff[0] ? staff[0].id : 0))
+const person = computed(() => staff.find(s => s.id === targetPersonId.value))
 const certInfos = computed(() => person.value ? getCertInfo(person.value) : [])
 const dispatchable = computed(() => certInfos.value.every(c => c.status !== 'expired'))
 const perf = computed(() => person.value ? calcStaffPerformance(person.value.id) : { score: 0, responseTime: 0, firstFixRate: 0, reworkRate: 0, patrolRate: 0, safety: 0 })
-const ordersForPerson = computed(() => orders.filter(o => o.assignee === Number(route.query.id)))
+const ordersForPerson = computed(() => orders.filter(o => o.assignee === targetPersonId.value))
 
 const formatTime = (t) => {
   if (!t) return '-'
