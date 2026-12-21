@@ -166,7 +166,7 @@
 <script setup>
 // 智光云枢 · 运维组织 · DutySchedule
 import { ref, reactive, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { staff, dutySchedule, dutySwapRequests } from '@/shared/stores/opsOrgStore.js'
 
 const viewMode = ref('week')
@@ -262,7 +262,16 @@ const rejectSwap = (row) => {
 
 const onShiftCmd = (cmd, sh) => {
   if (cmd === 'edit') {
-    ElMessage.info('调整值班人功能开发中')
+    const currentNames = (sh.staffIds || []).map(id => getStaffById(id)?.name || id).join('、')
+    ElMessageBox.prompt(`请填写新的值班人姓名（多人用「、」分隔，可选：${staff.map(s => s.name).join('、')}）`, `调整值班人 · ${sh.date} ${sh.shift}`, {
+      inputValue: currentNames, confirmButtonText: '保存', cancelButtonText: '取消'
+    }).then(({ value }) => {
+      const names = String(value || '').split(/[、,，\s]+/).map(v => v.trim()).filter(Boolean)
+      const ids = names.map(n => staff.find(s => s.name === n)?.id).filter(Boolean)
+      if (!ids.length) { ElMessage.warning('未匹配到员工，请填写员工姓名'); return }
+      sh.staffIds = ids
+      ElMessage.success(`已调整 ${sh.date} ${sh.shift} 值班人：${ids.map(id => getStaffById(id).name).join('、')}`)
+    }).catch(() => {})
   } else if (cmd === 'swap') {
     openSwap()
   } else if (cmd === 'delete') {

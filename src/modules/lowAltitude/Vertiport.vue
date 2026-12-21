@@ -195,9 +195,9 @@ const ports = computed<Port[]>(() => {
       isLamppost,
       interfaces: ['480V', 'L1/L2', '光口'].filter((_, idx) => idx < 2 + (i % 2)),
       operator: opsPool[(i - 1) % opsPool.length],
-      status: statusCycle[(i - 1) % 4],
-      currentDrone: statusCycle[(i - 1) % 4] === 'free' ? '' : `ZG-D${(i * 3).toString().padStart(3, '0')}`,
-      waitTime: statusCycle[(i - 1) % 4] === 'takeoff' ? 28 : 0,
+      status: statusCyclePort[(i - 1) % 4],
+      currentDrone: statusCyclePort[(i - 1) % 4] === 'free' ? '' : `ZG-D${(i * 3).toString().padStart(3, '0')}`,
+      waitTime: statusCyclePort[(i - 1) % 4] === 'takeoff' ? 28 : 0,
       chargers: i % 3,
       chargersTotal: 2,
       reservations: [

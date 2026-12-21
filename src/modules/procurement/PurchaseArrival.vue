@@ -6,7 +6,7 @@
   <section class="zg-pm-arrival">
     <header class="zg-pm-arrival__head">
       <div class="zg-pm-arrival__headline">
-        <div class="zg-pm-arrival__sigil"><el-icon :size="22"><BoxChecked /></el-icon></div>
+        <div class="zg-pm-arrival__sigil"><el-icon :size="22"><Checked /></el-icon></div>
         <div class="zg-pm-arrival__copy">
           <h1>到货验收</h1>
           <p>共 {{ allCards.length }} 笔到货单 · 待验收 {{ kpiAgg.pendingCheck }} ·
@@ -205,8 +205,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, watch } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Box, Plus, Download, Search, Refresh, Warning, School, Promotion, Document, CircleCheck, Edit, List, Check, Close, Clock } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Box, Plus, Download, Search, Refresh, Warning, School, Promotion, Document, CircleCheck, Edit, List, Check, Close, Clock, Checked } from '@element-plus/icons-vue'
 
 interface ArrivalCard {
   id: number
@@ -343,8 +343,19 @@ function onReset() {
   filters.supplier = ''
   filters.keyword = ''
 }
-const onQuickRegister = () => ElMessage.success('功能开发中：快速登记到货')
-const onArrivalDetail = (card) => ElMessage.info(`功能开发中：查看「${card.orderNo}」到货详情`)
+const onQuickRegister = () => {
+  const target = allCards.value.find(c => c.statusKey === 'pending')
+  if (!target) { ElMessage.warning('当前没有待验收的到货单'); return }
+  openDialog(target)
+  ElMessage.info(`已打开「${target.orderNo}」到货登记`)
+}
+const onArrivalDetail = (card) => {
+  ElMessageBox.alert(
+    `订单编号：${card.orderNo}\n关联合同：${card.contractNo}\n供应商：${card.supplierName}（${card.supplierCode}）\n订单数量：${card.totalQty} ${card.unit}\n到货数量：${card.arriveQty} ${card.unit}\n到货日期：${card.arriveDate || '未到货'}\n签收人：${card.receiver || '—'}\n验收状态：${card.statusLabel}\n验收进度：${card.checkProgress}%\n备注：${card.remark || '无'}`,
+    `到货详情 · ${card.orderNo}`,
+    { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <style scoped lang="scss">

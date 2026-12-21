@@ -196,7 +196,12 @@ function onNewBatch() { ElMessageBox.prompt('请输入批次名称', '新建生�
 
 /* ---- 按钮 stub ---- */
 function onQrGen(row) { ElMessage.success('二维码已生成：' + row.batchNo) }
-function onQrInstall(row) { ElMessage.info('功能开发中：标记安装') }
+function onQrInstall(row) {
+  if (row.installedQty >= row.issueQty) { ElMessage.warning(`批次「${row.batchNo}」已完成安装`); return }
+  row.installedQty = row.issueQty
+  row.installStatus = '已安装'
+  ElMessage.success(`批次「${row.batchNo}」${row.assetType} 已标记安装完成（${row.installedQty}/${row.issueQty}）`)
+}
 function onQrExport(row) { ElMessage.success('PDF 已导出') }
 </script>
 

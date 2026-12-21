@@ -202,6 +202,10 @@ const carX = ref(-10)         // 车的位置（百分比）
 const carSpeed = ref(3)       // 速度档位 1~5
 const baseBrightness = ref(10)
 const peakBrightness = ref(90)
+// 初始化各分段亮度（避免首帧渲染时 brightness 为空导致曲线 NaN）
+if (tunnel.segments) {
+  tunnel.segments.forEach((s) => { if (typeof s.brightness !== 'number' || Number.isNaN(s.brightness)) s.brightness = baseBrightness.value })
+}
 const loopMode = ref(false)
 const isPlaying = ref(false)
 const isPaused = ref(false)
@@ -236,7 +240,7 @@ const radarDot = computed(() => {
 const curvePoints = computed(() => {
   const pts = tunnel.segments.map((seg, i) => {
     const x = 30 + (i / (tunnel.segments.length - 1)) * 225
-    const y = 130 - seg.brightness / 100 * 115
+    const y = 130 - (Number(seg.brightness ?? baseBrightness.value) || 0) / 100 * 115
     return `${x},${y}`
   })
   return pts.join(' ')

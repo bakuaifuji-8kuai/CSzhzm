@@ -742,8 +742,25 @@ onMounted(() => {
 /* ---- 按钮 stub ---- */
 function onReclose() { ElMessage.success('已下发重新合闸指令') }
 function onApplyAllPlans() { ElMessage.success('已应用全部节能方案') }
-function onGenPlan(msg) { ElMessage.info(`功能开发中：生成「${msg.title || '节能方案'}」实施计划`) }
-function onCreateTicket(p) { ElMessage.success(`功能开发中：基于「${p.title}」发起工单`) }
+function onGenPlan(msg) {
+  const title = msg.title || '节能方案'
+  const items = (msg.techniques || [])
+    .map((t, i) => `${i + 1}. ${t.name}（${t.category}）：${t.desc}，节电 ${t.powerSave}%，年省 ¥${t.yearSave}`)
+    .join('<br/>')
+  messages.value.push({
+    role: 'bot',
+    type: 'text',
+    content: `<b>${title} · 实施计划</b><br/>${items}<br/>综合预估：年省 ¥${msg.totalYearSave ?? '-'}，节电率 ${msg.totalPowerSave ?? '-'}%`,
+  })
+  scrollToBottom()
+  ElMessage.success(`已生成「${title}」实施计划`)
+}
+function onCreateTicket(p) {
+  const now = new Date()
+  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  dispatchLog.value.unshift({ time: hhmm, pole: p.pole, diagnosis: '预测性维护', status: '成功' })
+  ElMessage.success(`已基于「${p.pole}」的预测维护建议发起工单，预计 ${p.days} 天内处理`)
+}
 </script>
 
 <style lang="scss" scoped>

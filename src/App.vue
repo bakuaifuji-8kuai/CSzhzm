@@ -1,136 +1,197 @@
-﻿<!--
+<!--
   智光云枢 · 主应用容器
-  含侧边导航、顶栏、面包屑
+  布局：顶部一级系统导航（7 大系统）+ 左侧当前系统菜单 + 多页签栏 + 内容区
+  菜单数据来自 src/shared/config/menu —— 按《长沙市功能照明控制系统设计方案261217》整体重构
 -->
 <template>
   <div class="zg-shell">
     <template v-if="isLoggedIn">
-      <aside class="zg-shell__rail" :class="{ 'zg-shell__rail--folded': isFolded }">
-        <div class="zg-brand">
+      <!-- 顶部栏：品牌 + 一级系统导航 + 工具区 -->
+      <header class="zg-header">
+        <div class="zg-brand" @click="go(HOME_PATH)">
           <div class="zg-brand__sigil">
-            <el-icon :size="32"><Connection /></el-icon>
+            <el-icon :size="22"><Connection /></el-icon>
           </div>
-          <transition name="zg-fade">
-            <div v-show="!isFolded" class="zg-brand__copy">
-              <div class="zg-brand__cn">智光云枢</div>
-              <div class="zg-brand__en">ZhiGuangCloud Hub</div>
-            </div>
-          </transition>
+          <div class="zg-brand__copy">
+            <div class="zg-brand__cn">智光云枢</div>
+            <div class="zg-brand__en">长沙市功能照明控制系统 · 演示环境</div>
+          </div>
         </div>
 
-        <nav class="zg-railnav">
-          <el-menu
-            :default-active="activeEntry"
-            mode="vertical"
-            class="zg-railnav__menu"
-            :collapse="isFolded"
-            background-color="transparent"
-            text-color="#cbd5e1"
-            active-text-color="#ffffff"
+        <nav class="zg-topnav">
+          <button
+            v-for="sys in SYSTEMS"
+            :key="sys.key"
+            class="zg-topnav__item"
+            :class="{ 'is-active': activeSystemKey === sys.key }"
+            :title="sys.name"
+            @click="onSystemClick(sys)"
           >
-            <template v-for="entry in navList" :key="entry.path">
-              <el-sub-menu :index="entry.path">
-                <template #title>
-                  <span class="zg-railnav__glyph">
-                    <el-icon :size="18"><component :is="entry.icon" /></el-icon>
-                  </span>
-                  <span class="zg-railnav__label">{{ entry.name }}</span>
-                </template>
-                <template v-for="leaf in entry.children" :key="leaf.path">
-                  <el-menu-item
-                    :index="leaf.path"
-                    @click="navigateTo(leaf.path)"
-                  >
-                    {{ leaf.name }}
-                  </el-menu-item>
-                </template>
-              </el-sub-menu>
-            </template>
-          </el-menu>
+            <el-icon :size="15"><component :is="iconOf(sys.icon)" /></el-icon>
+            <span>{{ sys.short || sys.name }}</span>
+          </button>
         </nav>
 
-        <div class="zg-foldtoggle" @click="isFolded = !isFolded">
-          <el-icon :size="16">
-            <component :is="isFolded ? ArrowRight : ArrowLeft" />
-          </el-icon>
+        <div class="zg-header__trail">
+          <button class="zg-quickbtn" @click="go('/twin/screen/overview')">
+            <el-icon :size="15"><DataBoard /></el-icon><span>数据概览</span>
+          </button>
+          <button class="zg-quickbtn" @click="go(HOME_PATH)">
+            <el-icon :size="15"><House /></el-icon><span>首页</span>
+          </button>
+          <el-badge :value="3" class="zg-bell" @click="onBell">
+            <el-icon :size="18"><Bell /></el-icon>
+          </el-badge>
+          <el-dropdown trigger="click" @command="onUserCommand">
+            <span class="zg-profile">
+              <span class="zg-profile__avatar">{{ (authStore.currentUser.value?.name || '管').slice(0, 1) }}</span>
+              <span class="zg-profile__name">{{ authStore.currentUser.value?.name || '管理员' }}</span>
+              <el-icon :size="12"><ArrowDown /></el-icon>
+            </span>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="profile">个人中心</el-dropdown-item>
+                <el-dropdown-item command="notes">系统说明</el-dropdown-item>
+                <el-dropdown-item divided command="logout">退出系统</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
-      </aside>
+      </header>
 
-      <main class="zg-shell__stage">
-        <header class="zg-topbar">
-          <div class="zg-topbar__lead">
-            <div class="zg-topbar__sigil">ZGH</div>
-            <div class="zg-topbar__copy">
-              <div class="zg-topbar__title">智光云枢 · 城市照明物联管控平台</div>
-              <div class="zg-topbar__hint">
-                <span class="zg-pulse"></span>
-                系统在线 · {{ todayLabel }} · {{ onlineNodeCount }} 节点在网
+      <div class="zg-body">
+        <!-- 左侧二级菜单 -->
+        <aside class="zg-side" :class="{ 'zg-side--folded': isFolded }">
+          <div class="zg-side__head">
+            <el-icon :size="16"><component :is="iconOf(activeSystem.icon)" /></el-icon>
+            <span v-if="!isFolded" class="zg-side__title">{{ activeSystem.name }}</span>
+          </div>
+
+          <nav class="zg-sidenav">
+            <el-menu
+              :key="activeSystemKey + '-menu'"
+              :default-active="route.path"
+              :default-openeds="openedGroups"
+              :collapse="isFolded"
+              :collapse-transition="false"
+              class="zg-sidenav__menu"
+              background-color="transparent"
+              text-color="#cbd5e1"
+              active-text-color="#ffffff"
+            >
+              <template v-if="flatMenu">
+                <el-menu-item
+                  v-for="leaf in flatLeaves"
+                  :key="leaf.path"
+                  :index="leaf.path"
+                  @click="go(leaf.path)"
+                >
+                  <el-icon><component :is="iconOf(leaf.spec?.icon || activeSystem.icon)" /></el-icon>
+                  <template #title>{{ leaf.name }}</template>
+                </el-menu-item>
+              </template>
+              <template v-else>
+                <template v-for="g in activeSystem.groups" :key="g.name">
+                  <el-sub-menu v-if="g.leaves.length > 1" :index="g.name">
+                    <template #title>
+                      <el-icon><component :is="iconOf(g.icon)" /></el-icon>
+                      <span class="zg-sidenav__group">{{ g.name }}</span>
+                    </template>
+                    <el-menu-item
+                      v-for="leaf in g.leaves"
+                      :key="leaf.path"
+                      :index="leaf.path"
+                      @click="go(leaf.path)"
+                    >{{ leaf.name }}</el-menu-item>
+                  </el-sub-menu>
+                  <el-menu-item
+                    v-else
+                    :index="g.leaves[0].path"
+                    @click="go(g.leaves[0].path)"
+                  >
+                    <el-icon><component :is="iconOf(g.icon)" /></el-icon>
+                    <template #title>{{ g.leaves[0].name }}</template>
+                  </el-menu-item>
+                </template>
+              </template>
+            </el-menu>
+          </nav>
+
+          <div v-if="!isFolded" class="zg-side__foot">
+            <div class="zg-side__footline"><span class="zg-dot"></span>系统在线 · {{ todayLabel }}</div>
+            <div class="zg-side__footsub">终端在网 {{ onlineNodeCount.toLocaleString() }} 台</div>
+          </div>
+
+          <div class="zg-foldtoggle" :title="isFolded ? '展开菜单' : '收起菜单'" @click="isFolded = !isFolded">
+            <el-icon :size="14"><component :is="isFolded ? ArrowRight : ArrowLeft" /></el-icon>
+          </div>
+        </aside>
+
+        <!-- 右侧：页签栏 + 内容区 -->
+        <main class="zg-stage">
+          <div class="zg-tabsbar">
+            <div class="zg-tabsbar__scroll">
+              <div
+                v-for="t in tabs"
+                :key="t.path"
+                class="zg-tab"
+                :class="{ 'is-active': route.path === t.path, 'is-pinned': !t.closable }"
+                @click="go(t.path)"
+              >
+                <el-icon v-if="!t.closable" :size="13"><House /></el-icon>
+                <span class="zg-tab__label">{{ t.title }}</span>
+                <el-icon v-if="t.closable" :size="12" class="zg-tab__close" @click.stop="closeTab(t.path)"><Close /></el-icon>
               </div>
             </div>
-          </div>
-          <div class="zg-topbar__trail">
-            <el-badge :value="3" class="zg-bell">
-              <el-icon :size="18"><Bell /></el-icon>
-            </el-badge>
-            <el-dropdown>
-              <span class="zg-profile">
-                <span class="zg-profile__avatar">{{ authStore.currentUser.value?.avatar || '?' }}</span>
-                <span class="zg-profile__name">{{ authStore.currentUser.value?.name || '未知用户' }}</span>
-                <el-icon :size="14"><ArrowDown /></el-icon>
+            <el-dropdown trigger="click" @command="go">
+              <span class="zg-tabsbar__more" title="全部页签">
+                <el-icon :size="16"><MoreFilled /></el-icon>
               </span>
               <template #dropdown>
                 <el-dropdown-menu>
-                  <el-dropdown-item @click="onProfile">个人中心</el-dropdown-item>
-                  <el-dropdown-item divided @click="onLogout">退出系统</el-dropdown-item>
+                  <el-dropdown-item v-for="t in tabs" :key="t.path" :command="t.path">{{ t.title }}</el-dropdown-item>
                 </el-dropdown-menu>
               </template>
             </el-dropdown>
           </div>
-        </header>
 
-        <section class="zg-canvas">
-          <router-view v-slot="{ Component }">
-            <transition name="zg-routefade" mode="out-in">
-              <component :is="Component" />
-            </transition>
-          </router-view>
-        </section>
-      </main>
+          <section class="zg-canvas">
+            <router-view v-slot="{ Component }">
+              <component :is="Component" :key="route.fullPath" />
+            </router-view>
+          </section>
+        </main>
+      </div>
     </template>
+
     <template v-else>
       <div class="zg-shell__full">
-        <router-view v-slot="{ Component }">
-          <transition name="zg-routefade" mode="out-in">
-            <component :is="Component" />
-          </transition>
-        </router-view>
+        <router-view />
       </div>
     </template>
   </div>
 </template>
 
 <script setup>
-/**
- * 智光云枢-主应用容器组件
- * 含侧边导航、顶栏、用户菜单
- */
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Connection, Coin, Histogram, Edit, Tickets, Guide, ArrowLeft, ArrowRight, ArrowDown, Bell, ReadingLamp, Grid, Position, Monitor, Lock, Iphone, WindPower, Platform, House, User, Sunny, Service, Cpu, Goods, Warning, Files, Timer, Lightning, School, Document, Promotion, ShoppingCart, Folder, Wallet } from '@element-plus/icons-vue'
-import { ElMessage as Toast } from 'element-plus'
-import { getAuthStore, isAuthenticated } from '@/shared/stores/authStore'
+import * as ElIcons from '@element-plus/icons-vue'
+import { Connection, Bell, ArrowDown, ArrowLeft, ArrowRight, House, Close, DataBoard, MoreFilled } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { getAuthStore } from '@/shared/stores/authStore'
+import { SYSTEMS, HOME_PATH, findSystem, findLeafByPath, systemOfPath } from '@/shared/config/menu/index.js'
 
 const route = useRoute()
 const router = useRouter()
-const isFolded = ref(false)
-
 const authStore = getAuthStore()
-
 const isLoggedIn = computed(() => authStore.isLoggedIn.value)
 
-const onlineNodeCount = ref(2184)
+const iconOf = (name) => ElIcons[name] || ElIcons.Menu
 
-// 时间脉冲
+// 侧边栏折叠
+const isFolded = ref(false)
+
+// 时间 & 在线终端数
 const nowTick = ref(Date.now())
 let tickTimer = null
 const todayLabel = computed(() => {
@@ -138,393 +199,123 @@ const todayLabel = computed(() => {
   const pad = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 })
+const onlineNodeCount = ref(248420)
 
-// 业务域导航（新）
-const navList = [
-  // ═══════════════════════════════════════════════════════
-  // 第一梯队：核心业务
-  // ═══════════════════════════════════════════════════════
-  {
-    name: '灯网监控 · 节能控制',
-    path: '/lampNet',
-    icon: Connection,
-    children: [
-      { name: '灯网总览', path: '/lampNet/dashboard' },
-      { name: '创建调光方案', path: '/lampNet/recipe-composer' },
-      { name: '策略库管理', path: '/lampNet/recipe-vault' },
-      { name: '历史策略', path: '/lampNet/recipe-archive' },
-      { name: '光源台账', path: '/lampNet/lamp-registry' },
-      { name: '分组结构', path: '/lampNet/cluster-topology' },
-      { name: 'GIS灯位图', path: '/lampNet/gis-atlas' },
-      { name: '场景联动配置', path: '/scenarioOrch/sceneLinkage' },
-      { name: '场景可视化配置', path: '/scenarioOrch/visualFlow' }
-    ]
-  },
-  // ⭐ 新增：能耗专项（独立大板块，与节能控制对等）
-  {
-    name: '⭐ 能耗专项',
-    path: '/energyCore',
-    icon: Coin,
-    children: [
-      { name: '能耗总览', path: '/energyCore/overview' },
-      { name: '电量平衡与线损', path: '/energyCore/balance' },
-      { name: '异常用电AI识别', path: '/energyCore/abnormalMonitor' },
-      { name: '非照明用电监测', path: '/energyCore/nonLighting' },
-      { name: '供电局计量与账单', path: '/energyCore/billLedger' },
-      { name: '电费台账与结算', path: '/energyCore/settlement' },
-      { name: '能耗报表中心', path: '/energyCore/reportCenter' },
-      { name: '峰谷用电分析', path: '/energyCore/peakValley' },
-      { name: '车载光衰巡检', path: '/energyCore/vehiclePatrol' },
-      { name: '节能绩效看板', path: '/energyCore/savingsOverview' },
-      { name: '节能收益计算器', path: '/energyCore/emcCalc' },
-      { name: '碳减排核算', path: '/energyCore/carbon' },
-      { name: '政府报送模板', path: '/energyCore/govReport' }
-    ]
-  },
-  {
-    name: '能源设备监测',
-    path: '/energyPulse',
-    icon: Cpu,
-    children: [
-      { name: '配电箱监控', path: '/energyPulse/feedCabinet' },
-      { name: '供电链路', path: '/energyPulse/lineTrace' },
-      { name: '本地边缘设备', path: '/energyPulse/edgeHost' },
-      { name: '开关状态监测', path: '/energyPulse/loopSwitch' },
-      { name: '负载监测', path: '/energyPulse/loadProber' },
-      { name: '模块台账', path: '/energyPulse/moduleLedger' },
-      { name: '高压电场景', path: '/energyPulse/strongScene' },
-      { name: '高压电历史回溯', path: '/energyPulse/strongSceneArchive' },
-      { name: '链路分组', path: '/energyPulse/loopCluster' },
-      { name: '光源绑定', path: '/energyPulse/lampBinding' }
-    ]
-  },
-  // ⭐ 新增：安全监控（漏电+浸水+开门）
-  {
-    name: '安全监控',
-    path: '/safety',
-    icon: Warning,
-    children: [
-      { name: '双回路漏电监测', path: '/safety/leakMonitor' },
-      { name: '漏电历史查询', path: '/safety/leakHistory' },
-      { name: '浸水关键点位', path: '/safety/waterKeyPoints' },
-      { name: '开门抓拍日志', path: '/safety/cabinetAccess' },
-      { name: '分级告警配置', path: '/safety/alarmConfig' }
-    ]
-  },
-  {
-    name: '设备管理',
-    path: '/terminalAtlas',
-    icon: Histogram,
-    children: [
-      { name: '杆塔台账', path: '/terminalAtlas/poleCatalog' },
-      { name: '光源控制器', path: '/terminalAtlas/lampControl' },
-      { name: '灯具清单', path: '/terminalAtlas/fixtureList' },
-      { name: '视频记录仪', path: '/terminalAtlas/recorder' },
-      { name: '视频采集', path: '/terminalAtlas/camera' },
-      { name: '环境监测', path: '/terminalAtlas/envProbe' },
-      { name: '亮度监测', path: '/terminalAtlas/luminanceProbe' },
-      { name: '浸水监测', path: '/terminalAtlas/waterProbe' },
-      { name: '烟感监测', path: '/terminalAtlas/smokeProbe' }
-    ]
-  },
-  {
-    name: '运维工单',
-    path: '/opsTicket',
-    icon: Tickets,
-    children: [
-      { name: '工单池 · 三类筛选', path: '/opsTicket/dispatchPool' },
-      { name: '自动派单 · 多维AI', path: '/opsTicket/autoDispatch' },
-      { name: '我的工单', path: '/opsTicket/myDesk' },
-      { name: '工单统计', path: '/opsTicket/statBoard' },
-      { name: '抢修与停电研判', path: '/opsEmergency/outageDispatch' },
-      { name: '施工管理总览', path: '/opsTicket/constructionOverview' },
-      { name: '告警处置汇总', path: '/opsTicket/alarmSummary' },
-      { name: '检修工单汇总', path: '/opsTicket/repairSummary' },
-      { name: '委外工单管理', path: '/opsTicket/outsourcing' },
-      { name: '工单升级规则', path: '/opsTicket/escalationRule' }
-    ]
-  },
-  {
-    name: '团队与人事',
-    path: '/opsOrg',
-    icon: User,
-    children: [
-      { name: '组织架构与人员', path: '/opsOrg/orgChart' },
-      { name: '证书到期提醒', path: '/opsOrg/certCenter' },
-      { name: '智能调度看板', path: '/opsOrg/dispatchBoard' },
-      { name: '巡检计划配置', path: '/opsOrg/patrolPlan' },
-      { name: '巡检执行与轨迹', path: '/opsOrg/patrolRecord' },
-      { name: '绩效考核', path: '/opsOrg/performanceBoard' },
-      { name: '车辆轨迹与考核', path: '/opsOrg/vehiclePerf' },
-      { name: '值班排班表', path: '/opsOrg/dutySchedule' }
-    ]
-  },
-  {
-    name: '管廊照明',
-    path: '/tubeLumen',
-    icon: Guide,
-    children: [
-      { name: '管廊总览', path: '/tubeLumen/portal' },
-      { name: '管廊列表', path: '/tubeLumen/tubeIndex' },
-      { name: '区段管理', path: '/tubeLumen/sectionManager' },
-      { name: '管廊灯具', path: '/tubeLumen/fixtureLedger' },
-      { name: '管廊链路', path: '/tubeLumen/loopCluster' },
-      { name: '灯光角度配置', path: '/tubeLumen/opticsManager' },
-      { name: '亮度控制', path: '/tubeLumen/lumenControl' },
-      { name: '定时调度', path: '/tubeLumen/cronScheduler' }
-    ]
-  },
-  {
-    name: '路灯商业化',
-    path: '/poleBiz',
-    icon: Grid,
-    children: [
-      { name: '扫码共享用电', path: '/poleBiz/sharedPower' },
-      { name: '共享用电订单中心', path: '/poleBiz/powerOrder' },
-      { name: '企业客户中心', path: '/poleBiz/powerEnterprise' },
-      { name: '共享用电实时监控', path: '/poleBiz/powerMonitor' },
-      { name: '充电桩管理', path: '/poleBiz/chargingPile' },
-      { name: '5G 微基站站点', path: '/poleBiz/gBaseTower' },
-      { name: '信息屏广告排期', path: '/poleBiz/adSchedule' }
-    ]
-  },
-  {
-    name: '隧道增强',
-    path: '/tunnelPlus',
-    icon: ReadingLamp,
-    children: [
-      { name: '灯随车亮', path: '/tunnelPlus/followLight' }
-    ]
-  },
-  // ========== Phase 1 新增业务域 ==========
-  {
-    name: '指挥中心',
-    path: '/commandCenter',
-    icon: Monitor,
-    children: [
-      { name: '数据大屏', path: '/commandCenter/overview' }
-    ]
-  },
-  {
-    name: '智能安防',
-    path: '/security',
-    icon: Lock,
-    children: [
-      { name: '安防总览', path: '/security/overview' },
-      { name: '井盖防偷', path: '/security/manhole' },
-      { name: 'AI 周界防护', path: '/security/perimeter' },
-      { name: '应急对讲 SOS', path: '/security/sos' }
-    ]
-  },
-  {
-    name: '移动端运维',
-    path: '/mobile',
-    icon: Iphone,
-    children: [
-      { name: '运维助手首页', path: '/mobile/home' }
-    ]
-  },
-  {
-    name: '低空经济',
-    path: '/lowAltitude',
-    icon: WindPower,
-    children: [
-      { name: '无人机机队', path: '/lowAltitude/drone' },
-      { name: '停机坪站点', path: '/lowAltitude/vertiport' },
-      { name: '飞行计划与空域', path: '/lowAltitude/flightPlan' }
-    ]
-  },
-  {
-    name: '3D 可视化地图',
-    path: '/digitalTwin',
-    icon: Platform,
-    children: [
-      { name: '城市 3D 地图', path: '/digitalTwin/city' },
-      { name: '灯杆部件 3D 模型', path: '/digitalTwin/structure' },
-      { name: '光照推演模拟器', path: '/digitalTwin/simulate' },
-      { name: '3D 可视化大屏', path: '/digitalTwin/matrix' },
-      { name: '3D 引擎接入配置', path: '/digitalTwin/adapter' }
-    ]
-  },
-  // ========== Phase 2 新增业务域 ==========
-  {
-    name: 'AI 视觉分析',
-    path: '/aiVision',
-    icon: Cpu,
-    children: [
-      { name: 'AI 分析总览', path: '/aiVision/overview' },
-      { name: '灯杆倾斜/倒塌', path: '/aiVision/garbageOverflow' },
-      { name: '灯具故障检测', path: '/aiVision/pavementDefect' },
-      { name: '配电箱/杆身安全', path: '/aiVision/occupation' },
-      { name: '照明效果验收', path: '/aiVision/lightingAcceptance' }
-    ]
-  },
-  {
-    name: 'AI 运维助手',
-    path: '/aiOps',
-    icon: Service,
-    children: [
-      { name: 'AI 运维助手', path: '/aiOps/copilot' }
-    ]
-  },
-  {
-    name: '环境气象站',
-    path: '/envProbe',
-    icon: Sunny,
-    children: [
-      { name: '气象站与空气质量', path: '/envProbe/weatherStation' }
-    ]
-  },
-  {
-    name: '开放平台',
-    path: '/openApi',
-    icon: Connection,
-    children: [
-      { name: '开放 API 网关', path: '/openApi/gateway' },
-      { name: '场景可视化配置', path: '/scenarioOrch/visualFlow' }
-    ]
-  },
-  // ========== v3 公司内部核心 ==========
-  { name: '资产 · 维保', path: '/assetManage', icon: House, children: [
-    { name: '资产总台账', path: '/assetManage/ledger' },
-    { name: '资产盘点', path: '/assetManage/check' },
-    { name: '折旧中心', path: '/assetManage/depreciation' },
-    { name: '报废与回收', path: '/assetManage/scrap' },
-    { name: '维保记录查询', path: '/assetManage/maintenanceRecord' },
-    { name: '保养项目配置', path: '/assetManage/maintenanceItem' },
-    { name: '年限节点预警', path: '/assetManage/ageAlert' },
-    { name: '一码绑定与生成', path: '/assetManage/qrCodeIssue' } ] },
-  { name: '节能报告中心', path: '/energyReport', icon: Coin, children: [
-    { name: '节能绩效看板', path: '/energyReport/overview' },
-    { name: '节能收益计算', path: '/energyReport/emcCalc' },
-    { name: '碳减排核算', path: '/energyReport/carbon' },
-    { name: '政府报送模板', path: '/energyReport/govReport' } ] },
-  { name: '仓储库存', path: '/warehouse', icon: Goods, children: [
-    { name: '仓储总览', path: '/warehouse/overview' },
-    { name: '库存台账', path: '/warehouse/ledger' },
-    { name: '库存盘点', path: '/warehouse/check' },
-    { name: '采购申请', path: '/warehouse/purchase' } ] },
-  { name: '线路结构', path: '/lineTopo', icon: Connection, children: [
-    { name: '线路结构图 GIS', path: '/lineTopo/topology' },
-    { name: '配电箱详情', path: '/lineTopo/cabinet' } ] },
-  { name: '电网知识库', path: '/gridKnowledge', icon: Files, children: [
-    { name: '知识总览', path: '/gridKnowledge/overview' },
-    { name: '竣工图纸与档案', path: '/gridKnowledge/drawings' },
-    { name: '电路参数库', path: '/gridKnowledge/params' },
-    { name: '故障处置知识库', path: '/gridKnowledge/troubleshooting' },
-    { name: '施工工艺库', path: '/gridKnowledge/construction' } ] },
-  // ⭐ 新增：公众服务（会议议题五）
-  { name: '公众服务 · 扫码上报', path: '/publicReport', icon: ReadingLamp, children: [
-    { name: '扫码上报后台', path: '/publicReport/list' },
-    { name: '12345 热线对接', path: '/publicReport/12345List' },
-    { name: '对接日志', path: '/publicReport/12345Log' },
-    { name: '灯杆码生成', path: '/assetManage/poleCodeIssue' } ] },
-  { name: '抢修指挥', path: '/opsEmergency', icon: Warning, children: [
-    { name: '抢修指挥中心', path: '/opsEmergency/outageDispatch' } ] },
-  { name: '用电申请服务', path: '/powerApply', icon: Lightning, children: [
-    { name: '用电申请中心', path: '/powerApply/new' },
-    { name: '用电申请 · 账单', path: '/powerApply/bills' },
-    { name: '用电申请 · 结算', path: '/powerApply/settlement' },
-    { name: '用电申请 · 计量状态', path: '/powerApply/meterStatus' } ] },
-  // ⭐ 新增：招采与合约管理（闭环缺口补齐）
-  { name: '供应商管理', path: '/supplier', icon: School, children: [
-    { name: '供应商台账', path: '/supplier/ledger' } ] },
-  { name: '合约 · 合同管理', path: '/contract', icon: Document, children: [
-    { name: '合同台账', path: '/contract/ledger' },
-    { name: '合同详情', path: '/contract/detail' },
-    { name: '到期续期提醒', path: '/contract/renew' } ] },
-  { name: '车辆管理', path: '/vehicle', icon: Promotion, children: [
-    { name: '车辆台账', path: '/vehicle/ledger' },
-    { name: '车辆调度', path: '/vehicle/schedule' },
-    { name: '车辆费用台账', path: '/vehicle/expense' },
-    { name: '车辆轨迹与考核', path: '/opsOrg/vehiclePerf' } ] },
-  { name: '采购管理', path: '/procurement', icon: ShoppingCart, children: [
-    { name: '采购申请', path: '/procurement/apply' },
-    { name: '采购订单', path: '/procurement/order' },
-    { name: '到货验收', path: '/procurement/arrival' } ] },
-  { name: '工程项目管理', path: '/project', icon: Folder, children: [
-    { name: '工程项目台账', path: '/project/ledger' },
-    { name: '施工进度', path: '/project/progress' },
-    { name: '验收与结项', path: '/project/accept' } ] },
-  { name: '财务结算中心', path: '/finance', icon: Wallet, children: [
-    { name: '结算总览', path: '/finance/settlement' },
-    { name: '发票管理', path: '/finance/invoice' },
-    { name: '收付款计划', path: '/finance/payment' } ] },
-  { name: '外包商管理', path: '/outsourcing', icon: User, children: [
-    { name: '外包商档案', path: '/outsourcing/ledger' },
-    { name: '外包商考核', path: '/outsourcing/eval' },
-    { name: '外包商合同绑定', path: '/outsourcing/contract' },
-    { name: '委外工单管理', path: '/opsTicket/outsourcing' } ] }
-]
+// ---------- 当前系统 / 分组 ----------
+const activeSystemKey = computed(() => {
+  if (route.meta && route.meta.system) return route.meta.system
+  const sys = systemOfPath(route.path)
+  return sys ? sys.key : SYSTEMS[0].key
+})
 
-const activeEntry = computed(() => route.path)
+const activeSystem = computed(() => findSystem(activeSystemKey.value) || SYSTEMS[0])
+const flatMenu = computed(() => activeSystem.value.groups.length === 1)
+const flatLeaves = computed(() => activeSystem.value.groups.flatMap((g) => g.leaves))
+const openedGroups = computed(() => {
+  const hit = activeSystem.value.groups.find((g) => g.leaves.some((l) => l.path === route.path))
+  return hit ? [hit.name] : activeSystem.value.groups.slice(0, 1).map((g) => g.name)
+})
 
-// 路由跳转（带业务封装：路由切换时记录访问审计）
-const navigateTo = (path) => {
-  // 业务封装：路由切换前记录访问审计
-  // 实际项目应调用 auditApi.recordVisit()
-  router.push(path).catch(() => {
-    // 重复路由不报错
-  })
+// 各系统最近访问的页面（切换顶部系统时回到上次停留的位置）
+const systemLastPath = {}
+SYSTEMS.forEach((s) => { systemLastPath[s.key] = s.home || (s.groups[0]?.leaves[0]?.path) || HOME_PATH })
+
+// ---------- 多页签 ----------
+const HOME_TAB = { path: HOME_PATH, title: '快捷首页', closable: false }
+const tabs = ref([{ ...HOME_TAB }])
+
+function syncTab(path) {
+  if (!findLeafByPath(path)) return
+  if (path === HOME_PATH) {
+    if (!tabs.value.some((t) => t.path === HOME_PATH)) tabs.value.unshift({ ...HOME_TAB })
+    return
+  }
+  if (!tabs.value.some((t) => t.path === path)) {
+    const leaf = findLeafByPath(path)
+    tabs.value.push({ path, title: leaf.name, closable: true })
+  }
+  // 页签数量上限，自动清理最早的非常驻页签
+  if (tabs.value.length > 14) {
+    const idx = tabs.value.findIndex((t) => t.closable && t.path !== path)
+    if (idx >= 0) tabs.value.splice(idx, 1)
+  }
 }
 
-const onProfile = () => {
-  Toast.info('个人中心建设中')
+watch(
+  () => route.path,
+  (p) => {
+    if (!isLoggedIn.value || route.meta?.public) return
+    syncTab(p)
+    const leaf = findLeafByPath(p)
+    if (leaf) systemLastPath[leaf.systemKey] = p
+  },
+  { immediate: true }
+)
+
+function go(path) {
+  if (!path || path === route.path) return
+  router.push(path).catch(() => {})
 }
-const onLogout = () => {
-  authStore.logout()
-  Toast.success('已退出系统')
-  setTimeout(() => {
-    router.push('/login')
-  }, 500)
+
+function onSystemClick(sys) {
+  const target = systemLastPath[sys.key] || sys.home || sys.groups[0]?.leaves[0]?.path
+  go(target)
+}
+
+function closeTab(path) {
+  const idx = tabs.value.findIndex((t) => t.path === path)
+  if (idx < 0) return
+  const wasActive = route.path === path
+  tabs.value.splice(idx, 1)
+  if (wasActive) {
+    const nextTab = tabs.value[idx] || tabs.value[idx - 1] || tabs.value[0]
+    go(nextTab ? nextTab.path : HOME_PATH)
+  }
+}
+
+// ---------- 顶栏交互 ----------
+function onBell() {
+  ElMessageBox.alert(
+    '您有 3 条未读消息：\n1. 一级告警：芙蓉区五一大道箱变02 设备掉电告警（待处置）\n2. 工单 WO202612001 已派单至岳麓片区运维班组\n3. 固件升级审批：G420A路灯网关-Pro v3.2.0 待复审',
+    '消息中心',
+    { confirmButtonText: '知道了' }
+  )
+}
+
+function onUserCommand(cmd) {
+  if (cmd === 'profile') {
+    const u = authStore.currentUser.value || {}
+    ElMessageBox.alert(
+      `账号：${u.username || 'admin'}\n姓名：${u.name || '管理员'}\n角色：系统管理员\n所属：长沙市城市照明运营中心\n数据域：全市功能照明（演示环境）`,
+      '个人中心',
+      { confirmButtonText: '确定' }
+    )
+  } else if (cmd === 'notes') {
+    go('/notes/overview')
+  } else if (cmd === 'logout') {
+    authStore.logout()
+    ElMessage.success('已退出系统')
+    setTimeout(() => router.push('/login'), 300)
+  }
 }
 
 onMounted(() => {
-  tickTimer = setInterval(() => {
-    nowTick.value = Date.now()
-  }, 60_000)
+  tickTimer = setInterval(() => { nowTick.value = Date.now() }, 60_000)
 })
-
 onUnmounted(() => {
   if (tickTimer) clearInterval(tickTimer)
 })
 </script>
 
 <style scoped lang="scss">
-/* =============================================================
- * 智光云枢-主壳样式 v3.0
- * 设计规范：Zinc 深色侧栏 + 琥珀强调 + 极简信息层级
- * ============================================================ */
-
 .zg-shell {
   display: flex;
+  flex-direction: column;
   width: 100%;
   height: 100vh;
   overflow: hidden;
   background: var(--zg-canvas-mist);
   font-family: var(--zg-font-sans);
-
-  /* ---------- 侧栏 ---------- */
-  &__rail {
-    width: 240px;
-    background: var(--zg-gradient-rail);
-    color: #a1a1aa;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    transition: width var(--zg-transition-normal);
-    flex-shrink: 0;
-    box-shadow: var(--zg-shadow-rail);
-
-    &--folded { width: 64px; }
-  }
-
-  &__stage {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
 
   &__full {
     flex: 1;
@@ -533,273 +324,153 @@ onUnmounted(() => {
   }
 }
 
-/* ---------- 品牌区 ---------- */
-.zg-brand {
-  padding: 18px 16px 16px;
+/* ================= 顶部栏 ================= */
+.zg-header {
+  height: 56px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-
-  &__sigil {
-    width: 40px;
-    height: 40px;
-    border-radius: var(--zg-radius-md);
-    background: var(--zg-gradient-primary);
-    color: #ffffff;
-    display: grid;
-    place-items: center;
-    box-shadow: 0 4px 12px -4px rgba(217, 119, 6, 0.4);
-  }
-
-  &__cn {
-    font-size: 15px;
-    font-weight: 600;
-    color: #fafafa;
-    letter-spacing: 0.5px;
-  }
-
-  &__en {
-    font-size: 10px;
-    color: var(--zg-amber-200);
-    letter-spacing: 0.3px;
-    margin-top: 2px;
-    opacity: 0.8;
-  }
-}
-
-/* ---------- 侧栏导航 ---------- */
-.zg-railnav {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px 8px;
-
-  &__menu {
-    border-right: none !important;
-    background: transparent !important;
-
-    :deep(.el-sub-menu__title),
-    :deep(.el-menu-item) {
-      border-radius: var(--zg-radius-md) !important;
-      margin: 2px 4px !important;
-      height: 40px !important;
-      line-height: 40px !important;
-      padding: 0 12px !important;
-      transition: all var(--zg-transition-fast);
-      color: #a1a1aa !important;
-      font-weight: 500;
-      font-size: var(--zg-text-body-sm);
-      position: relative;
-      overflow: hidden;
-    }
-
-    :deep(.el-sub-menu__title:hover),
-    :deep(.el-menu-item:hover) {
-      background: rgba(255, 255, 255, 0.06) !important;
-      color: #fafafa !important;
-    }
-
-    :deep(.el-menu-item.is-active) {
-      background: rgba(255, 255, 255, 0.08) !important;
-      color: #fafafa !important;
-      box-shadow: none;
-
-      &::before {
-        content: '';
-        position: absolute;
-        left: 0;
-        top: 50%;
-        transform: translateY(-50%);
-        width: 3px;
-        height: 20px;
-        background: var(--zg-amber-glow);
-        border-radius: 0 2px 2px 0;
-      }
-    }
-
-    :deep(.el-sub-menu .el-menu-item) {
-      padding-left: 36px !important;
-      font-size: var(--zg-text-caption);
-      height: 36px !important;
-      line-height: 36px !important;
-
-      &.is-active::before {
-        left: 12px;
-        height: 16px;
-      }
-    }
-
-    :deep(.el-sub-menu__icon-arrow) {
-      color: #71717a;
-    }
-  }
-
-  &__glyph {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    margin-right: 10px;
-  }
-
-  &__label {
-    letter-spacing: 0.2px;
-  }
-}
-
-/* ---------- 折叠按钮 ---------- */
-.zg-foldtoggle {
-  position: absolute;
-  right: -12px;
-  top: 56px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  color: var(--zg-steel-muted);
-  z-index: 10;
-  border: 1px solid var(--zg-line-strong);
-  transition: all var(--zg-transition-fast);
-
-  &:hover {
-    color: var(--zg-amber-glow);
-    transform: scale(1.08);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  }
-
-  &:active {
-    transform: scale(0.96);
-  }
-}
-
-/* ---------- 顶栏 ---------- */
-.zg-topbar {
-  height: 56px;
+  gap: 16px;
+  padding: 0 18px;
   background: #ffffff;
   border-bottom: 1px solid var(--zg-line-soft);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+  z-index: 20;
+}
+
+.zg-brand {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 0 24px;
+  gap: 10px;
+  cursor: pointer;
   flex-shrink: 0;
-
-  &__lead {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
 
   &__sigil {
     width: 36px;
     height: 36px;
-    border-radius: var(--zg-radius-md);
+    border-radius: 10px;
     background: var(--zg-gradient-primary);
-    color: #ffffff;
+    color: #fff;
     display: grid;
     place-items: center;
-    font-size: 12px;
+    box-shadow: 0 4px 12px -4px rgba(99, 102, 241, 0.5);
+  }
+
+  &__cn {
+    font-size: 15px;
     font-weight: 700;
-    letter-spacing: 0.5px;
-    box-shadow: var(--zg-shadow-btn);
-  }
-
-  &__title {
-    font-size: var(--zg-text-body-lg);
-    font-weight: 600;
     color: var(--zg-charcoal-ink);
-    letter-spacing: -0.01em;
+    letter-spacing: 0.3px;
+    line-height: 1.2;
   }
 
-  &__hint {
-    font-size: var(--zg-text-caption);
-    color: var(--zg-whisper-tertiary);
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  &__en {
     margin-top: 2px;
+    font-size: 10px;
+    color: var(--zg-ink-tertiary);
+    letter-spacing: 0.2px;
+    white-space: nowrap;
   }
+}
 
-  &__trail {
-    display: flex;
+.zg-topnav {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+
+  &__item {
+    display: inline-flex;
     align-items: center;
-    gap: 16px;
+    gap: 5px;
+    padding: 8px 11px;
+    border: none;
+    background: transparent;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--zg-steel-muted);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s ease;
+
+    &:hover {
+      background: var(--zg-primary-soft);
+      color: var(--zg-primary-deep);
+    }
+
+    &.is-active {
+      background: var(--zg-gradient-primary);
+      color: #ffffff;
+      box-shadow: 0 4px 12px -5px rgba(99, 102, 241, 0.6);
+    }
   }
 }
 
-.zg-pulse {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--zg-emerald-success);
-  position: relative;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: -3px;
-    border-radius: 50%;
-    background: var(--zg-emerald-success);
-    opacity: 0.4;
-    animation: zg-pulse 2s ease-out infinite;
-  }
+.zg-header__trail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
-@keyframes zg-pulse {
-  0% {
-    transform: scale(0.6);
-    opacity: 0.5;
-  }
-  100% {
-    transform: scale(2);
-    opacity: 0;
+.zg-quickbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--zg-line-strong);
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12px;
+  color: var(--zg-steel-muted);
+  cursor: pointer;
+  transition: all 0.2s ease;
+
+  &:hover {
+    border-color: #a5b4fc;
+    color: var(--zg-primary-deep);
+    background: var(--zg-primary-soft);
   }
 }
 
 .zg-bell {
   cursor: pointer;
-  color: var(--zg-whisper-tertiary);
-  padding: 8px;
-  border-radius: var(--zg-radius-sm);
-  transition: all var(--zg-transition-fast);
-  display: flex;
+  color: var(--zg-ink-tertiary);
+  padding: 7px;
+  border-radius: 8px;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
+  transition: all 0.2s ease;
+  margin-right: 6px;
 
   &:hover {
-    background: var(--zg-amber-50);
-    color: var(--zg-amber-glow);
-  }
-
-  &:active {
-    transform: scale(0.96);
+    background: var(--zg-primary-soft);
+    color: var(--zg-primary-deep);
   }
 }
 
 .zg-profile {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   cursor: pointer;
-  padding: 4px 10px 4px 4px;
-  border-radius: var(--zg-radius-md);
-  transition: all var(--zg-transition-fast);
+  padding: 4px 8px 4px 4px;
+  border-radius: 8px;
+  transition: background 0.2s ease;
 
-  &:hover {
-    background: var(--zg-amber-50);
-  }
+  &:hover { background: var(--zg-primary-soft); }
 
   &__avatar {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     background: var(--zg-gradient-primary);
-    color: #ffffff;
+    color: #fff;
     display: grid;
     place-items: center;
     font-size: 12px;
@@ -807,42 +478,265 @@ onUnmounted(() => {
   }
 
   &__name {
-    font-size: var(--zg-text-body-sm);
+    font-size: 13px;
     color: var(--zg-steel-muted);
     font-weight: 500;
+    white-space: nowrap;
   }
 }
 
-/* ---------- 路由画布 ---------- */
+/* ================= 主体 ================= */
+.zg-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.zg-side {
+  width: 224px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--zg-gradient-rail);
+  box-shadow: 4px 0 18px -8px rgba(15, 23, 42, 0.35);
+  transition: width 0.25s ease;
+
+  &--folded {
+    width: 64px;
+
+    .zg-side__head { justify-content: center; padding: 0; }
+    .zg-side__foot { display: none; }
+  }
+
+  &__head {
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 16px;
+    color: #e0e7ff;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+  }
+
+  &__title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__foot {
+    padding: 10px 16px 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    font-size: 11px;
+    color: #94a3b8;
+    flex-shrink: 0;
+  }
+
+  &__footline {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  &__footsub {
+    margin-top: 4px;
+    padding-left: 13px;
+    color: #a5b4fc;
+    white-space: nowrap;
+  }
+}
+
+.zg-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.22);
+  display: inline-block;
+}
+
+.zg-sidenav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px 0 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+
+  &::-webkit-scrollbar { width: 5px; }
+  &::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 4px; }
+
+  &__menu {
+    border-right: none !important;
+    background: transparent !important;
+
+    :deep(.el-sub-menu__title),
+    :deep(.el-menu-item) {
+      height: 38px !important;
+      line-height: 38px !important;
+      margin: 1px 8px !important;
+      padding-left: 14px !important;
+      border-radius: 8px !important;
+      font-size: 13px;
+      color: #cbd5e1 !important;
+      transition: all 0.18s ease;
+    }
+
+    :deep(.el-sub-menu__title:hover),
+    :deep(.el-menu-item:hover) {
+      background: rgba(255, 255, 255, 0.07) !important;
+      color: #ffffff !important;
+    }
+
+    :deep(.el-menu-item.is-active) {
+      background: var(--zg-gradient-primary) !important;
+      color: #ffffff !important;
+      font-weight: 600;
+      box-shadow: 0 6px 16px -6px rgba(99, 102, 241, 0.75);
+    }
+
+    :deep(.el-sub-menu .el-menu-item) {
+      padding-left: 38px !important;
+      font-size: 12.5px;
+      height: 34px !important;
+      line-height: 34px !important;
+    }
+
+    :deep(.el-sub-menu__icon-arrow) {
+      color: #94a3b8;
+    }
+
+    :deep(.el-menu--collapse) {
+      width: 64px;
+    }
+
+    :deep(.el-menu-item .el-icon),
+    :deep(.el-sub-menu__title .el-icon) {
+      margin-right: 6px;
+      color: #a5b4fc;
+    }
+
+    :deep(.el-menu-item.is-active .el-icon) {
+      color: #ffffff;
+    }
+  }
+
+  &__group {
+    font-weight: 600;
+    letter-spacing: 0.2px;
+  }
+}
+
+.zg-foldtoggle {
+  position: absolute;
+  right: -11px;
+  top: 52px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 1px solid var(--zg-line-strong);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  color: var(--zg-steel-muted);
+  z-index: 12;
+  transition: all 0.2s ease;
+
+  &:hover {
+    color: var(--zg-primary-deep);
+    transform: scale(1.08);
+  }
+}
+
+/* ================= 右侧内容区 ================= */
+.zg-stage {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.zg-tabsbar {
+  height: 42px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--zg-line-soft);
+  backdrop-filter: blur(8px);
+
+  &__scroll {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+  }
+
+  &__more {
+    width: 30px;
+    height: 28px;
+    display: grid;
+    place-items: center;
+    border-radius: 6px;
+    color: var(--zg-ink-tertiary);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    &:hover { background: var(--zg-primary-soft); color: var(--zg-primary-deep); }
+  }
+}
+
+.zg-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  color: var(--zg-steel-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+
+  &:hover {
+    background: var(--zg-primary-soft);
+    color: var(--zg-primary-deep);
+  }
+
+  &.is-active {
+    background: var(--zg-gradient-primary);
+    color: #ffffff;
+    box-shadow: 0 4px 10px -5px rgba(99, 102, 241, 0.7);
+  }
+
+  &__close {
+    border-radius: 50%;
+    padding: 1px;
+    transition: background 0.15s ease;
+    &:hover { background: rgba(255, 255, 255, 0.28); }
+  }
+}
+
 .zg-canvas {
   flex: 1;
   overflow-y: auto;
   background: var(--zg-canvas-mist);
-}
-
-/* ---------- 过渡 ---------- */
-.zg-fade-enter-active,
-.zg-fade-leave-active {
-  transition: opacity var(--zg-transition-fast);
-}
-
-.zg-fade-enter-from,
-.zg-fade-leave-to {
-  opacity: 0;
-}
-
-.zg-routefade-enter-active,
-.zg-routefade-leave-active {
-  transition: all var(--zg-transition-normal);
-}
-
-.zg-routefade-enter-from {
-  opacity: 0;
-  transform: translateY(8px);
-}
-
-.zg-routefade-leave-to {
-  opacity: 0;
-  transform: translateY(-6px);
 }
 </style>

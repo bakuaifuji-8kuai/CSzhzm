@@ -13,7 +13,7 @@
           <el-icon :size="22"><Aim /></el-icon>
         </div>
         <div class="zg-pulseboard__copy">
-          <h1 class="zg-pulseboard__title">灯网监控看板</h1>
+          <h1 class="zg-pulseboard__title">快捷首页</h1>
           <p class="zg-pulseboard__sub">
             城市照明物联 · 实时在网态势 · {{ liveChrono }}
           </p>

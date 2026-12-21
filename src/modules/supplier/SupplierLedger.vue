@@ -102,7 +102,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { School, Plus, Trophy, Document, Warning, User } from '@element-plus/icons-vue'
 
 const filters = ref({ category:'', level:'', status:'', keyword:'' })
@@ -137,10 +137,61 @@ const kpiCells = computed(() => [
   { label:'活跃合作中', value: activeCount.value, icon: User, theme: 'theme-warning' },
   { label:'本月新增入库', value: newThisMonth.value, icon: Plus, theme: 'theme-info' },
 ])
-const onAddSupplier = () => ElMessage.success('功能开发中：新增供应商')
-const onViewSupplier = (row) => ElMessage.info(`功能开发中：查看「${row.code}」详情`)
-const onEditSupplier = (row) => ElMessage.info(`功能开发中：编辑「${row.code}」`)
-const onEvalSupplier = (row) => ElMessage.info(`功能开发中：供应商「${row.name}」评价`)
+const onAddSupplier = () => {
+  ElMessageBox.prompt('请输入供应商名称', '新增供应商', {
+    inputPlaceholder: '如：长沙智光照明科技有限公司', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('供应商名称不能为空'); return }
+    return ElMessageBox.prompt('请输入联系人姓名', '新增供应商', {
+      inputPlaceholder: '如：王经理', confirmButtonText: '入库', cancelButtonText: '取消'
+    }).then(({ value: contactVal }) => {
+      const maxNum = allSuppliers.value.reduce((m, s) => Math.max(m, Number(String(s.code).replace(/\D/g, '')) || 0), 0)
+      const code = `SUP-${String(maxNum + 1).padStart(3, '0')}`
+      allSuppliers.value.unshift({
+        code, name, category: 'lighting', categoryLabel: '照明设备', level: 'C',
+        contact: String(contactVal || '').trim() || '待补充', phone: '-',
+        contractCount: 0, totalAmount: 0, joinDate: new Date().toISOString().slice(0, 10),
+        status: 'active', statusLabel: '合作中'
+      })
+      newThisMonth.value += 1
+      ElMessage.success(`供应商「${name}」已新增入库（${code}）`)
+    })
+  }).catch(() => {})
+}
+const onViewSupplier = (row) => {
+  ElMessageBox.alert(
+    `供应商编号：${row.code}\n供应商名称：${row.name}\n经营类别：${row.categoryLabel}\n供应商等级：${row.level}\n联系人：${row.contact}\n联系电话：${row.phone}\n合同数：${row.contractCount}\n合作金额：¥${row.totalAmount.toLocaleString()}\n入库日期：${row.joinDate}\n合作状态：${row.statusLabel}`,
+    `供应商详情 · ${row.code}`,
+    { confirmButtonText: '关闭' }
+  )
+}
+const onEditSupplier = (row) => {
+  ElMessageBox.prompt('请输入新的供应商名称', `编辑供应商 · ${row.code}`, {
+    inputValue: row.name, confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('供应商名称不能为空'); return }
+    return ElMessageBox.prompt('请输入新的联系人', `编辑供应商 · ${row.code}`, {
+      inputValue: row.contact, confirmButtonText: '保存', cancelButtonText: '取消'
+    }).then(({ value: contactVal }) => {
+      row.name = name
+      row.contact = String(contactVal || '').trim() || row.contact
+      ElMessage.success(`供应商「${row.name}」信息已更新`)
+    })
+  }).catch(() => {})
+}
+const onEvalSupplier = (row) => {
+  ElMessageBox.prompt(`请为「${row.name}」打分（0-100）`, '供应商评价', {
+    inputValue: '85', confirmButtonText: '保存', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const score = Number(value)
+    if (!Number.isFinite(score) || score < 0 || score > 100) { ElMessage.warning('评分须为 0-100 的数字'); return }
+    const level = score >= 85 ? 'A' : score >= 75 ? 'B' : 'C'
+    row.level = level
+    ElMessage.success(`已录入「${row.name}」评价：${score} 分，等级评定为 ${level} 级`)
+  }).catch(() => {})
+}
 </script>
 
 <style scoped>

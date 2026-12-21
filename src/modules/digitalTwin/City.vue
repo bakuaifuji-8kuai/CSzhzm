@@ -443,7 +443,7 @@ import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
 import {
   Cpu, Monitor, Place, Camera, CaretTop, DataBoard, Histogram,
   Compass, Grid, WarningFilled, Timer, Connection, Refresh, Close,
-  Warning
+  Warning, HomeFilled
 } from '@element-plus/icons-vue'
 
 /* ------------------------------------------------------------------
@@ -799,7 +799,9 @@ function shiftTelemetry() {
 
 // 数字跳动：缓慢逼近目标
 const animatedCache = reactive({})
+const animTick = ref(0)
 function animatedValue(id, target) {
+  void animTick.value
   animatedCache[id] = animatedCache[id] || 0
   const prev = animatedCache[id]
   const step = (target - prev) * 0.06
@@ -814,8 +816,8 @@ onMounted(() => {
   clockTimer = setInterval(tickClock, 1000)
   telemetryTimer = setInterval(shiftTelemetry, 1800)
   animTimer = setInterval(() => {
-    // 触发 computed 更新（通过读取会自动更新）
-    drones.value = [...drones.value]
+    // 触发依赖 animTick 的渲染刷新，驱动数字缓慢逼近目标
+    animTick.value += 1
   }, 80)
 })
 

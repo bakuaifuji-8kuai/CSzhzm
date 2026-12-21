@@ -13,7 +13,7 @@
           <el-icon :size="22"><Document /></el-icon>
         </div>
         <div class="zg-vault__copy">
-          <h1 class="zg-vault__title">策略库</h1>
+          <h1 class="zg-vault__title">策略管理</h1>
           <p class="zg-vault__sub">
             照明策略台账 · 在役 {{ activeRecipeCount }} 条 ·
             停用 {{ inactiveRecipeCount }} 条 · 累计覆盖杆塔 {{ totalPoleCount }} 座

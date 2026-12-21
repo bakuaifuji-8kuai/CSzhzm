@@ -5,7 +5,7 @@
         <el-icon :size="24"><Connection /></el-icon>
       </div>
       <div class="zg-loopcluster__copy">
-        <h1 class="zg-loopcluster__title">链路分组</h1>
+        <h1 class="zg-loopcluster__title">回路分组</h1>
         <p class="zg-loopcluster__subtitle">管廊照明链路分组管理与配置</p>
       </div>
       <div class="zg-loopcluster__actions">

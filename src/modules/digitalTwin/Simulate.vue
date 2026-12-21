@@ -271,8 +271,10 @@ const weatherImpact = computed(() => ({ sunny: 20, cloudy: 45, rain: 70, fog: 92
 // 日出日落
 const sunrise = ref('06:00')
 const sunset  = ref('18:30')
-const disabledDayHours = [0,1,2,3,4,5,12,13,14,15,16,17,18,19,20,21,22,23]
-const disabledNightHours = [0,1,2,3,4,5,6,7,8,9,10,11,12,20,21,22,23]
+const disabledDayHourList = [0,1,2,3,4,5,12,13,14,15,16,17,18,19,20,21,22,23]
+const disabledNightHourList = [0,1,2,3,4,5,6,7,8,9,10,11,12,20,21,22,23]
+const disabledDayHours = () => disabledDayHourList
+const disabledNightHours = () => disabledNightHourList
 
 // 时间 0-24
 const time = ref(18.2)

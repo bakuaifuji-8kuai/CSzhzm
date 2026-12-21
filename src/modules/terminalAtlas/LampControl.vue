@@ -13,7 +13,7 @@
           <el-icon :size="22"><Sunny /></el-icon>
         </div>
         <div class="zg-lampctrl__copy">
-          <h1 class="zg-lampctrl__title">灯具控制</h1>
+          <h1 class="zg-lampctrl__title">灯控管理</h1>
           <p class="zg-lampctrl__sub">
             城市照明灯具中枢 · 在役 {{ activeLampCount }} 盏 ·
             离线 {{ offlineLampCount }} 盏 · 平均亮度 {{ avgBrightness }}%

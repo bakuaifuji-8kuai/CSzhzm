@@ -13,7 +13,7 @@
           <el-icon :size="22"><Sunny /></el-icon>
         </div>
         <div class="zg-luminance__copy">
-          <h1 class="zg-luminance__title">亮度传感器</h1>
+          <h1 class="zg-luminance__title">光照度传感器</h1>
           <p class="zg-luminance__sub">
             城市照明感知终端 · 在役 {{ activeProbeCount }} 台 ·
             离线 {{ offlineProbeCount }} 台 · 累计采集 {{ totalSampleCount }} 次

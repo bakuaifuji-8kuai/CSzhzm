@@ -13,7 +13,7 @@
           <el-icon :size="22"><DocumentChecked /></el-icon>
         </div>
         <div class="zg-archive__copy">
-          <h1 class="zg-archive__title">历史策略</h1>
+          <h1 class="zg-archive__title">历史下发策略</h1>
           <p class="zg-archive__sub">
             灯网监控策略库 · 在役废止 {{ activeArchiveCount }} 条 ·
             已还原 {{ restoredArchiveCount }} 条 · 累计关联设备 {{ totalDeviceCount }} 台

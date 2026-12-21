@@ -135,7 +135,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Coin, Plus, Search } from "@element-plus/icons-vue"
 
 const year = ref('2026')
@@ -189,10 +189,62 @@ function payColor(row) {
   if (pct === 0) return '#dc2626'
   return '#f59e0b'
 }
-const onCreateSettle = () => ElMessage.success('功能开发中：创建结算单')
-const onSettleDetail = (row) => ElMessage.info(`功能开发中：查看「${row.settlementNo}」详情`)
-const onSettlePay = (row) => ElMessage.success(`功能开发中：发起付款`)
-const onSettleInvoice = (row) => ElMessage.success(`功能开发中：「${row.settlementNo}」申请开票`)
+const onCreateSettle = () => {
+  ElMessageBox.prompt('请输入结算月份（YYYYMM）', '创建结算单', {
+    inputValue: '202611', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const month = String(value || '').trim()
+    if (!/^\d{6}$/.test(month)) { ElMessage.warning('结算月份格式应为 YYYYMM，如 202611'); return }
+    return ElMessageBox.prompt('请输入结算总额（元）', '创建结算单', {
+      inputValue: '100000', confirmButtonText: '创建', cancelButtonText: '取消'
+    }).then(({ value: amt }) => {
+      const total = Number(amt)
+      if (!Number.isFinite(total) || total <= 0) { ElMessage.warning('结算总额须为大于 0 的数字'); return }
+      const seq = String(settlements.value.length + 1).padStart(4, '0')
+      const settlementNo = `STL-${month}${seq}`
+      settlements.value.unshift({
+        settlementNo, month, type: '后付', totalAmount: total, paidAmount: 0,
+        status: '待付', invoiceNo: '', invoiceDate: ''
+      })
+      kpi.value.totalCount += 1
+      kpi.value.totalAmount += total
+      ElMessage.success(`结算单「${settlementNo}」已创建（${month} · ¥${total.toLocaleString()}）`)
+    })
+  }).catch(() => {})
+}
+const onSettleDetail = (row) => {
+  const pct = row.totalAmount ? Math.round((row.paidAmount / row.totalAmount) * 100) : 0
+  ElMessageBox.alert(
+    `结算单号：${row.settlementNo}\n结算月份：${row.month.slice(0, 4)}-${row.month.slice(4)}\n结算类型：${row.type}\n结算总额：¥${row.totalAmount.toLocaleString()}\n已付金额：¥${row.paidAmount.toLocaleString()}\n待付金额：¥${(row.totalAmount - row.paidAmount).toLocaleString()}\n支付进度：${pct}%\n结算状态：${row.status}\n发票号：${row.invoiceNo || '未开票'}\n开票日期：${row.invoiceDate || '—'}`,
+    `结算单详情 · ${row.settlementNo}`,
+    { confirmButtonText: '关闭' }
+  )
+}
+const onSettlePay = (row) => {
+  const remain = row.totalAmount - row.paidAmount
+  if (remain <= 0) { ElMessage.warning(`「${row.settlementNo}」已付清`); return }
+  ElMessageBox.prompt(`请输入本次付款金额（元），剩余应付款 ¥${remain.toLocaleString()}`, `付款 · ${row.settlementNo}`, {
+    inputValue: String(remain), confirmButtonText: '确认付款', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const pay = Number(value)
+    if (!Number.isFinite(pay) || pay <= 0) { ElMessage.warning('付款金额须为大于 0 的数字'); return }
+    if (pay > remain) { ElMessage.warning(`付款金额不能超过剩余应付款 ¥${remain.toLocaleString()}`); return }
+    row.paidAmount += pay
+    row.status = row.paidAmount >= row.totalAmount ? '已付清' : '部分付'
+    kpi.value.paidAmount += pay
+    ElMessage.success(`「${row.settlementNo}」已付款 ¥${pay.toLocaleString()}，当前状态：${row.status}`)
+  }).catch(() => {})
+}
+const onSettleInvoice = (row) => {
+  if (row.invoiceNo) { ElMessage.warning(`「${row.settlementNo}」已开具发票 ${row.invoiceNo}`); return }
+  const maxSeq = settlements.value.reduce((m, s) => {
+    const match = String(s.invoiceNo || '').match(/-(\d+)$/)
+    return Math.max(m, match ? Number(match[1]) : 0)
+  }, 0)
+  row.invoiceNo = `INV-${row.month}-${String(maxSeq + 1).padStart(3, '0')}`
+  row.invoiceDate = new Date().toISOString().slice(0, 10)
+  ElMessage.success(`「${row.settlementNo}」发票已开具：${row.invoiceNo}`)
+}
 </script>
 
 <style scoped lang="scss">

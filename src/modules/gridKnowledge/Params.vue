@@ -89,7 +89,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { DataBoard, Plus, Download, Search, Connection, Lightning, Menu, Link, Setting } from "@element-plus/icons-vue"
 
 const keyword = ref('')
@@ -165,7 +165,26 @@ function catClass(c) {
   return { '载流量': 'primary', '保护定值': 'danger', '接地': 'success', '线径': 'warn' }[c] || ''
 }
 
-const onAddParam = () => { ElMessage.success('功能开发中：新增电路参数') }
+const onAddParam = () => {
+  ElMessageBox.prompt('请输入参数名称', '新增电路参数', {
+    inputPlaceholder: '如：YJV22-4×120 载流量',
+    confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('参数名称不能为空'); return }
+    return ElMessageBox.prompt('请输入推荐值', '新增电路参数', {
+      inputPlaceholder: '如：420', confirmButtonText: '保存', cancelButtonText: '取消'
+    }).then(({ value: rec }) => {
+      const recommended = String(rec || '').trim()
+      if (!recommended) { ElMessage.warning('推荐值不能为空'); return }
+      params.value.unshift({
+        category: activeCat.value || '载流量', name, condition: '待补充适用条件',
+        recommended, unit: '-', standard: standard.value || 'GB/T 16895', remark: ''
+      })
+      ElMessage.success(`参数「${name}」已新增到电路参数知识库`)
+    })
+  }).catch(() => {})
+}
 </script>
 
 <style scoped lang="scss">

@@ -13,7 +13,7 @@
           <el-icon :size="22"><VideoCamera /></el-icon>
         </div>
         <div class="zg-camera__copy">
-          <h1 class="zg-camera__title">摄像头管理</h1>
+          <h1 class="zg-camera__title">摄像头</h1>
           <p class="zg-camera__sub">
             视频采集终端台账 · 在役 {{ activeCameraCount }} 路 ·
             离线 {{ offlineCameraCount }} 路 · 杆塔覆盖 {{ lampPostCoverage }} 处

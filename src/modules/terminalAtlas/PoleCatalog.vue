@@ -13,7 +13,7 @@
           <el-icon :size="22"><LocationInformation /></el-icon>
         </div>
         <div class="zg-pole__copy">
-          <h1 class="zg-pole__title">杆塔台账</h1>
+          <h1 class="zg-pole__title">灯杆管理</h1>
           <p class="zg-pole__sub">
             城市照明终端管理 · 在役 {{ onlinePoleCount }} 处 ·
             离线 {{ offlinePoleCount }} 处 · 累计挂载 {{ totalLampCount }} 设备

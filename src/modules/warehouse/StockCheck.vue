@@ -147,7 +147,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Goods, Plus, Location, Calendar, Warning, CircleCheckFilled, Camera, ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import { warehouseStore } from '@/shared/stores/warehouseStore.js'
 
@@ -220,8 +220,42 @@ function confirmCell() {
   if (activeCell.value < drawerCells.value.length - 1) activeCell.value++
   ElMessage.success(diff === 0 ? '✓ 一致' : diff > 0 ? `盘盈 ${diff} 件` : `盘亏 ${Math.abs(diff)} 件`)
 }
-const onNewCheck = () => ElMessage.success('功能开发中：新建盘点任务')
-const onRemark = (row) => ElMessage.info(`功能开发中：差异备注 ${row.sku}`)
+const onNewCheck = () => {
+  ElMessageBox.prompt('请输入盘点任务名称', '新建盘点任务', {
+    inputPlaceholder: '如：全盘 中心仓主库', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const title = String(value || '').trim()
+    if (!title) { ElMessage.warning('任务名称不能为空'); return }
+    return ElMessageBox.prompt('请输入盘点库位数', '新建盘点任务', {
+      inputValue: '20', confirmButtonText: '创建', cancelButtonText: '取消'
+    }).then(({ value: totalVal }) => {
+      const total = Number(totalVal)
+      if (!Number.isInteger(total) || total <= 0) { ElMessage.warning('库位数须为正整数'); return }
+      const maxId = tasks.value.reduce((m, t) => Math.max(m, Number(String(t.id).replace(/\D/g, '')) || 0), 0)
+      const id = `T-${String(maxId + 1).padStart(2, '0')}`
+      const wh = warehouseStore.state.warehouses[0]
+      const isPartial = title.startsWith('抽')
+      tasks.value.unshift({
+        id, title, warehouse: `${wh.id} · ${wh.name}`,
+        type: isPartial ? 'partial' : 'full', typeLabel: isPartial ? '抽盘' : '全盘',
+        status: '进行中', date: new Date().toISOString().slice(0, 10),
+        total, scanned: 0, progress: 0, diff: 0
+      })
+      ElMessage.success(`盘点任务「${title}」已创建（${id}）`)
+    })
+  }).catch(() => {})
+}
+const onRemark = (row) => {
+  ElMessageBox.prompt(`请填写「${row.desc}」（${row.sku}）差异备注`, '差异备注', {
+    inputPlaceholder: '如：货架 B01-02 找到 1 件，待复核', inputValue: row.remark || '',
+    confirmButtonText: '保存', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const remark = String(value || '').trim()
+    if (!remark) { ElMessage.warning('备注内容不能为空'); return }
+    row.remark = remark
+    ElMessage.success(`已记录 ${row.sku} 差异备注`)
+  }).catch(() => {})
+}
 </script>
 
 <style lang="scss" scoped>

@@ -131,6 +131,7 @@ export function usePresetTable(fetchApi = null, options = {}) {
 
   return reactive({
     presetPlaybook,
+    allRows: computed(() => presetPlaybook.value),
     pagingCursor,
     pageSpan,
     totalRows,

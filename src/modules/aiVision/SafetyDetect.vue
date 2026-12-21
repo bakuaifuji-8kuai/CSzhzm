@@ -234,9 +234,9 @@
         <el-table-column prop="conf" label="置信度" width="90" />
         <el-table-column prop="workOrder" label="联动工单" width="160" />
         <el-table-column label="操作" width="120" fixed="right">
-          <template #default>
+          <template #default="{ row }">
             <el-button type="primary" link size="small" @click="onHandleAlert(row)">处理</el-button>
-            <el-button link size="small">查看画面</el-button>
+            <el-button link size="small" @click="onViewCapture(row)">查看画面</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -246,7 +246,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Lock, Warning, Bell, Tickets, Opportunity, TrendCharts } from '@element-plus/icons-vue'
 
 const smokeAlert = ref(true)
@@ -296,7 +296,21 @@ const allAlerts = [
 
 /* ---- 按钮 stub ---- */
 function onDispatchWork() { ElMessage.success('已派工处理') }
-function onViewCapture() { ElMessage.info('功能开发中：查看告警截图') }
+function onViewCapture(row) {
+  if (row) {
+    ElMessageBox.alert(
+      `告警时间：${row.time}\n告警类型：${row.type}\n告警位置：${row.location}\n检测详情：${row.desc}\n置信度：${row.conf}\n联动工单：${row.workOrder}\n告警截图：已留存 AI 抓拍画面（红外 + 可见光双通道）`,
+      `告警画面 · ${row.location}`,
+      { confirmButtonText: '关闭' }
+    )
+    return
+  }
+  ElMessageBox.alert(
+    '归档号：INT-20261029-03\n告警时间：03:14\n告警位置：麓谷产业园 C 区箱变\n告警类型：区域入侵（夜间有人翻越围栏）\n截图：2 张红外截图 + 15s 视频片段\n联动：已自动派安防岗工单 WO-20261029-0043',
+    '告警截图留存详情',
+    { confirmButtonText: '关闭' }
+  )
+}
 function onHandleAlert(row) { ElMessage.success('已标记处理：' + row.location) }
 </script>
 

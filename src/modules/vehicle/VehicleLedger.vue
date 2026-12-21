@@ -184,7 +184,7 @@ interface VehicleRow {
 // ============================================================
 // Mock 数据
 // ============================================================
-const MOCK_LIST: VehicleRow[] = [
+const MOCK_LIST = reactive<VehicleRow[]>([
   { id: 1, plate: '湘A·12345', brandModel: '长城炮 2.0T 四驱', vin: 'LFV3A28C4H3012345', purchaseDate: '2024-03-15', purchaseAmount: 188000, assetCode: 'ASSET-V-20240301', licenseExpiry: '2028-03-15', insuranceExpiry: '2026-05-20', inspectionExpiry: '2027-03-15', driver: '张建国', dept: '运维部一分队', typeKey: 'pickup', typeLabel: '皮卡车', statusKey: 'inUse', statusLabel: '在用' },
   { id: 2, plate: '湘A·88901', brandModel: '郑州日产 NP300', vin: 'LJN8MU5X5KN123456', purchaseDate: '2023-06-20', purchaseAmount: 165000, assetCode: 'ASSET-V-20230602', licenseExpiry: '2027-06-20', insuranceExpiry: '2026-07-10', inspectionExpiry: '2026-12-01', driver: '李志强', dept: '运维部一分队', typeKey: 'pickup', typeLabel: '皮卡车', statusKey: 'inUse', statusLabel: '在用' },
   { id: 3, plate: '湘A·66023', brandModel: '东风多利卡 D6', vin: 'LGAX1A193LX098765', purchaseDate: '2022-11-08', purchaseAmount: 268000, assetCode: 'ASSET-V-20221103', licenseExpiry: '2026-11-08', insuranceExpiry: '2026-12-15', inspectionExpiry: '2027-02-28', driver: '王海涛', dept: '运维部二分队', typeKey: 'engineer', typeLabel: '工程车', statusKey: 'repairing', statusLabel: '维修中' },
@@ -195,7 +195,7 @@ const MOCK_LIST: VehicleRow[] = [
   { id: 8, plate: '湘A·22667', brandModel: '别克 GL8 ES 陆尊', vin: 'LSGUA84E0NB123456', purchaseDate: '2023-02-14', purchaseAmount: 368000, assetCode: 'ASSET-V-20230208', licenseExpiry: '2027-02-14', insuranceExpiry: '2026-02-28', inspectionExpiry: '2027-02-14', driver: '吴大为', dept: '运维经理直属', typeKey: 'sedan', typeLabel: '轿车', statusKey: 'inUse', statusLabel: '在用' },
   { id: 9, plate: '湘A·66778', brandModel: '蔚来 ET5 纯电轿车', vin: 'LJ1E8E713P0099886', purchaseDate: '2024-05-20', purchaseAmount: 328000, assetCode: 'ASSET-V-20240509', licenseExpiry: '2028-05-20', insuranceExpiry: '2026-05-30', inspectionExpiry: '2027-05-20', driver: '孙浩然', dept: '运维部一分队', typeKey: 'ev', typeLabel: '电动车', statusKey: 'inUse', statusLabel: '在用' },
   { id: 10, plate: '湘A·55667', brandModel: '比亚迪汉 EV 尊贵版', vin: 'LGXCE4CC7P1088775', purchaseDate: '2024-07-11', purchaseAmount: 285000, assetCode: 'ASSET-V-20240710', licenseExpiry: '2028-07-11', insuranceExpiry: '2026-08-11', inspectionExpiry: '2027-07-11', driver: '郑宇飞', dept: '运维部二分队', typeKey: 'ev', typeLabel: '电动车', statusKey: 'inUse', statusLabel: '在用' },
-]
+])
 
 // ============================================================
 // 类型 Tab 配置
@@ -273,9 +273,32 @@ function onReset() {
 function onNewVehicle() {
   ElMessageBox.prompt('请输入车牌号', '新增车辆登记', {
     inputPlaceholder: '如：湘A·12345',
-    confirmButtonText: '创建'
+    confirmButtonText: '下一步'
   }).then(({ value }) => {
-    ElMessage.success(`车辆「${value}」已登记，完整表单功能开发中`)
+    const plate = String(value || '').trim()
+    if (!plate) { ElMessage.warning('车牌号不能为空'); return }
+    if (MOCK_LIST.some(v => v.plate === plate)) { ElMessage.warning(`车辆「${plate}」已登记`); return }
+    return ElMessageBox.prompt('请输入品牌型号', '新增车辆登记', {
+      inputPlaceholder: '如：长城炮 2.0T 四驱', confirmButtonText: '创建', cancelButtonText: '取消'
+    }).then(({ value: modelVal }) => {
+      const brandModel = String(modelVal || '').trim() || '待补充'
+      const dateStr = (offsetYears) => {
+        const d = new Date()
+        d.setFullYear(d.getFullYear() + offsetYears)
+        return d.toISOString().slice(0, 10)
+      }
+      const today = new Date().toISOString().slice(0, 10)
+      const maxId = MOCK_LIST.reduce((m, v) => Math.max(m, v.id), 0)
+      MOCK_LIST.unshift({
+        id: maxId + 1, plate, brandModel, vin: '待补充', purchaseDate: today, purchaseAmount: 0,
+        assetCode: `ASSET-V-${today.replace(/-/g, '')}`, licenseExpiry: dateStr(5),
+        insuranceExpiry: dateStr(1), inspectionExpiry: dateStr(2),
+        driver: '待指派', dept: '运维部一分队', typeKey: 'pickup', typeLabel: '皮卡车',
+        statusKey: 'idle', statusLabel: '闲置'
+      })
+      pager.page = 1
+      ElMessage.success(`车辆「${plate}」已登记并加入车辆台账`)
+    })
   }).catch(() => {})
 }
 function onExport() { ElMessage.success('车辆台账已导出 Excel') }

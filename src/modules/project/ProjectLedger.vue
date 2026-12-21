@@ -457,7 +457,35 @@ function onMonitorDetail(row: ProjectRow) {
 function onAccept(row: ProjectRow) {
   router.push({ path: '/project/accept', query: { id: row.id, code: row.code } })
 }
-const onNewProject = () => ElMessage.success('功能开发中：新建项目立项')
+const onNewProject = () => {
+  ElMessageBox.prompt('请输入项目名称', '新建项目立项', {
+    inputPlaceholder: '如：雨花区道路照明提升工程', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('项目名称不能为空'); return }
+    return ElMessageBox.prompt('请输入项目预算（元）', '新建项目立项', {
+      inputValue: '5000000', confirmButtonText: '创建', cancelButtonText: '取消'
+    }).then(({ value: budgetVal }) => {
+      const budget = Number(budgetVal)
+      if (!Number.isFinite(budget) || budget <= 0) { ElMessage.warning('项目预算须为大于 0 的数字'); return }
+      const year = new Date().getFullYear()
+      const today = new Date().toISOString().slice(0, 10)
+      const maxId = ALL_PROJECTS.value.reduce((m, p) => Math.max(m, p.id), 0)
+      const maxSeq = ALL_PROJECTS.value.reduce((m, p) => Math.max(m, Number(String(p.code).split('-').pop()) || 0), 0)
+      ALL_PROJECTS.value.unshift({
+        id: maxId + 1, code: `PJ-CS-${year}-${String(maxSeq + 1).padStart(3, '0')}`, name,
+        typeKey: 'new', typeLabel: '新建',
+        owner: '长沙市城市照明管理中心',
+        contractorCode: SUPPLIER_MAP[0].code, contractorName: SUPPLIER_NAME_MAP[SUPPLIER_MAP[0].code],
+        budget, contractCode: '待签订',
+        planStart: today, planEnd: `${year + 1}${today.slice(4)}`, startDate: '', endDate: '',
+        statusKey: 'init', statusLabel: '立项中', progress: 0, year: String(year)
+      })
+      pager.page = 1
+      ElMessage.success(`项目「${name}」已立项，已加入项目台账`)
+    })
+  }).catch(() => {})
+}
 
 // ============================================================
 // CSV 导出

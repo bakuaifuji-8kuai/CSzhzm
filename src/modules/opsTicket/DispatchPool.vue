@@ -15,7 +15,7 @@
           <el-icon :size="22"><Tickets /></el-icon>
         </div>
         <div class="zg-dispatch__copy">
-          <h1 class="zg-dispatch__title">工单池</h1>
+          <h1 class="zg-dispatch__title">工单概览</h1>
           <p class="zg-dispatch__sub">
             城市照明运维中枢 · 在册 {{ dispatchCtl.totalRows }} 单 ·
             待处理 {{ pendingTicketCount }} 单 · 处理中 {{ activeTicketCount }} 单

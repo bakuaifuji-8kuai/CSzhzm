@@ -6,7 +6,7 @@
           <el-icon :size="22"><Lightning /></el-icon>
         </div>
         <div class="zg-quick-op__copy">
-          <h1 class="zg-quick-op__title">快捷操作 · 策略库</h1>
+          <h1 class="zg-quick-op__title">快捷操作</h1>
           <p class="zg-quick-op__sub">
             手动一键下发场景 · 在册 {{ sceneCtl.totalRows }} 个场景 ·
             累计下发 {{ recordCtl.totalRows }} 条记录

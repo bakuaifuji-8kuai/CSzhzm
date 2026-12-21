@@ -501,14 +501,36 @@ function onEdit(row: ContractRow) {
   }).catch(() => {})
 }
 
-// 新建合同 stub：后续接完整表单弹窗
+// 新建合同：生成草稿并加入合同台账
 function onNewContract() {
   ElMessageBox.prompt('请输入合同名称', '新建合同', {
     inputPlaceholder: '如：2026年度先导路路灯运维服务合同',
     confirmButtonText: '创建',
     cancelButtonText: '取消'
   }).then(({ value }) => {
-    ElMessage.success(`合同「${value}」已创建，完整表单编辑功能开发中`)
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('合同名称不能为空'); return }
+    const year = new Date().getFullYear()
+    const today = new Date().toISOString().slice(0, 10)
+    const endDate = `${year + 1}${today.slice(4)}`
+    const maxId = ALL_CONTRACTS.value.reduce((m, c) => Math.max(m, c.id), 0)
+    const nextSeq = String(ALL_CONTRACTS.value.filter(c => c.typeKey === 'purchase').length + 1).padStart(3, '0')
+    ALL_CONTRACTS.value.unshift({
+      id: maxId + 1,
+      code: `CT-PUR-${year}-${nextSeq}`,
+      name,
+      typeKey: 'purchase', typeLabel: '采购合同',
+      partyACode: 'GOV-CS-001', partyA: '长沙市城市照明管理中心',
+      partyBCode: 'SUP-001', partyBName: SUPPLIER_MAP['SUP-001'],
+      amount: 0,
+      signDate: today,
+      startDate: today, endDate,
+      statusKey: 'draft', statusLabel: '草稿',
+      manager: '王建国',
+      daysLeft: null
+    })
+    pager.page = 1
+    ElMessage.success(`合同「${name}」已创建，已加入合同台账（草稿）`)
   }).catch(() => {})
 }
 

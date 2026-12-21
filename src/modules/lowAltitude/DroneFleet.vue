@@ -133,7 +133,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Promotion, House, Cpu, LocationFilled, Edit, Odometer, Sunny, VideoPlay } from '@element-plus/icons-vue'
+import { Promotion, House, Cpu, LocationFilled, Edit, Odometer, Sunny, VideoPlay, MagicStick } from '@element-plus/icons-vue'
 
 const regions = ['岳麓区·先导路', '岳麓区·梅溪湖', '岳麓区·橘子洲头', '岳麓区·麓谷大道']
 const statusPoolDrone: Status[] = ['cruise', 'cruise', 'cruise', 'cruise', 'cruise', 'cruise', 'charging', 'charging', 'charging', 'charging', 'fault', 'standby', 'standby', 'standby']
@@ -141,7 +141,7 @@ const statusPoolDrone: Status[] = ['cruise', 'cruise', 'cruise', 'cruise', 'crui
 const drones = computed<Drone[]>(() => {
   const list: Drone[] = []
   for (let i = 1; i <= 24; i++) {
-    const status = statusPool[(i - 1) % statusPool.length]
+    const status = statusPoolDrone[(i - 1) % statusPoolDrone.length]
     list.push({
       id: i,
       code: `ZG-D${i.toString().padStart(3, '0')}`,

@@ -5,7 +5,7 @@
         <el-icon :size="24"><Timer /></el-icon>
       </div>
       <div class="zg-cronscheduler__copy">
-        <h1 class="zg-cronscheduler__title">时序调度</h1>
+        <h1 class="zg-cronscheduler__title">时序设置</h1>
         <p class="zg-cronscheduler__subtitle">管廊照明时段调光配置管理</p>
       </div>
       <div class="zg-cronscheduler__actions">

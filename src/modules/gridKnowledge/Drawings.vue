@@ -142,7 +142,7 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Document, Upload, FolderAdd, Search, List, Grid, Monitor, Download, Clock, Printer } from "@element-plus/icons-vue"
 
 const filter = reactive({ type: '', keyword: '' })
@@ -198,11 +198,43 @@ function typeClass(t) {
   return map[t] || ''
 }
 
-const onUploadDrawing = () => { ElMessage.success('功能开发中：上传图纸文件') }
+const onUploadDrawing = () => {
+  ElMessageBox.prompt('请输入图纸名称', '上传图纸', {
+    inputPlaceholder: '如：先导路K1+200电缆敷设竣工图',
+    confirmButtonText: '上传', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('图纸名称不能为空'); return }
+    const maxId = drawings.value.reduce((m, d) => Math.max(m, d.id), 0)
+    drawings.value.unshift({
+      id: maxId + 1, name, belongTo: filter.type ? name : '待关联回路/设备',
+      type: filter.type || '电缆敷设',
+      uploadDate: new Date().toISOString().slice(0, 10), version: 'v1.0', size: '待解析',
+      uploader: '当前用户', isLatest: true
+    })
+    ElMessage.success(`图纸「${name}」已上传（v1.0）`)
+  }).catch(() => {})
+}
 const onPreviewDrawing = (row) => { previewFile.value = row; previewOpen.value = true }
 const onDownloadDrawing = (row) => { ElMessage.success(`开始下载「${row.name}」`) }
-const onDrawingHistory = (row) => { ElMessage.info(`功能开发中：查看「${row.name}」版本历史`) }
-const onPrintDrawing = () => { ElMessage.success('功能开发中：打印当前图纸') }
+const onDrawingHistory = (row) => {
+  const ver = parseFloat(String(row.version).replace(/[^\d.]/g, '')) || 1
+  const list = []
+  for (let i = 0; i < 3 && ver - i > 0; i++) {
+    const v = `v${(ver - i).toFixed(1)}`
+    list.push(`${v}${i === 0 ? '（当前版本）' : ''} · ${row.uploadDate} · ${row.uploader} · ${row.size}`)
+  }
+  ElMessageBox.alert(
+    `图纸名称：${row.name}\n所属回路/设备：${row.belongTo}\n图纸类型：${row.type}\n\n版本记录：\n${list.join('\n')}`,
+    `版本历史 · ${row.name}`,
+    { confirmButtonText: '关闭' }
+  )
+}
+const onPrintDrawing = () => {
+  const name = previewFile.value?.name || '当前图纸'
+  ElMessage.success(`已发起打印：${name}`)
+  window.print()
+}
 </script>
 
 <style scoped lang="scss">

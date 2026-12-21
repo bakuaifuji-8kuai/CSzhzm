@@ -215,10 +215,10 @@
           </template>
         </el-table-column>
         <el-table-column label="操作" width="160" fixed="right">
-          <template #default>
+          <template #default="{ row }">
             <el-button type="primary" link size="small" @click="onViewReport(row)">查看报告</el-button>
-            <el-button link size="small">PDF 下载</el-button>
-            <el-button link size="small" :disabled="row.pass">整改跟踪</el-button>
+            <el-button link size="small" @click="onDownloadReport(row)">PDF 下载</el-button>
+            <el-button link size="small" :disabled="row.pass" @click="onRectifyTrack(row)">整改跟踪</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -228,7 +228,7 @@
 
 <script setup>
 import { ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { ReadingLamp, Warning, TrendCharts, DataAnalysis, Timer, Tickets, Bell, Monitor } from '@element-plus/icons-vue'
 
 const kpis = [
@@ -282,10 +282,60 @@ const reports = ref([
   { project: '麓谷产业园二期', date: '2026-07-28', avgLux: '36.0', uniformity: 0.76, blindSpot: '无', glare: 28, score: 92, pass: true }
 ])
 
-/* ---- 按钮 stub ---- */
-function onGenAcceptReport() { ElMessage.success('验收报告已生成，正在下载...') }
-function onNewAccept() { ElMessage.info('功能开发中：新建验收任务') }
-function onViewReport(row) { ElMessage.info('功能开发中：查看 ' + row.project + ' 验收报告') }
+/* ---- 按钮交互 ---- */
+function onGenAcceptReport() {
+  const header = ['项目名称', '验收日期', '平均亮度(lux)', '均匀度', '盲区', '眩光GR', '评分', '验收结论']
+  const body = reports.value.map((r) => [r.project, r.date, r.avgLux, r.uniformity, r.blindSpot, r.glare, r.score, r.pass ? '通过' : '需整改'].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
+  const blob = new Blob(['\ufeff' + header.join(',') + '\n' + body], { type: 'text/csv;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `夜间照明效果AI验收报告_${new Date().toISOString().slice(0, 10)}.csv`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+  ElMessage.success(`验收报告已生成并下载（共 ${reports.value.length} 条验收记录）`)
+}
+function onNewAccept() {
+  ElMessageBox.prompt('请输入本次验收的项目名称', '新建验收任务', { confirmButtonText: '创建', cancelButtonText: '取消', inputPlaceholder: '例如：先导路（北段）照明验收' })
+    .then(({ value }) => {
+      const name = String(value || '').trim()
+      if (!name) { ElMessage.warning('项目名称不能为空'); return }
+      reports.value.unshift({ project: name, date: new Date().toISOString().slice(0, 10), avgLux: '待采集', uniformity: '-', blindSpot: '-', glare: '-', score: 0, pass: false })
+      ElMessage.success(`验收任务「${name}」已创建，已加入验收台账`)
+    })
+    .catch(() => {})
+}
+function onViewReport(row) {
+  ElMessageBox.alert(
+    `项目名称：${row.project}\n验收日期：${row.date}\n平均亮度：${row.avgLux} lux\n亮度均匀度：${row.uniformity}\n盲区：${row.blindSpot}\n眩光 GR：${row.glare}\n综合评分：${row.score}\n验收结论：${row.pass ? '通过' : '需整改'}`,
+    `${row.project} · 验收报告`,
+    { confirmButtonText: '知道了' }
+  )
+}
+function onDownloadReport(row) {
+  const text = `夜间照明效果 AI 验收报告\n项目名称：${row.project}\n验收日期：${row.date}\n平均亮度：${row.avgLux} lux\n亮度均匀度：${row.uniformity}\n盲区：${row.blindSpot}\n眩光 GR：${row.glare}\n综合评分：${row.score}\n验收结论：${row.pass ? '通过' : '需整改'}\n`
+  const blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `验收报告_${row.project}_${row.date}.txt`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+  ElMessage.success(`「${row.project}」验收报告已下载`)
+}
+function onRectifyTrack(row) {
+  ElMessageBox.prompt(`请填写「${row.project}」的整改说明`, '整改跟踪', { confirmButtonText: '提交整改', cancelButtonText: '取消', inputPlaceholder: '例如：已增加补光灯头，复测中' })
+    .then(({ value }) => {
+      const txt = String(value || '').trim()
+      if (!txt) { ElMessage.warning('请填写整改说明'); return }
+      ElMessage.success(`「${row.project}」整改已登记：${txt}（待复验）`)
+    })
+    .catch(() => {})
+}
 </script>
 
 <style lang="scss" scoped>

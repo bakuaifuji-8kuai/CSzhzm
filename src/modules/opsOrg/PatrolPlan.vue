@@ -162,7 +162,7 @@
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Compass, Plus, Search, Guide, CollectionTag, Check, Refresh, Sort, Top, Bottom, List } from "@element-plus/icons-vue"
 
 // ===== KPI + 计划 =====
@@ -295,7 +295,28 @@ const rateClass = (v) => {
 const selectPlan = (p) => { activePlan.value = p }
 const onEdit = (p) => ElMessage.info(`编辑计划：${p.area}`)
 const onStart = (p) => ElMessage.success(`开始执行 ${p.area} 巡检`)
-const onNewPlan = () => ElMessage.success('功能开发中：新建巡检计划')
+const onNewPlan = () => {
+  ElMessageBox.prompt('请输入巡检区域名称', '新建巡检计划', {
+    inputPlaceholder: '如：金星大道片区', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const area = String(value || '').trim()
+    if (!area) { ElMessage.warning('巡检区域不能为空'); return }
+    return ElMessageBox.prompt('请输入巡检周期', '新建巡检计划', {
+      inputValue: '月度', confirmButtonText: '创建', cancelButtonText: '取消'
+    }).then(({ value: cycleVal }) => {
+      const cycle = String(cycleVal || '').trim() || '月度'
+      const maxId = plans.value.reduce((m, p) => Math.max(m, p.id), 0)
+      const plan = {
+        id: maxId + 1, area, cycle, poles: 8, schedule: `每${cycle}执行`, chief: '待指派',
+        nextDate: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10),
+        distance: '1.2km', estimate: '2 小时', completion: 0, anomalyRate: 0, color: '#6366f1'
+      }
+      plans.value.push(plan)
+      activePlan.value = plan
+      ElMessage.success(`巡检计划「${area}」已创建并设为当前计划`)
+    })
+  }).catch(() => {})
+}
 
 // ===== Checklist =====
 const checklist = ref([

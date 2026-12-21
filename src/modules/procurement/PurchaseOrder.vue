@@ -117,8 +117,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Tickets, Plus, Download, Search, Refresh, List, Document, Box, Promotion, CircleCheck, Close } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Tickets, Plus, Download, Search, Refresh, List, Document, Box, Checked, Promotion, CircleCheck, Close } from '@element-plus/icons-vue'
 
 interface OrderRow {
   id: number
@@ -170,7 +170,7 @@ const statusTabs = computed(() => {
     { key: 'ordered',    label: '已下单',   icon: Box,          count: list.filter(r => r.statusKey === 'ordered').length },
     { key: 'producing',  label: '生产中',   icon: Promotion,          count: list.filter(r => r.statusKey === 'producing').length },
     { key: 'shipped',    label: '已发货',   icon: Promotion,          count: list.filter(r => r.statusKey === 'shipped').length },
-    { key: 'arrived',    label: '已到货',   icon: BoxChecked,   count: list.filter(r => r.statusKey === 'arrived').length },
+    { key: 'arrived',    label: '已到货',   icon: Checked,      count: list.filter(r => r.statusKey === 'arrived').length },
     { key: 'done',       label: '已完成',   icon: CircleCheck,  count: list.filter(r => r.statusKey === 'done').length },
   ]
 })
@@ -199,10 +199,49 @@ function onReset() {
   filters.contractNo = ''
   activeTab.value = 'all'
 }
-const onNewOrder = () => ElMessage.success('功能开发中：创建采购订单')
+const onNewOrder = () => {
+  ElMessageBox.prompt('请输入关联合同编号', '创建采购订单', {
+    inputPlaceholder: '如：HT-2026-0109', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const contractNo = String(value || '').trim()
+    if (!contractNo) { ElMessage.warning('合同编号不能为空'); return }
+    return ElMessageBox.prompt('请输入订单金额（元）', '创建采购订单', {
+      inputValue: '200000', confirmButtonText: '创建', cancelButtonText: '取消'
+    }).then(({ value: amountVal }) => {
+      const amount = Number(amountVal)
+      if (!Number.isFinite(amount) || amount <= 0) { ElMessage.warning('订单金额须为大于 0 的数字'); return }
+      const maxId = allOrders.value.reduce((m, r) => Math.max(m, r.id), 0)
+      const orderNo = `PO-202611-${String(maxId + 1).padStart(3, '0')}`
+      allOrders.value.unshift({
+        id: maxId + 1, orderNo, contractNo,
+        supplierCode: supplierOptions[0].code, supplierName: supplierOptions[0].name,
+        amount, orderDate: new Date().toISOString().slice(0, 10),
+        expectArrive: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
+        actualArrive: '', statusKey: 'pending', statusLabel: '待下单'
+      })
+      ElMessage.success(`采购订单「${orderNo}」已创建（待下单）`)
+    })
+  }).catch(() => {})
+}
 const onQuery = () => ElMessage.success('采购订单查询已应用')
-const onOrderDetail = (row) => ElMessage.info(`功能开发中：查看「${row.orderNo}」详情`)
-const onOrderTrack = (row) => ElMessage.info(`功能开发中：跟踪「${row.orderNo}」执行进度`)
+const onOrderDetail = (row) => {
+  ElMessageBox.alert(
+    `订单编号：${row.orderNo}\n关联合同：${row.contractNo}\n供应商：${row.supplierName}（${row.supplierCode}）\n订单金额：¥${row.amount.toLocaleString()}\n下单日期：${row.orderDate}\n预计到货：${row.expectArrive}\n实际到货：${row.actualArrive || '未到货'}\n订单状态：${row.statusLabel}`,
+    `采购订单详情 · ${row.orderNo}`,
+    { confirmButtonText: '关闭' }
+  )
+}
+const onOrderTrack = (row) => {
+  const stages = ['pending', 'ordered', 'producing', 'shipped', 'arrived', 'done']
+  const labels = ['待下单', '已下单', '生产中', '已发货', '已到货', '已完成']
+  const cur = Math.max(0, stages.indexOf(row.statusKey))
+  const lines = labels.map((l, i) => `${i < cur ? '✓' : i === cur ? '●' : '○'} ${l}${i === cur ? '（当前）' : ''}`)
+  ElMessageBox.alert(
+    `订单编号：${row.orderNo}\n供应商：${row.supplierName}\n执行进度：${cur + 1}/${stages.length}\n\n${lines.join('\n')}\n\n预计到货：${row.expectArrive}${row.actualArrive ? `\n实际到货：${row.actualArrive}` : ''}`,
+    `执行进度 · ${row.orderNo}`,
+    { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <style scoped lang="scss">

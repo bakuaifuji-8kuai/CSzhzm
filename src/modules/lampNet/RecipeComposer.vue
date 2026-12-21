@@ -13,7 +13,7 @@
           <el-icon :size="22"><Edit /></el-icon>
         </div>
         <div class="zg-recipe__copy">
-          <h1 class="zg-recipe__title">创建调光方案</h1>
+          <h1 class="zg-recipe__title">照明策略</h1>
           <p class="zg-recipe__sub">
             城市照明光照策略中枢 · 在役 {{ activeRecipeCount }} 张 ·
             停用 {{ retiredRecipeCount }} 张 · 累计关联节点 {{ totalNodeCount }} 个

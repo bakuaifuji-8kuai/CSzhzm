@@ -240,7 +240,7 @@
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { CircleCheck, User, Calendar, School, Search, Document, Monitor, Folder, MapLocation, Picture, Link, Reading, Upload, Download } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 
 const router = useRouter()
 
@@ -465,10 +465,40 @@ function onOpenDrawings(d: Drawing) {
   router.push({ path: '/gridKnowledge/drawings', query: { name: d.name, id: d.id } })
   ElMessage.info(`已跳转到图纸库：${d.name}`)
 }
-const onPreviewDrawing = (f) => ElMessage.info(`功能开发中：预览「${f.name}」`)
-const onViewReport = (f) => ElMessage.info(`功能开发中：查看「${f.name}」`)
-const onViewManual = (f) => ElMessage.info(`功能开发中：查看「${f.name}」`)
-const onUploadArchive = () => ElMessage.success('功能开发中：上传竣工资料')
+const onPreviewDrawing = (f) => {
+  ElMessageBox.alert(
+    `图纸名称：${f.name}\n图纸版本：${f.version}\n文件大小：${f.size}\n所属项目：${currentSelected.value?.name || '—'}\n\n预览内容：竣工图纸 PDF 已加载，可在图纸库中查看完整图幅与图签信息。`,
+    `图纸预览 · ${f.name}`,
+    { confirmButtonText: '关闭' }
+  )
+}
+const onViewReport = (f) => {
+  ElMessageBox.alert(
+    `报告名称：${f.name}\n检测机构：${f.org}\n报告日期：${f.date}\n所属项目：${currentSelected.value?.name || '—'}\n\n报告结论：各项检测指标均满足设计及规范要求，详见检测报告正文。`,
+    `检测报告 · ${f.name}`,
+    { confirmButtonText: '关闭' }
+  )
+}
+const onViewManual = (f) => {
+  ElMessageBox.alert(
+    `手册名称：${f.name}\n编制单位：${f.org}\n所属项目：${currentSelected.value?.name || '—'}\n\n手册内容：包含设备操作规程、日常维护保养要点及应急处置流程。`,
+    `操作手册 · ${f.name}`,
+    { confirmButtonText: '关闭' }
+  )
+}
+const onUploadArchive = () => {
+  const cur = currentSelected.value
+  if (!cur) { ElMessage.warning('请先选择验收项目'); return }
+  ElMessageBox.prompt('请输入竣工资料名称', `上传竣工资料 · ${cur.name}`, {
+    inputPlaceholder: '如：竣工验收报告', confirmButtonText: '上传', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('资料名称不能为空'); return }
+    const maxId = cur.reports.reduce((m, r) => Math.max(m, r.id), 0)
+    cur.reports.push({ id: maxId + 1, name, org: '施工/监理单位', date: new Date().toISOString().slice(0, 10) })
+    ElMessage.success(`竣工资料「${name}」已上传到「${cur.name}」`)
+  }).catch(() => {})
+}
 </script>
 
 <style scoped lang="scss">

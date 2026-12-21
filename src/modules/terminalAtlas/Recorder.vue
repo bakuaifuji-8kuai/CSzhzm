@@ -13,7 +13,7 @@
           <el-icon :size="22"><DataLine /></el-icon>
         </div>
         <div class="zg-recorder__copy">
-          <h1 class="zg-recorder__title">数据采集器</h1>
+          <h1 class="zg-recorder__title">录像机</h1>
           <p class="zg-recorder__sub">
             终端设备采集中枢 · 在线 {{ onlineRecorderCount }} 台 ·
             离线 {{ offlineRecorderCount }} 台 · 累计通道 {{ totalChannelCount }} 路

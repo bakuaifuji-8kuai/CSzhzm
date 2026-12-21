@@ -161,7 +161,7 @@
 
 <script setup>
 import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Goods, Plus, Download, Position, Grid } from '@element-plus/icons-vue'
 import { warehouseStore } from '@/shared/stores/warehouseStore.js'
 
@@ -298,8 +298,38 @@ function exportCsv() {
   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
   ElMessage.success('盘点 CSV 已导出')
 }
-const onRegisterSku = () => ElMessage.success('功能开发中：登记新 SKU')
-const onSuggestPurchase = (a) => ElMessage.success(`功能开发中：提交「${a.sku}」采购申请 ${a.suggestQty} 件`)
+const onRegisterSku = () => {
+  ElMessageBox.prompt('请输入 SKU 编码', '登记新 SKU', {
+    inputPlaceholder: '如：ZG-LD-80W', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const code = String(value || '').trim().toUpperCase()
+    if (!code) { ElMessage.warning('SKU 编码不能为空'); return }
+    if (warehouseStore.getSku(code)) { ElMessage.warning(`SKU「${code}」已存在`); return }
+    return ElMessageBox.prompt('请输入 SKU 描述', '登记新 SKU', {
+      inputPlaceholder: '如：LED 路灯 · 80W 暖白', confirmButtonText: '下一步', cancelButtonText: '取消'
+    }).then(({ value: descVal }) => {
+      const desc = String(descVal || '').trim()
+      if (!desc) { ElMessage.warning('SKU 描述不能为空'); return }
+      return ElMessageBox.prompt('请输入单价（元）', '登记新 SKU', {
+        inputValue: '100', confirmButtonText: '登记', cancelButtonText: '取消'
+      }).then(({ value: priceVal }) => {
+        const price = Number(priceVal)
+        if (!Number.isFinite(price) || price <= 0) { ElMessage.warning('单价须为大于 0 的数字'); return }
+        warehouseStore.state.skuCatalog.push({ sku: code, desc, unitPrice: price, safetyStock: 10, category: '其他' })
+        ElMessage.success(`SKU「${code}」已登记到 SKU 目录`)
+      })
+    })
+  }).catch(() => {})
+}
+const onSuggestPurchase = (a) => {
+  const po = warehouseStore.createPurchaseOrder({
+    items: [{ skuId: a.sku, qty: a.suggestQty, unitPrice: a.price }],
+    supplier: '深圳洲明科技股份有限公司',
+    warehouse: 'WH001',
+    remark: `低库存自动补货：当前 ${a.current} / 安全库存 ${Math.round(a.safetyStock)}`
+  })
+  ElMessage.success(`已提交「${a.sku}」采购申请 ${a.suggestQty} 件（采购单号 ${po.id}）`)
+}
 </script>
 
 <style lang="scss" scoped>

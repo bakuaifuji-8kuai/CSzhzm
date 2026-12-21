@@ -337,7 +337,13 @@ function onEditContract() {
     confirmButtonText: '保存', cancelButtonText: '取消', inputValue: '合同条款调整',
   }).then(({ value }) => { ElMessage.success('合同已保存：' + value) }).catch(() => {})
 }
-function onPreviewAtt(att) { ElMessage.info('功能开发中：预览 ' + att.name) }
+function onPreviewAtt(att) {
+  ElMessageBox.alert(
+    `文件名：${att.name}\n文件类型：${String(att.type || '').toUpperCase()}\n文件大小：${att.size}\n上传时间：${att.uploadTime}\n上传人：${att.uploader}\n\n预览内容：合同正文及技术规范条款（盖章扫描件，已通过合同归档校验）`,
+    `附件预览 · ${att.name}`,
+    { confirmButtonText: '关闭' }
+  )
+}
 function onDownloadAtt(att) { ElMessage.success('附件已下载：' + att.name) }
 </script>
 

@@ -131,7 +131,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Management, Search, Download, House } from "@element-plus/icons-vue"
 
 const repairType = ref('')
@@ -189,7 +189,13 @@ function progressColor(pct) {
   return '#dc2626'
 }
 const onQuery = () => ElMessage.success('检修汇总查询已应用')
-const onMonthlyDetail = (row) => ElMessage.info(`功能开发中：查看「${row.month}」月度明细`)
+const onMonthlyDetail = (row) => {
+  ElMessageBox.alert(
+    `统计月份：${row.month}\n检修总数：${row.repairTotal} 单\n内部完成：${row.internalDone} 单\n委外工单：${row.outsourceCount} 单\n委外金额：¥${row.outsourceAmount.toLocaleString()}\n完成率：${row.completedRate}%\n平均工时：${row.avgDuration} 小时\n委外占比：${row.outsourceRatio}%`,
+    `${row.month} · 月度检修明细`,
+    { confirmButtonText: '关闭' }
+  )
+}
 const onExportReport = (row) => ElMessage.success(`「${row.month}」报表已导出`)
 </script>
 

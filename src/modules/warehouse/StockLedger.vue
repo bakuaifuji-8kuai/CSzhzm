@@ -144,7 +144,7 @@
 
 <script setup>
 import { ref, computed, reactive, onMounted, onUnmounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Operation, Plus, Refresh, Filter, Download, Search } from '@element-plus/icons-vue'
 import { warehouseStore } from '@/shared/stores/warehouseStore.js'
 
@@ -273,7 +273,29 @@ function exportCsv() {
   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
   ElMessage.success('CSV 已导出')
 }
-const onNewSku = () => ElMessage.success('功能开发中：新建 SKU')
+const onNewSku = () => {
+  ElMessageBox.prompt('请输入 SKU 编码', '新建 SKU', {
+    inputPlaceholder: '如：ZG-LD-80W', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const code = String(value || '').trim().toUpperCase()
+    if (!code) { ElMessage.warning('SKU 编码不能为空'); return }
+    if (warehouseStore.getSku(code)) { ElMessage.warning(`SKU「${code}」已存在`); return }
+    return ElMessageBox.prompt('请输入 SKU 描述', '新建 SKU', {
+      inputPlaceholder: '如：LED 路灯 · 80W 暖白', confirmButtonText: '下一步', cancelButtonText: '取消'
+    }).then(({ value: descVal }) => {
+      const desc = String(descVal || '').trim()
+      if (!desc) { ElMessage.warning('SKU 描述不能为空'); return }
+      return ElMessageBox.prompt('请输入单价（元）', '新建 SKU', {
+        inputValue: '100', confirmButtonText: '创建', cancelButtonText: '取消'
+      }).then(({ value: priceVal }) => {
+        const price = Number(priceVal)
+        if (!Number.isFinite(price) || price <= 0) { ElMessage.warning('单价须为大于 0 的数字'); return }
+        warehouseStore.state.skuCatalog.push({ sku: code, desc, unitPrice: price, safetyStock: 10, category: '其他' })
+        ElMessage.success(`SKU「${code}」已创建并加入库存台账`)
+      })
+    })
+  }).catch(() => {})
+}
 </script>
 
 <style lang="scss" scoped>

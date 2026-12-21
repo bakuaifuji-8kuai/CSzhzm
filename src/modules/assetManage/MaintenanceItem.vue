@@ -154,7 +154,24 @@ function onAddMaintItem() {
     confirmButtonText: '添加', cancelButtonText: '取消', inputValue: '新保养项',
   }).then(({ value }) => { ElMessage.success('已添加：' + value) }).catch(() => {})
 }
-function onEditItem(row) { ElMessage.info('功能开发中：编辑 ' + row.name) }
+function onEditItem(row) {
+  ElMessageBox.prompt('修改保养项名称', `编辑「${row.name}」`, {
+    confirmButtonText: '下一步', cancelButtonText: '取消', inputValue: row.name,
+  })
+    .then(({ value }) => {
+      const name = String(value || '').trim()
+      if (!name) { ElMessage.warning('保养项名称不能为空'); return }
+      return ElMessageBox.prompt('修改执行标准', '编辑执行标准', {
+        confirmButtonText: '保存', cancelButtonText: '取消', inputValue: row.standard,
+      })
+        .then(({ value: std }) => {
+          row.name = name
+          row.standard = String(std || '').trim() || row.standard
+          ElMessage.success(`保养项「${row.name}」已更新`)
+        })
+    })
+    .catch(() => {})
+}
 function onCloneItem(row) { ElMessage.success('已克隆：' + row.name) }
 </script>
 

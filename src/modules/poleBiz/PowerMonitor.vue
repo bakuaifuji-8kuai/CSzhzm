@@ -371,7 +371,7 @@
           <div class="zg-pm__stream-container">
             <div class="zg-pm__stream-track">
               <div
-                v-for="(item, idx) in alertStream * 2"
+                v-for="(item, idx) in [...alertStream, ...alertStream]"
                 :key="idx"
                 class="zg-pm__stream-item"
               >

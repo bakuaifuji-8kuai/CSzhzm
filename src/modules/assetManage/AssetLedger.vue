@@ -14,7 +14,7 @@
       <div class="zg-am-ledger__headline">
         <div class="zg-am-ledger__sigil"><el-icon :size="22"><House /></el-icon></div>
         <div class="zg-am-ledger__copy">
-          <h1 class="zg-am-ledger__title">资产总台账</h1>
+          <h1 class="zg-am-ledger__title">资产清单</h1>
           <p class="zg-am-ledger__sub">
             城市照明资产全景账本 · 共 {{ kpiAgg.total.toLocaleString() }} 件 ·
             原值 ¥{{ (kpiAgg.original / 10000).toFixed(0) }}万 ·

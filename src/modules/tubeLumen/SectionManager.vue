@@ -13,7 +13,7 @@
           <el-icon :size="22"><Coordinate /></el-icon>
         </div>
         <div class="zg-section__copy">
-          <h1 class="zg-section__title">区段管理</h1>
+          <h1 class="zg-section__title">分段管理</h1>
           <p class="zg-section__sub">
             管廊照明区段台账 · 在役 {{ activeSectionCount }} 段 ·
             停用 {{ idleSectionCount }} 段 · 累计长度 {{ totalLengthCount }} 米

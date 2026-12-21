@@ -120,7 +120,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   DocumentAdd, Plus, Download, Search, Refresh, User,
   List, Clock, CircleCheck, Warning
@@ -222,10 +222,51 @@ function onReset() {
   filters.dateRange = []
   activeTab.value = 'all'
 }
-const onNewApply = () => ElMessage.success('功能开发中：新建采购申请')
+const formatNow = () => {
+  const d = new Date()
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+const onNewApply = () => {
+  ElMessageBox.prompt('请输入采购申请标题', '新建采购申请', {
+    inputPlaceholder: '如：LED 路灯批量采购 100 套', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const title = String(value || '').trim()
+    if (!title) { ElMessage.warning('申请标题不能为空'); return }
+    return ElMessageBox.prompt('请输入预算金额（元）', '新建采购申请', {
+      inputValue: '100000', confirmButtonText: '创建', cancelButtonText: '取消'
+    }).then(({ value: budgetVal }) => {
+      const budget = Number(budgetVal)
+      if (!Number.isFinite(budget) || budget <= 0) { ElMessage.warning('预算金额须为大于 0 的数字'); return }
+      const maxId = allApplies.value.reduce((m, r) => Math.max(m, r.id), 0)
+      const applyNo = `PA-202611-${String(maxId + 1).padStart(3, '0')}`
+      allApplies.value.unshift({
+        id: maxId + 1, applyNo, title, type: 'equipment', typeLabel: '设备采购',
+        budget, applicant: '当前用户', dept: '供应链',
+        statusKey: 'pending', statusLabel: '待审批', createTime: formatNow()
+      })
+      ElMessage.success(`采购申请「${applyNo}」已创建，进入待审批`)
+    })
+  }).catch(() => {})
+}
 const onQuery = () => ElMessage.success('采购申请查询已应用')
-const onApplyApprove = (row) => ElMessage.info(`功能开发中：审批「${row.applyNo}」`)
-const onApplyDetail = (row) => ElMessage.info(`功能开发中：查看「${row.applyNo}」详情`)
+const onApplyApprove = (row) => {
+  if (row.statusKey !== 'pending') { ElMessage.warning(`「${row.applyNo}」当前状态为${row.statusLabel}，无需审批`); return }
+  ElMessageBox.confirm(`确认审批通过采购申请「${row.applyNo}」？<br>标题：<strong>${row.title}</strong><br>预算：<strong>¥${row.budget.toLocaleString()}</strong>`, '审批采购申请', {
+    confirmButtonText: '审批通过', cancelButtonText: '取消', type: 'warning', dangerouslyUseHTMLString: true
+  }).then(() => {
+    row.statusKey = 'approved'
+    row.statusLabel = '已通过'
+    ElMessage.success(`「${row.applyNo}」已审批通过`)
+  }).catch(() => {})
+}
+const onApplyDetail = (row) => {
+  ElMessageBox.alert(
+    `申请编号：${row.applyNo}\n申请标题：${row.title}\n采购类型：${row.typeLabel}\n预算金额：¥${row.budget.toLocaleString()}\n申请人：${row.applicant}\n申请部门：${row.dept}\n当前状态：${row.statusLabel}\n提交时间：${row.createTime}`,
+    `采购申请详情 · ${row.applyNo}`,
+    { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <style scoped lang="scss">

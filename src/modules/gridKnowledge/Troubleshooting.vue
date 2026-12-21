@@ -42,7 +42,7 @@
               <span class="zg-stat-chip__lbl">成功处置</span>
             </div>
             <div class="zg-stat-chip zg-stat-chip--rate">
-              <span class="zg-stat-chip__num">{{ Math.round(fault.success / fault.cases * 100) }}%</span>
+              <span class="zg-stat-chip__num">{{ fault.cases ? Math.round(fault.success / fault.cases * 100) : 0 }}%</span>
               <span class="zg-stat-chip__lbl">成功率</span>
             </div>
           </div>
@@ -105,7 +105,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Warning, Search, Plus, Connection, ArrowDown, Tools } from "@element-plus/icons-vue"
 
 const keyword = ref('')
@@ -214,8 +214,31 @@ const filteredFaults = computed(() => {
   return faultTree.value.filter(f => f.name.includes(keyword.value) || f.code.toLowerCase().includes(kw))
 })
 
-const onAddFaultTree = () => { ElMessage.success('功能开发中：新增故障树') }
-const onViewAllCases = (fault) => { ElMessage.info(`功能开发中：查看「${fault.code}」全部案例`) }
+const onAddFaultTree = () => {
+  ElMessageBox.prompt('请输入故障现象名称', '新增故障树', {
+    inputPlaceholder: '如：灯杆漏电保护频繁动作',
+    confirmButtonText: '创建', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('故障现象名称不能为空'); return }
+    const maxId = faultTree.value.reduce((m, f) => Math.max(m, f.id), 0)
+    const code = `NEW-${String(maxId + 1).padStart(3, '0')}`
+    faultTree.value.push({
+      id: maxId + 1, code, name,
+      possibleCauses: ['待补充'], cases: 0, success: 0, commonTools: ['万用表'],
+      steps: [{ title: '排查步骤待补充', detail: '请在故障树中补充典型排查步骤与处理方案。', solution: '', tools: [] }]
+    })
+    ElMessage.success(`故障树「${name}」已创建（${code}）`)
+  }).catch(() => {})
+}
+const onViewAllCases = (fault) => {
+  const rate = fault.cases ? Math.round((fault.success / fault.cases) * 100) : 0
+  ElMessageBox.alert(
+    `故障编码：${fault.code}\n故障现象：${fault.name}\n累计案例：${fault.cases} 例\n成功处置：${fault.success} 例\n处置成功率：${rate}%\n可能原因：${(fault.possibleCauses || []).join('、')}\n常用工具：${(fault.commonTools || []).join('、')}\n排查步骤：${(fault.steps || []).length} 步`,
+    `全部案例 · ${fault.name}`,
+    { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <style scoped lang="scss">

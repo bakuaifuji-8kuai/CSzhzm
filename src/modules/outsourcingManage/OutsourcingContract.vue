@@ -12,7 +12,7 @@
         <div class="zg-om-contract__copy">
           <h1 class="zg-om-contract__title">外包商合同绑定</h1>
           <p class="zg-om-contract__sub">
-            共 {{ allBindings.length }} 条绑定 ·
+            共 {{ ALL_BINDINGS.length }} 条绑定 ·
             覆盖 {{ distinctOutsourcers }} 家外包商 ·
             合同总额 ¥{{ totalAmount.toLocaleString() }}
           </p>

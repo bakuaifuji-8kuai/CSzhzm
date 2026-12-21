@@ -15,7 +15,7 @@
           <el-icon :size="22"><Setting /></el-icon>
         </div>
         <div class="zg-autodispatch__copy">
-          <h1 class="zg-autodispatch__title">自动派发规则</h1>
+          <h1 class="zg-autodispatch__title">告警自动派单</h1>
           <p class="zg-autodispatch__sub">
             告警智能派发中枢 · 在役 {{ activeRuleCount }} 条 ·
             停用 {{ inactiveRuleCount }} 条 · 覆盖层级 {{ levelCoverageCount }} 个

@@ -133,7 +133,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { Warning, Search, Download, TrendCharts } from "@element-plus/icons-vue"
 
 const viewMode = ref('month')
@@ -186,7 +186,13 @@ function progressColor(pct) {
 }
 function onExport() { ElMessage.success('告警汇总已导出') }
 const onQuery = () => ElMessage.success('告警汇总查询已应用')
-const onViewAlarmDetail = (row) => ElMessage.info(`功能开发中：查看「${row.month}」告警详情`)
+const onViewAlarmDetail = (row) => {
+  ElMessageBox.alert(
+    `统计月份：${row.month}\n告警总数：${row.alarmCount} 条\n已处理：${row.completed} 条\n处理完成率：${row.completedRate}%\n平均处理时长：${row.avgDuration} 小时\n返工率：${row.reworkRate.toFixed(1)}%\n关联照明设备数：${row.deviceCount} 台\n同比变化：${row.yoyChange >= 0 ? '↑' : '↓'}${Math.abs(row.yoyChange)}%`,
+    `${row.month} · 告警详情`,
+    { confirmButtonText: '关闭' }
+  )
+}
 </script>
 
 <style scoped lang="scss">

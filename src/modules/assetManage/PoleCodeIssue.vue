@@ -283,8 +283,27 @@ function onNewTask() { ElMessageBox.prompt('请输入生成任务名称', '新�
 function onDownloadPdf() { ElMessage.success('PDF 已生成，正在下载...') }
 
 /* ---- 按钮 stub ---- */
-function onCodeView(row) { ElMessage.info('功能开发中：查看 ' + row.batchNo) }
-function onCodePrint(row) { ElMessage.info('功能开发中：打印 ' + row.batchNo) }
+function onCodeView(row) {
+  ElMessageBox.alert(
+    `灯杆编号：${row.poleNo}\n安装地址：${row.address}\n生成状态：${row.issueStatus}\n生成时间：${row.issueTime}\n安装状态：${row.installStatus}\n安装时间：${row.installTime}\n所属批次：${row.batchNo}`,
+    `二维码信息 · ${row.poleNo}`,
+    { confirmButtonText: '知道了' }
+  )
+}
+function onCodePrint(row) {
+  if (row.issueStatus !== '已生成') { ElMessage.warning(`灯杆「${row.poleNo}」尚未生成二维码，无法打印`); return }
+  const text = `灯杆二维码标签\n灯杆编号：${row.poleNo}\n安装地址：${row.address}\n批次号：${row.batchNo}\n生成时间：${row.issueTime}\n`
+  const blob = new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = `灯杆二维码标签_${row.poleNo}.txt`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
+  ElMessage.success(`灯杆「${row.poleNo}」二维码标签已生成并下载`)
+}
 </script>
 
 <style scoped lang="scss">

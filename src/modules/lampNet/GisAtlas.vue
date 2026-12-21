@@ -12,7 +12,7 @@
           <el-icon :size="22"><MapLocation /></el-icon>
         </div>
         <div class="zg-gis__copy">
-          <h1 class="zg-gis__title">GIS图谱</h1>
+          <h1 class="zg-gis__title">GIS地图</h1>
           <p class="zg-gis__sub">
             灯网设施空间分布 · 在役 {{ activeMarkerCount }} 处 ·
             离线 {{ offlineMarkerCount }} 处 · 告警 {{ alarmMarkerCount }} 处

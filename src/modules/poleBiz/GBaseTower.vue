@@ -20,7 +20,7 @@
         </div>
       </div>
       <div class="zg-gb__cta">
-        <el-button type="primary" @click="Toast.info('新建租赁合同 · 建设中')">
+        <el-button type="primary" @click="onNewContract">
           <el-icon><Plus /></el-icon>新建合同
         </el-button>
       </div>
@@ -170,10 +170,10 @@
         </section>
 
         <div class="zg-gb__actions">
-          <el-button type="primary" size="large" @click="Toast.success('功能开发中：查看完整租赁合同')">
+          <el-button type="primary" size="large" @click="onViewContract">
             <el-icon><DocumentChecked /></el-icon>查看完整合同
           </el-button>
-          <el-button v-if="detailFocus.contractStatus === 'EXPIRED' || detailFocus.contractStatus === 'RENEW'" type="warning" size="large">
+          <el-button v-if="detailFocus.contractStatus === 'EXPIRED' || detailFocus.contractStatus === 'RENEW'" type="warning" size="large" @click="onRenewContract">
             发起续签
           </el-button>
         </div>
@@ -184,7 +184,7 @@
 
 <script setup>
 import { ref, computed, onMounted, reactive } from 'vue'
-import { ElMessage as Toast } from 'element-plus'
+import { ElMessage as Toast, ElMessageBox } from 'element-plus'
 import { Cpu, Plus, Search, Document } from '@element-plus/icons-vue'
 import { gBaseStations } from '@/data/mockData'
 
@@ -237,6 +237,52 @@ const loadHealthPct = computed(() => {
 })
 
 const openDetail = (t) => { detailFocus.value = t; detailVisible.value = true }
+
+const onViewContract = () => {
+  const c = detailFocus.value
+  if (!c) return
+  const statusText = { ACTIVE: '执行中', RENEW: '续租中', EXPIRED: '已到期' }[c.contractStatus]
+  ElMessageBox.alert(
+    `合同编号：${c.contractNo}\n基站编号：${c.id}\n挂装灯杆：${c.poleId}\n入驻运营商：${(c.operators || []).join('、')}\n租赁期限：${c.startDate} → ${c.endDate}\n月租金额：¥${c.monthlyRent.toLocaleString()} / 月\n最近缴费：${c.lastPayDate || '—'}\n合同状态：${statusText}`,
+    `租赁合同 · ${c.contractNo}`,
+    { confirmButtonText: '关闭' }
+  )
+}
+const onRenewContract = () => {
+  const c = detailFocus.value
+  if (!c) return
+  ElMessageBox.confirm(`确认对基站「${c.name}」（${c.contractNo}）发起续签？`, '发起续签', {
+    confirmButtonText: '确认发起', cancelButtonText: '取消', type: 'warning'
+  }).then(() => {
+    c.contractStatus = 'RENEW'
+    Toast.success(`基站「${c.name}」续签流程已发起`)
+  }).catch(() => {})
+}
+
+const onNewContract = () => {
+  ElMessageBox.prompt('请输入新建基站名称（如：五一大道 023 号杆 5G 站）', '新建租赁合同', {
+    confirmButtonText: '创建合同', cancelButtonText: '取消', inputPlaceholder: '请输入基站名称'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { Toast.warning('基站名称不能为空'); return }
+    const base = rawList.value[0] || {}
+    const seq = rawList.value.length + 1
+    rawList.value.push({
+      ...base,
+      id: `GB-NEW-${String(seq).padStart(3, '0')}`,
+      contractNo: `HT-5G-2026-${String(seq).padStart(3, '0')}`,
+      name,
+      contractStatus: 'ACTIVE',
+      startDate: '2026-12-01',
+      endDate: '2031-11-30',
+      monthlyRent: 3800,
+      operators: ['移动'],
+      lastPayDate: '2026-12-05',
+      geoLabel: base.geoLabel || '长沙市 · 待定位'
+    })
+    Toast.success(`租赁合同已创建：${name}（月租 ¥3,800，执行中）`)
+  }).catch(() => {})
+}
 
 onMounted(() => { init(); startTick() })
 </script>

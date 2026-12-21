@@ -13,7 +13,7 @@
           <el-icon :size="22"><Sunny /></el-icon>
         </div>
         <div class="zg-fixturelist__copy">
-          <h1 class="zg-fixturelist__title">光源台账</h1>
+          <h1 class="zg-fixturelist__title">灯具管理</h1>
           <p class="zg-fixturelist__sub">
             城市照明光源设备管理 · 在役 {{ activeFixtureCount }} 台 ·
             亮灯 {{ lampOnCount }} 台 · 离线 {{ offlineCount }} 台

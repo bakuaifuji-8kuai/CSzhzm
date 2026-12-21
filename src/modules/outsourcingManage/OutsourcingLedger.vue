@@ -451,7 +451,30 @@ function onGotoContract(row: OutsourceRow) {
 function onGotoTicket(row: OutsourceRow) {
   router.push({ path: '/opsTicket/outsourcing', query: { outsourceCode: row.code } })
 }
-const onAddVendor = () => ElMessage.success('功能开发中：新增外包商档案')
+const onAddVendor = () => {
+  ElMessageBox.prompt('请输入外包商名称', '新增外包商档案', {
+    inputPlaceholder: '如：长沙智光运维服务有限公司', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('外包商名称不能为空'); return }
+    return ElMessageBox.prompt('请输入联系人姓名', '新增外包商档案', {
+      inputPlaceholder: '如：张伟', confirmButtonText: '创建', cancelButtonText: '取消'
+    }).then(({ value: contactVal }) => {
+      const maxId = ALL_ROWS.value.reduce((m, r) => Math.max(m, r.id), 0)
+      const code = `OUT-2026-${String(maxId + 1).padStart(3, '0')}`
+      ALL_ROWS.value.unshift({
+        id: maxId + 1, code, name,
+        categoryKey: 'ops', categoryLabel: '运维外包', level: 'B',
+        certificate: '资质待补充', staffCount: 0, contractCount: 0, contractNos: [],
+        lastScore: 0, statusKey: 'active', statusLabel: '合作中',
+        supplierCode: '', ticketCount: 0,
+        contact: String(contactVal || '').trim() || '待补充', phone: '-'
+      })
+      pager.page = 1
+      ElMessage.success(`外包商「${name}」档案已创建（${code}）`)
+    })
+  }).catch(() => {})
+}
 </script>
 
 <style scoped lang="scss">

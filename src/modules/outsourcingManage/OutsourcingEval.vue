@@ -158,7 +158,7 @@
  */
 import { ref, reactive, computed, h } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   DataAnalysis, Calendar, Download, EditPen, Check, Setting
 } from "@element-plus/icons-vue"
@@ -250,7 +250,7 @@ function calcScore(dims: Record<string, number>) {
   return Math.round(total)
 }
 
-const MOCK_EVAL: Omit<EvalRow, 'score' | 'grade'>[] = [
+const MOCK_EVAL = ref<Omit<EvalRow, 'score' | 'grade'>[]>([
   {
     id: 1, code: 'OUT-2026-001', name: '长沙光服运维服务有限公司',
     dims: { responseTime: 94, completion: 92, rework: 90, ownerReview: 93, safety: 95 },
@@ -282,11 +282,11 @@ const MOCK_EVAL: Omit<EvalRow, 'score' | 'grade'>[] = [
     dims: { responseTime: 82, completion: 84, rework: 86, ownerReview: 80, safety: 88 },
     consecutiveC: 0, ticketCount: 35, trend: [78, 79, 80, 81, 82, 82]
   }
-]
+])
 
 // 因为权重是响应式的，用 computed 计算 score 和 grade
 const evalRows = computed<EvalRow[]>(() =>
-  MOCK_EVAL.map(row => {
+  MOCK_EVAL.value.map(row => {
     const score = calcScore(row.dims)
     return { ...row, score, grade: calcGrade(score) }
   })
@@ -412,7 +412,36 @@ function onRowClick(row: EvalRow) {
 function onGotoTicket(row: EvalRow) {
   router.push({ path: '/opsTicket/outsourcing', query: { outsourceCode: row.code } })
 }
-const onInputEval = () => ElMessage.success('功能开发中：录入外包商考核')
+const onInputEval = () => {
+  ElMessageBox.prompt('请输入外包商名称', '录入外包商考核', {
+    inputPlaceholder: '如：长沙光服运维服务有限公司', confirmButtonText: '下一步', cancelButtonText: '取消'
+  }).then(({ value }) => {
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('外包商名称不能为空'); return }
+    return ElMessageBox.prompt('请输入综合得分（0-100），将据此生成各维度考核分值', '录入外包商考核', {
+      inputValue: '85', confirmButtonText: '保存', cancelButtonText: '取消'
+    }).then(({ value: scoreVal }) => {
+      const score = Number(scoreVal)
+      if (!Number.isFinite(score) || score < 0 || score > 100) { ElMessage.warning('综合得分须为 0-100 的数字'); return }
+      const dims: Record<string, number> = {}
+      dimensions.forEach(d => { dims[d.key] = Math.max(0, Math.min(100, score + (Math.random() > 0.5 ? 2 : -2))) })
+      const existing = MOCK_EVAL.value.find(r => r.name === name)
+      if (existing) {
+        existing.dims = dims
+        existing.trend = [...existing.trend.slice(1), score]
+        ElMessage.success(`已更新「${name}」本期考核成绩`)
+      } else {
+        const maxId = MOCK_EVAL.value.reduce((m, r) => Math.max(m, r.id), 0)
+        const code = `OUT-2026-${String(maxId + 1).padStart(3, '0')}`
+        MOCK_EVAL.value.unshift({
+          id: maxId + 1, code, name, dims, consecutiveC: 0, ticketCount: 0,
+          trend: [score, score, score, score, score, score]
+        })
+        ElMessage.success(`已录入「${name}」（${code}）考核成绩`)
+      }
+    })
+  }).catch(() => {})
+}
 </script>
 
 <style scoped lang="scss">

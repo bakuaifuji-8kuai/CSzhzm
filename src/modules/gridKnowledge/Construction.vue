@@ -350,14 +350,26 @@ function riskTagType(r) {
   return 'info'
 }
 
-// TODO: 新增工艺弹窗待开发，当前先用 prompt 收集基础信息
+// 新增工艺：收集名称后写入工艺库
 function onAddProcess() {
   ElMessageBox.prompt('请输入工艺名称', '新增施工工艺', {
     inputPlaceholder: '如：电缆直埋敷设',
     confirmButtonText: '保存',
     cancelButtonText: '取消'
   }).then(({ value }) => {
-    ElMessage.success(`工艺「${value}」已创建，详情编辑功能开发中`)
+    const name = String(value || '').trim()
+    if (!name) { ElMessage.warning('工艺名称不能为空'); return }
+    const maxId = processes.value.reduce((m, p) => Math.max(m, p.id), 0)
+    processes.value.push({
+      id: maxId + 1, name, icon: 'Tools', version: 'v1.0', risk: '中',
+      scene: '新增施工工艺（待补充典型场景）',
+      color: 'linear-gradient(135deg,#6366f1,#8b5cf6)',
+      applications: ['新增工艺'],
+      steps: [{ title: '工艺步骤待补充', desc: '请在工艺详情中完善施工步骤、风险提示与验收标准。' }],
+      warnings: ['施工前须落实停电、验电、挂牌上锁等安全措施'],
+      acceptance: ['验收标准待补充']
+    })
+    ElMessage.success(`工艺「${name}」已创建并加入工艺库`)
   }).catch(() => {})
 }
 function onExportPdf() { ElMessage.success('施工工艺 PDF 版本已导出') }
