@@ -380,17 +380,344 @@ export default {
       })
     ], 'Lightning'),
 
-    // ───────────────────────── 设备管理 ─────────────────────────
+    // ───────────────────────── 设备管理（参考系统 设备管理 9 页 GenericPage 对齐复刻） ─────────────────────────
     group('设备管理', [
-      legacyLeaf('灯杆管理', '/control/devices/poles', 'terminalAtlas/PoleCatalog.vue'),
-      legacyLeaf('灯控管理', '/control/devices/controllers', 'terminalAtlas/LampControl.vue'),
-      legacyLeaf('灯具管理', '/control/devices/fixtures', 'terminalAtlas/FixtureList.vue'),
-      legacyLeaf('录像机', '/control/devices/recorders', 'terminalAtlas/Recorder.vue'),
-      legacyLeaf('摄像头', '/control/devices/cameras', 'terminalAtlas/Camera.vue'),
-      legacyLeaf('环境传感器', '/control/devices/env', 'terminalAtlas/EnvProbe.vue'),
-      legacyLeaf('光照度传感器', '/control/devices/luminance', 'terminalAtlas/LuminanceProbe.vue'),
-      legacyLeaf('水浸传感器', '/control/devices/water', 'terminalAtlas/WaterProbe.vue'),
-      legacyLeaf('烟雾传感器', '/control/devices/smoke', 'terminalAtlas/SmokeProbe.vue')
+      leaf('灯杆管理', '/control/devices/poles', {
+        title: '灯杆管理',
+        desc: '按层级维护灯杆设备档案与挂载设备（参考系统 设备管理 / 灯杆管理 复刻）',
+        icon: 'Flag',
+        toolbar: ['新增', '批量导入', '批量导出', '删除'],
+        headerActions: ['地图'],
+        filters: [filter('kw', '名称查询', 'input', null, { placeholder: '请输入名称进行查询' })],
+        columns: [
+          col('idx', 'No', { width: 56, seq: true }),
+          col('poleName', '灯杆名称', { width: 160, sortable: true }),
+          col('poleCode', '灯杆编号', { width: 120, sortable: true }),
+          col('spec', '规格(米)', { width: 80 }),
+          col('mountCount', '挂载设备数', { width: 110 })
+        ],
+        actions: ['修改', '删除'],
+        form: [
+          field('poleName', '灯杆名称', 'input', true),
+          field('poleCode', '灯杆编号', 'input', true),
+          field('spec', '灯杆规格(米)', 'number'),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS),
+          field('lng', '灯杆经度', 'input', true),
+          field('lat', '灯杆纬度', 'input', true),
+          field('installDate', '安装日期', 'input'),
+          field('location', '安装位置', 'textarea')
+        ],
+        rows: [
+          { poleName: '美人广场新1', poleCode: '美人广场新1', spec: 11, mountCount: 0 },
+          { poleName: '灯具展示06', poleCode: 'ZS06', spec: 3, mountCount: 3 },
+          { poleName: '灯具展示05', poleCode: 'ZS05', spec: 3, mountCount: 4 },
+          { poleName: '灯具展示04', poleCode: 'ZS04', spec: 3, mountCount: 4 },
+          { poleName: '灯具展示03', poleCode: 'ZS03', spec: 3, mountCount: 2 },
+          { poleName: '灯具展示02', poleCode: 'ZS02', spec: 3, mountCount: 2 },
+          { poleName: '光亚展灯杆', poleCode: 'GY-01', spec: 12, mountCount: 5 },
+          { poleName: '1号楼-极简07', poleCode: 'J07', spec: 8, mountCount: 3 },
+          { poleName: '长沙路灯测试', poleCode: 'CS-001', spec: 10, mountCount: 4 }
+        ]
+      }),
+      leaf('灯控管理', '/control/devices/controllers', {
+        title: '灯控管理',
+        desc: '灯控器台账、回路与调光参数（参考系统 设备管理 / 灯控管理 复刻）',
+        icon: 'Cpu',
+        toolbar: ['新增', '批量导入', '批量导出', '删除', act('更多操作', { children: ['设置', '调试', '转移', '同步经纬度', '数据转发'] })],
+        filters: [
+          filter('product', '所属产品', 'select', ['电信CAT1', 'G420A路灯网关-Pro', 'G290C路灯集控', 'O605S路灯集控']),
+          NET_FILTER,
+          filter('kw', 'IMEI号或名称', 'input', null, { placeholder: '请输入IMEI号或名称' })
+        ],
+        columns: [
+          col('idx', 'No', { width: 56, seq: true }),
+          col('product', '所属产品', { width: 150 }),
+          col('imei', 'IMEI号', { width: 160 }),
+          col('ctrlName', '灯控名称', { width: 150 }),
+          col('loopCount', '回路数量', { width: 90 }),
+          col('poleName', '灯杆名称', { width: 140 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true, sortable: true })
+        ],
+        actions: ['修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['电信CAT1', 'G420A路灯网关-Pro', 'G290C路灯集控', 'O605S路灯集控']),
+          field('imei', 'IMEI号', 'input', true),
+          field('ctrlName', '灯控名称', 'input', true),
+          field('line', '绑定线路', 'select', false, ['无', '主回路', '备用回路']),
+          field('poleName', '所属灯杆', 'select', true, ['美人广场新1', '灯具展示06', '光亚展灯杆', '1号楼-极简07', '长沙路灯测试']),
+          field('loopCount', '回路数', 'select', true, ['1', '2', '4', '6', '8', '12']),
+          field('dimmerType', '调光类型', 'select', false, ['正向', '逆向'])
+        ],
+        rows: [
+          { product: '电信CAT1', imei: '867530912345001', ctrlName: '灯具展示03', loopCount: 1, poleName: '灯具展示03', net: '在线', lastOnline: '2026-04-28 17:54:42' },
+          { product: '电信CAT1', imei: '867530912345002', ctrlName: '灯具展示04', loopCount: 1, poleName: '灯具展示04', net: '在线', lastOnline: '2026-04-28 17:50:00' },
+          { product: '电信CAT1', imei: '867530912345003', ctrlName: '灯具展示05', loopCount: 1, poleName: '灯具展示05', net: '离线', lastOnline: '2025-11-05 08:12:00' },
+          { product: 'G420A路灯网关-Pro', imei: '867530912345010', ctrlName: '测试128M', loopCount: 12, poleName: '光亚展灯杆', net: '离线', lastOnline: '2025-06-18 19:12:00' },
+          { product: 'G290C路灯集控', imei: '867530912345011', ctrlName: '园区290', loopCount: 8, poleName: '1号楼-极简07', net: '在线', lastOnline: '2026-04-28 17:53:34' },
+          { product: 'O605S路灯集控', imei: '867530912345012', ctrlName: '展厅集控', loopCount: 6, poleName: '长沙路灯测试', net: '在线', lastOnline: '2026-04-28 17:53:35' }
+        ]
+      }),
+      leaf('灯具管理', '/control/devices/fixtures', {
+        title: '灯具管理',
+        desc: '灯具设备台账与批量开关调光（参考系统 设备管理 / 灯具管理 复刻）',
+        icon: 'Sunny',
+        toolbar: ['开灯', '关灯', '调光', act('更多操作', { children: ['自检', '状态设置', '批量导出'] })],
+        filters: [
+          filter('product', '所属产品', 'select', ['电信CAT1', 'O605S路灯集控']),
+          filter('lampStatus', '灯具状态', 'select', ['开', '关']),
+          NET_FILTER,
+          filter('availStatus', '可用状态', 'select', ['启用', '停用']),
+          filter('kw', 'IMEI号或名称', 'input', null, { placeholder: '请输入IMEI号或名称' })
+        ],
+        columns: [
+          col('idx', 'No', { width: 56, seq: true }),
+          col('product', '所属产品', { width: 120 }),
+          col('imei', 'IMEI号', { width: 140, sortable: true }),
+          col('lampName', '灯具名称', { width: 140, sortable: true }),
+          col('power', '功率(W)', { width: 90 }),
+          col('voltage', '电压(V)', { width: 90 }),
+          col('current', '电流(mA)', { width: 100 }),
+          col('lampStatus', '灯具状态', { width: 86 }),
+          col('brightness', '亮度(%)', { width: 86 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 158, time: true, sortable: true }),
+          col('policy', '当前策略', { width: 160 }),
+          col('switchLog', '开关灯记录', { width: 100 }),
+          col('availStatus', '可用状态', { width: 86 })
+        ],
+        actions: ['详情', act('更多', { children: ['参数设置'] })],
+        rows: [
+          { product: '电信CAT1', imei: '867530900001', lampName: '光亚展灯具', power: 0, voltage: 231.3, current: 0, lampStatus: '关', brightness: '-', net: '在线', lastOnline: '2026-04-28 17:57:42', policy: '光明园区照明管理（勿删）', switchLog: '查看', availStatus: '启用' },
+          { product: '电信CAT1', imei: '867530900002', lampName: '1号楼-极简07', power: 0, voltage: 231.3, current: 0, lampStatus: '关', brightness: '-', net: '在线', lastOnline: '2026-04-28 17:54:54', policy: '光明园区照明管理（勿删）', switchLog: '查看', availStatus: '启用' },
+          { product: '电信CAT1', imei: '867530900003', lampName: '宿舍楼02', power: 48, voltage: 0, current: 222, lampStatus: '关', brightness: '-', net: '离线', lastOnline: '2026-04-28 04:53:41', policy: '光明园区照明管理（勿删）', switchLog: '查看', availStatus: '启用' },
+          { product: '电信CAT1', imei: '867530900004', lampName: '3号楼-极简13', power: 24, voltage: 233.1, current: 127, lampStatus: '关', brightness: '-', net: '离线', lastOnline: '2026-04-28 04:53:41', policy: '光明园区照明管理（勿删）', switchLog: '查看', availStatus: '启用' }
+        ]
+      }),
+      leaf('录像机', '/control/devices/recorders', {
+        title: '录像机',
+        desc: 'NVR 录像设备台账（参考系统 设备管理 / 录像机 复刻，当前无示例数据）',
+        icon: 'VideoCamera',
+        toolbar: ['新增', '删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['海康威视', '大华']),
+          filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号查询' }),
+          NET_FILTER
+        ],
+        columns: [
+          col('idx', 'No', { width: 56, seq: true }),
+          col('product', '所属产品', { width: 140 }),
+          col('devCode', '设备编号', { width: 150, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('poleName', '所属灯杆', { width: 140 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['海康威视', '大华']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('model', '设备型号', 'input'),
+          field('ip', 'IP地址', 'input', true),
+          field('port', '端口号', 'input', true),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS),
+          field('poleName', '所属灯杆', 'select', false, ['展厅隧道灯', '光亚展灯杆']),
+          field('channelCount', '通道数', 'select', true, ['4', '8', '16', '32']),
+          field('username', '用户名', 'input', true),
+          field('password', '密码', 'input', true),
+          field('lng', '设备经度', 'input'),
+          field('lat', '设备纬度', 'input')
+        ],
+        rows: []
+      }),
+      leaf('摄像头', '/control/devices/cameras', {
+        title: '摄像头',
+        desc: '枪机/球机摄像头台账（参考系统 设备管理 / 摄像头 复刻）',
+        icon: 'Aim',
+        toolbar: ['新增', '删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['海康枪机摄像头', '海康球机摄像头']),
+          filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号查询' }),
+          NET_FILTER
+        ],
+        columns: [
+          col('idx', 'No', { width: 56, seq: true }),
+          col('product', '所属产品', { width: 140 }),
+          col('devCode', '设备编号', { width: 180, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('devType', '设备类型', { width: 90 }),
+          col('poleName', '所属灯杆', { width: 140 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['海康枪机摄像头', '海康球机摄像头']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('model', '设备型号', 'input'),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS),
+          field('cameraType', '摄像头类型', 'select', true, ['枪机', '球机', '半球']),
+          field('poleName', '所属灯杆', 'select', false, ['展厅隧道灯', '光亚展灯杆']),
+          field('ip', 'IP地址', 'input'),
+          field('port', '端口号', 'input'),
+          field('lng', '设备经度', 'input'),
+          field('lat', '设备纬度', 'input')
+        ],
+        rows: [
+          { product: '海康枪机摄像头', devCode: 'd31c52e77ed045db87…', devName: '特种照明', devType: '枪机', poleName: '展厅隧道灯', net: '离线', lastOnline: '2026-01-10 19:10:00' },
+          { product: '海康枪机摄像头', devCode: '66c0443f92f94d0ebce4…', devName: '展厅入口', devType: '枪机', poleName: '展厅隧道灯', net: '离线', lastOnline: '2026-01-10 19:10:00' },
+          { product: '海康枪机摄像头', devCode: 'df56e1193c464153bf1…', devName: '路灯全景', devType: '枪机', poleName: '展厅隧道灯', net: '在线', lastOnline: '2026-04-28 17:50:00' },
+          { product: '海康枪机摄像头', devCode: '5dfe7819888140f9b7d…', devName: '路灯大屏', devType: '枪机', poleName: '展厅隧道灯', net: '在线', lastOnline: '2026-04-28 17:50:00' },
+          { product: '海康枪机摄像头', devCode: '2572900662644fe7b0d…', devName: '隧道直筒摄像头', devType: '枪机', poleName: '展厅隧道灯', net: '在线', lastOnline: '2026-04-28 17:50:00' },
+          { product: '海康枪机摄像头', devCode: 'a41b5ab812454bc69f3…', devName: '意科来展厅', devType: '枪机', poleName: '展厅隧道灯', net: '在线', lastOnline: '2026-04-28 17:50:00' }
+        ]
+      }),
+      leaf('环境传感器', '/control/devices/env', {
+        title: '环境传感器',
+        desc: '温湿度等环境传感器台账（参考系统 设备管理 / 环境传感器 复刻）',
+        icon: 'Cloud',
+        toolbar: ['新增', '删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['环境传感器']),
+          filter('kw', '设备名称', 'input', null, { placeholder: '请输入设备名称查询' }),
+          filter('conn', '连接方式', 'select', ['网关透传']),
+          NET_FILTER
+        ],
+        columns: [
+          col('idx', 'No', { width: 56, seq: true }),
+          col('product', '所属产品', { width: 120 }),
+          col('conn', '连接方式', { width: 110 }),
+          col('devCode', '设备编号', { width: 160, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('poleName', '所属灯杆', { width: 140 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['历史数据', '修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['环境传感器']),
+          field('conn', '连接方式', 'select', true, ['网关透传']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('rs485Addr', 'RS485地址', 'input', true),
+          field('poleName', '所属灯杆', 'select', false, ['光亚展灯杆', '长沙路灯测试']),
+          field('remark', '备注说明', 'textarea')
+        ],
+        rows: [
+          { product: '环境传感器', conn: '网关透传', devCode: '00-14-97-4B-A1-46', devName: '温湿度', poleName: '-', net: '离线', lastOnline: '2024-04-22 10:26:58' }
+        ]
+      }),
+      leaf('光照度传感器', '/control/devices/luminance', {
+        title: '光照度传感器',
+        desc: '光照度传感器台账（参考系统 设备管理 / 光照度传感器 复刻）',
+        icon: 'Sunny',
+        toolbar: ['新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['山东仁科光照', '环境传感器']),
+          filter('kw', '设备名称', 'input', null, { placeholder: '请输入设备名称查询' }),
+          filter('conn', '连接方式', 'select', ['网关透传']),
+          NET_FILTER
+        ],
+        columns: [
+          col('idx', 'No', { width: 56, seq: true }),
+          col('product', '所属产品', { width: 130 }),
+          col('conn', '连接方式', { width: 110 }),
+          col('devCode', '设备编号', { width: 160, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('luxNow', '当前光照度值', { width: 120 }),
+          col('luxThreshold', '光照度阈值', { width: 110 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['运行状态', act('更多', { children: ['历史数据', '修改', '详情', '删除'] })],
+        form: [
+          field('product', '所属产品', 'select', true, ['山东仁科光照', '环境传感器']),
+          field('conn', '连接方式', 'select', true, ['网关透传']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('rs485Addr', 'RS485地址', 'input', true),
+          field('poleName', '所属灯杆', 'select', false, ['光亚展灯杆', '长沙路灯测试']),
+          field('remark', '备注说明', 'textarea')
+        ],
+        rows: [
+          { product: '山东仁科光照', conn: '网关透传', devCode: '00-14-97-3B-68-20', devName: '展厅光照', luxNow: '0lx', luxThreshold: '-', net: '离线', lastOnline: '2026-04-28 01:00:00' },
+          { product: '环境传感器', conn: '网关透传', devCode: '00-14-97-4B-A1-46', devName: '温湿度', luxNow: '-', luxThreshold: '-', net: '离线', lastOnline: '2024-04-22 10:26:58' }
+        ]
+      }),
+      leaf('水浸传感器', '/control/devices/water', {
+        title: '水浸传感器',
+        desc: '水浸传感器台账（参考系统 设备管理 / 水浸传感器 复刻）',
+        icon: 'WaterDrop',
+        toolbar: ['阈值设置', '新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['水浸传感器']),
+          filter('kw', '设备名称', 'input', null, { placeholder: '请输入设备名称查询' }),
+          filter('conn', '连接方式', 'select', ['网关透传']),
+          NET_FILTER
+        ],
+        columns: [
+          col('idx', 'No', { width: 56, seq: true }),
+          col('product', '所属产品', { width: 120 }),
+          col('conn', '连接方式', { width: 110 }),
+          col('devCode', '设备编号', { width: 160, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('runStatus', '运行状态', { width: 90 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['水浸传感器']),
+          field('conn', '连接方式', 'select', true, ['网关透传']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('rs485Addr', 'RS485地址', 'input', true),
+          field('sensitivity', '灵敏度', 'number', true),
+          field('alarmDelay', '报警延时(s)', 'number', true),
+          field('poleName', '所属灯杆', 'select', false, ['光亚展灯杆', '长沙路灯测试']),
+          field('remark', '备注说明', 'textarea')
+        ],
+        rows: [
+          { product: '水浸传感器', conn: '网关透传', devCode: '00-14-97-4B-A1-46', devName: '水浸', runStatus: '-', net: '离线', lastOnline: '2024-04-22 10:26:58' }
+        ]
+      }),
+      leaf('烟雾传感器', '/control/devices/smoke', {
+        title: '烟雾传感器',
+        desc: '烟雾传感器台账（参考系统 设备管理 / 烟雾传感器 复刻）',
+        icon: 'Warning',
+        toolbar: ['新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['烟雾传感器']),
+          filter('kw', '设备名称', 'input', null, { placeholder: '请输入设备名称查询' }),
+          filter('conn', '连接方式', 'select', ['网关透传']),
+          NET_FILTER
+        ],
+        columns: [
+          col('idx', 'No', { width: 56, seq: true }),
+          col('product', '所属产品', { width: 120 }),
+          col('conn', '连接方式', { width: 110 }),
+          col('devCode', '设备编号', { width: 160, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('runStatus', '运行状态', { width: 90 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['烟雾传感器']),
+          field('conn', '连接方式', 'select', true, ['网关透传']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('rs485Addr', 'RS485地址', 'input', true),
+          field('poleName', '所属灯杆', 'select', false, ['光亚展灯杆', '长沙路灯测试']),
+          field('remark', '备注说明', 'textarea')
+        ],
+        rows: [
+          { product: '烟雾传感器', conn: '网关透传', devCode: '00-14-97-4B-A1-46', devName: '烟雾传感器', runStatus: '-', net: '离线', lastOnline: '2024-04-22 10:26:58' }
+        ]
+      })
     ], 'Histogram'),
 
     // ───────────────────────── 智能场景 ─────────────────────────
