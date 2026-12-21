@@ -4,6 +4,7 @@
  * 其余为《长沙市功能照明控制系统设计方案261217》新增功能页面。
  */
 import { col, filter, field, stat, chart, act, leaf, legacyLeaf, group, LEVEL_OPTIONS } from './helpers.js'
+import { atmospherePolicyRows, atmosphereGroups, atmospherePrograms } from '@/shared/stores/atmosphereStore.js'
 
 const LEVEL_FILTER = filter('level', '所属层级', 'select', LEVEL_OPTIONS, { placeholder: '请选择所属层级' })
 const NET_FILTER = filter('net', '网络状态', 'select', ['在线', '离线'], { placeholder: '请选择网络状态' })
@@ -53,60 +54,9 @@ export default {
       legacyLeaf('GIS地图', '/control/lighting/gis', 'lampNet/GisAtlas.vue'),
       legacyLeaf('照明策略', '/control/lighting/strategy', 'lampNet/LightingStrategyPro.vue'),
       legacyLeaf('策略管理', '/control/lighting/policy-manage', 'lampNet/StrategyManagePro.vue'),
-      leaf('历史下发策略', '/control/lighting/policy-history', {
-        title: '历史下发策略',
-        desc: '策略下发历史记录追溯（参考系统 智慧照明 / 历史下发策略 复刻）',
-        icon: 'Clock',
-        headerActions: ['刷新'],
-        filters: [filter('kw', '策略名称', 'input', null, { placeholder: '请输入策略名称' })],
-        columns: [
-          col('sentAt', '下发时间', { width: 160, time: true }),
-          col('operator', '下发人员', { width: 120 }),
-          col('policyName', '策略名称', { pool: 'policies' }),
-          col('lampCount', '关联灯具数', { width: 100 })
-        ],
-        actions: ['详情'],
-        seed: { count: 12, overrides: { operator: ['test08', 'Wanghaijun', 'admin', 'tanrongfu'] } }
-      }),
-      leaf('灯具管理', '/control/lighting/fixtures', {
-        title: '灯具管理',
-        desc: '灯具运行台账、开关灯记录与调光控制（参考系统 智慧照明 / 灯具管理 复刻）',
-        icon: 'ReadingLamp',
-        toolbar: ['开灯', '关灯', '调光', act('更多操作', { children: ['自检', '状态设置', '批量导出'] })],
-        filters: [
-          filter('product', '所属产品', 'select', ['电信CAT1', 'EXC-CAT1', 'PLC灯控']),
-          filter('lampStatus', '灯具状态', 'select', ['开', '关']),
-          NET_FILTER,
-          filter('usable', '可用状态', 'select', ['启用', '不启用']),
-          filter('kw', 'IMEI号或名称', 'input', null, { placeholder: '请输入IMEI号或名称' })
-        ],
-        columns: [
-          col('product', '所属产品', { width: 100 }),
-          col('imei', 'IMEI号', { width: 140 }),
-          col('lampName', '灯具名称', { pool: 'lamps' }),
-          col('power', '功率(W)', { width: 80 }),
-          col('voltage', '电压(V)', { width: 80 }),
-          col('current', '电流(mA)', { width: 86 }),
-          col('lampStatus', '灯具状态', { width: 80 }),
-          col('brightness', '亮度(%)', { width: 76 }),
-          col('net', '网络状态', { width: 80 }),
-          col('lastOnline', '最后在线时间', { width: 158, time: true }),
-          col('policy', '当前策略', { pool: 'policies', width: 150 }),
-          col('switchLog', '开关灯记录', { width: 96 }),
-          col('usable', '可用状态', { width: 86 })
-        ],
-        actions: ['详情', act('更多', { children: ['开关灯记录', '修改', '删除'] })],
-        pageSize: 8,
-        form: [
-          field('product', '所属产品', 'select', true, ['电信CAT1', 'EXC-CAT1', 'PLC灯控']),
-          field('imei', 'IMEI号', 'input', true),
-          field('lampName', '灯具名称', 'input', true),
-          field('power', '功率(W)', 'number'),
-          field('usable', '可用状态', 'select', false, ['启用', '不启用']),
-          field('remark', '备注', 'textarea')
-        ]
-      }),
-      legacyLeaf('分组管理', '/control/lighting/groups', 'lampNet/ClusterTopology.vue')
+      legacyLeaf('历史下发策略', '/control/lighting/policy-history', 'lampNet/PolicyHistoryPro.vue'),
+      legacyLeaf('灯具管理', '/control/lighting/fixtures', 'lampNet/FixtureManagePro.vue'),
+      legacyLeaf('分组管理', '/control/lighting/groups', 'lampNet/GroupManagePro.vue')
     ], 'Sunny'),
 
     // ───────────────────────── 供电管理 ─────────────────────────
@@ -383,6 +333,336 @@ export default {
       legacyLeaf('快捷操作', '/control/scene/quick', 'scenarioOrch/QuickOperation.vue'),
       legacyLeaf('场景联动', '/control/scene/linkage', 'scenarioOrch/SceneLinkage.vue')
     ], 'Operation'),
+
+    // ───────────────────────── 氛围灯（参考系统 更多 / 氛围灯 复刻 8 页） ─────────────────────────
+    group('氛围灯', [
+      legacyLeaf('灯具管理', '/control/atmosphere/lamps', 'atmosphereLamp/LampList.vue'),
+      leaf('本地效果', '/control/atmosphere/effects', {
+        title: '本地效果',
+        desc: '氛围灯本地效果模板管理，支持新增、修改、下发与启停（参考系统 氛围灯 / 本地效果 复刻）',
+        icon: 'MagicStick',
+        toolbar: ['新增', '删除'],
+        filters: [
+          filter('effectType', '效果类型', 'select', ['常亮', '呼吸', '流水', '渐变', '追逐', '闪烁']),
+          filter('kw', '效果名称', 'input', null, { placeholder: '请输入效果名称查询' })
+        ],
+        columns: [
+          col('effectName', '效果名称', { width: 160 }),
+          col('effectType', '效果类型', { width: 110 }),
+          col('color', '颜色', { width: 100 }),
+          col('brightness', '亮度(%)', { width: 90 }),
+          col('speed', '速度', { width: 80 }),
+          col('status', '状态', { width: 90 })
+        ],
+        actions: ['下发', '修改', '详情', '删除'],
+        rows: [
+          { effectName: '红色常亮', effectType: '常亮', color: '红色', brightness: 100, speed: 1, status: '启用' },
+          { effectName: '绿色呼吸', effectType: '呼吸', color: '绿色', brightness: 80, speed: 3, status: '启用' },
+          { effectName: '蓝色流水', effectType: '流水', color: '蓝色', brightness: 70, speed: 5, status: '启用' },
+          { effectName: '暖白渐变', effectType: '渐变', color: '暖白', brightness: 60, speed: 2, status: '启用' },
+          { effectName: '七彩追逐', effectType: '追逐', color: '七彩', brightness: 90, speed: 6, status: '停用' }
+        ],
+        form: [
+          field('effectName', '效果名称', 'input', true),
+          field('effectType', '效果类型', 'select', true, ['常亮', '呼吸', '流水', '渐变', '追逐', '闪烁']),
+          field('color', '颜色', 'select', true, ['红色', '绿色', '蓝色', '暖白', '七彩']),
+          field('brightness', '亮度(%)', 'number', true, null, { min: 0, max: 100 }),
+          field('speed', '速度', 'number', false, null, { min: 1, max: 10 })
+        ]
+      }),
+      leaf('氛围灯策略', '/control/atmosphere/control', {
+        title: '氛围灯策略',
+        desc: '按灯具选择氛围灯节目与亮度并下发控制（参考系统 氛围灯 / 氛围灯策略 复刻）',
+        icon: 'Sunny',
+        headerActions: ['批量下发', '刷新'],
+        filters: [
+          filter('net', '网络状态', 'select', ['在线', '离线']),
+          filter('kw', 'IMEI号或名称', 'input', null, { placeholder: '请输入IMEI号或名称' })
+        ],
+        columns: [
+          col('imei', 'IMEI号', { width: 154 }),
+          col('lampName', '灯具名称', { width: 150 }),
+          col('product', '所属产品', { width: 100 }),
+          col('policy', '当前节目', { width: 140 }),
+          col('brightness', '亮度(%)', { width: 90 }),
+          col('net', '网络状态', { width: 90 }),
+          col('lastOnline', '最后在线时间', { width: 164 })
+        ],
+        actions: ['下发节目', '修改', '详情'],
+        policyOptions: ['彩虹渐变', '金玉满堂', '呼吸蓝', '暖白常亮', '星光闪烁', '流光紫'],
+        rows: [
+          { imei: '864900066792850', lampName: '展厅灯带-01', product: 'EXC-CAT1', policy: '展厅彩虹渐变', brightness: 80, net: '在线', lastOnline: '2026-05-28 19:12:30' },
+          { imei: '864900066792851', lampName: '展厅灯带-02', product: 'EXC-CAT1', policy: '展厅彩虹渐变', brightness: 80, net: '在线', lastOnline: '2026-05-28 19:12:28' },
+          { imei: '864900066792852', lampName: '大门洗墙灯-01', product: 'EXC-CAT1', policy: '大门金玉满堂', brightness: 100, net: '在线', lastOnline: '2026-05-28 19:12:26' },
+          { imei: '863123069031301', lampName: '河道轮廓灯-01', product: 'PLC灯控', policy: '河道呼吸蓝', brightness: 70, net: '在线', lastOnline: '2026-05-28 19:10:02' },
+          { imei: '863123069031302', lampName: '河道轮廓灯-02', product: 'PLC灯控', policy: '河道呼吸蓝', brightness: 70, net: '离线', lastOnline: '2026-05-27 22:04:18' },
+          { imei: '863123069146101', lampName: '1栋立面灯-01', product: '电信CAT1', policy: '立面暖白', brightness: 60, net: '在线', lastOnline: '2026-05-28 19:12:30' },
+          { imei: '864900066792860', lampName: '广场地埋灯-01', product: 'EXC-CAT1', policy: '广场流光紫', brightness: 90, net: '在线', lastOnline: '2026-05-28 19:12:20' }
+        ]
+      }),
+      leaf('策略管理', '/control/atmosphere/policy-manage', {
+        title: '策略管理',
+        desc: '氛围灯策略维护：策略名称、策略类型、执行日期与关联设备（参考系统 氛围灯 / 策略管理 复刻）',
+        icon: 'SetUp',
+        toolbar: ['新增', '删除'],
+        filters: [
+          filter('kw', '策略名称', 'input', null, { placeholder: '请输入策略名称' }),
+          filter('policyType', '策略类型', 'select', ['常规', '定时', '联动'])
+        ],
+        columns: [
+          col('policyName', '策略名称', { minWidth: 180 }),
+          col('policyType', '策略类型', { width: 100 }),
+          col('programName', '关联节目', { width: 130 }),
+          col('startDate', '开始日期', { width: 120 }),
+          col('endDate', '结束日期', { width: 120 }),
+          col('deviceCount', '关联设备数', { width: 100 })
+        ],
+        actions: ['修改', '详情', '删除'],
+        form: [
+          field('policyName', '策略名称', 'input', true),
+          field('policyType', '策略类型', 'select', true, ['常规', '定时', '联动']),
+          field('programName', '关联节目', 'select', true, ['彩虹渐变', '金玉满堂', '呼吸蓝', '暖白常亮', '星光闪烁', '流光紫']),
+          field('startDate', '开始日期', 'date', true),
+          field('endDate', '结束日期', 'date', true),
+          field('deviceCount', '关联设备数', 'number')
+        ],
+        rows: atmospherePolicyRows
+      }),
+      leaf('历史下发策略', '/control/atmosphere/policy-history', {
+        title: '历史下发策略',
+        desc: '氛围灯策略下发历史记录（参考系统 氛围灯 / 历史下发策略 复刻）',
+        icon: 'Clock',
+        headerActions: ['刷新'],
+        filters: [filter('kw', '策略名称', 'input', null, { placeholder: '请输入策略名称' })],
+        columns: [
+          col('sentAt', '下发时间', { width: 170 }),
+          col('operator', '下发人员', { width: 120 }),
+          col('policyName', '策略名称', { minWidth: 180 }),
+          col('lampCount', '关联灯具数', { width: 110 })
+        ],
+        actions: ['详情'],
+        rows: [
+          { sentAt: '2026-05-28 19:12', operator: '路灯项目', policyName: '展厅彩虹渐变', lampCount: 2 },
+          { sentAt: '2026-05-27 18:30', operator: '路灯项目', policyName: '大门金玉满堂', lampCount: 2 },
+          { sentAt: '2026-05-26 19:00', operator: 'admin', policyName: '河道呼吸蓝', lampCount: 2 },
+          { sentAt: '2026-05-25 18:10', operator: 'admin', policyName: '立面暖白', lampCount: 2 }
+        ]
+      }),
+      leaf('历史下发节目', '/control/atmosphere/program-history', {
+        title: '历史下发节目',
+        desc: '氛围灯节目下发历史记录（参考系统 氛围灯 / 历史下发节目 复刻）',
+        icon: 'VideoPlay',
+        headerActions: ['刷新'],
+        filters: [filter('kw', '节目名称', 'input', null, { placeholder: '请输入节目名称' })],
+        columns: [
+          col('sentAt', '下发时间', { width: 170 }),
+          col('operator', '下发人员', { width: 110 }),
+          col('programName', '节目名称', { width: 140 }),
+          col('lampCount', '关联灯具数', { width: 110 }),
+          col('lampNames', '关联灯具', { minWidth: 220 })
+        ],
+        actions: ['详情'],
+        rows: [
+          { sentAt: '2026-05-28 19:12', operator: '路灯项目', programName: '彩虹渐变', lampCount: 2, lampNames: '展厅灯带-01、展厅灯带-02' },
+          { sentAt: '2026-05-27 18:30', operator: '路灯项目', programName: '金玉满堂', lampCount: 2, lampNames: '大门洗墙灯-01、大门洗墙灯-02' },
+          { sentAt: '2026-05-26 19:00', operator: 'admin', programName: '呼吸蓝', lampCount: 2, lampNames: '河道轮廓灯-01、河道轮廓灯-02' },
+          { sentAt: '2026-05-25 18:10', operator: 'admin', programName: '流光紫', lampCount: 2, lampNames: '广场地埋灯-01、广场地埋灯-02' }
+        ]
+      }),
+      leaf('分组管理', '/control/atmosphere/groups', {
+        title: '分组管理',
+        desc: '氛围灯灯具分组维护（参考系统 氛围灯 / 分组管理 复刻）',
+        icon: 'FolderOpened',
+        toolbar: ['新增', '删除'],
+        filters: [
+          filter('groupType', '分组类型', 'select', ['灯具分组', '灯杆分组']),
+          filter('kw', '分组名称', 'input', null, { placeholder: '请输入分组名称查询' })
+        ],
+        columns: [
+          col('groupType', '分组类型', { width: 120 }),
+          col('groupName', '分组名称', { minWidth: 160 }),
+          col('layer', '所属层级', { width: 150 }),
+          col('deviceCount', '关联设备数', { width: 110 }),
+          col('remark', '备注', { minWidth: 140 })
+        ],
+        actions: ['修改', '详情', '删除'],
+        form: [
+          field('groupType', '分组类型', 'select', true, ['灯具分组', '灯杆分组']),
+          field('groupName', '分组名称', 'input', true),
+          field('layer', '所属层级', 'select', true, ['爱克股份产业园', '园区地面', '1栋', '4栋']),
+          field('deviceCount', '关联设备数', 'number'),
+          field('remark', '备注信息', 'textarea')
+        ],
+        rows: atmosphereGroups
+      }),
+      leaf('节目管理', '/control/atmosphere/programs', {
+        title: '节目管理',
+        desc: '氛围灯节目（动画帧序列）维护、下发与启停（参考系统 氛围灯 / 节目管理 复刻）',
+        icon: 'Film',
+        toolbar: ['新增', '删除'],
+        filters: [
+          filter('effectType', '效果类型', 'select', ['常亮', '呼吸', '流水', '渐变', '追逐', '闪烁']),
+          filter('kw', '节目名称', 'input', null, { placeholder: '请输入节目名称查询' })
+        ],
+        columns: [
+          col('programName', '节目名称', { width: 140 }),
+          col('effectType', '效果类型', { width: 96 }),
+          col('duration', '时长(s)', { width: 86 }),
+          col('frames', '帧数', { width: 80 }),
+          col('brightness', '亮度(%)', { width: 88 }),
+          col('speed', '速度', { width: 74 }),
+          col('colors', '颜色方案', { minWidth: 150 }),
+          col('status', '状态', { width: 84 })
+        ],
+        actions: ['下发', '修改', '详情', '删除'],
+        policyOptions: ['展厅灯带-01', '展厅灯带-02', '大门洗墙灯-01', '大门洗墙灯-02', '河道轮廓灯-01', '广场地埋灯-01'],
+        form: [
+          field('programName', '节目名称', 'input', true),
+          field('effectType', '效果类型', 'select', true, ['常亮', '呼吸', '流水', '渐变', '追逐', '闪烁']),
+          field('duration', '时长(s)', 'number'),
+          field('frames', '帧数', 'number'),
+          field('brightness', '亮度(%)', 'number', false, null, { min: 0, max: 100 }),
+          field('speed', '速度', 'number', false, null, { min: 1, max: 10 }),
+          field('colors', '颜色方案', 'input'),
+          field('status', '状态', 'select', false, ['启用', '停用'])
+        ],
+        rows: atmospherePrograms
+      })
+    ], 'MagicStick'),
+
+    // ───────────────────────── 信息发布（参考系统 更多 / 信息发布 复刻） ─────────────────────────
+    group('信息发布', [
+      leaf('信息发布', '/control/publish/tasks', {
+        title: '信息发布',
+        desc: '信息发布屏内容素材、发布任务与发布记录管理（参考系统 更多 / 信息发布 复刻）',
+        icon: 'Promotion',
+        tabs: [
+          {
+            name: '发布任务',
+            toolbar: ['新增', '删除'],
+            filters: [
+              filter('status', '发布状态', 'select', ['待发布', '发布中', '已完成', '已暂停']),
+              filter('kw', '发布标题', 'input', null, { placeholder: '请输入发布标题查询' })
+            ],
+            columns: [
+              col('taskNo', '任务编号', { width: 140 }),
+              col('title', '发布标题', { minWidth: 160 }),
+              col('screen', '发布屏幕', { width: 150 }),
+              col('contentType', '内容类型', { width: 96 }),
+              col('startTime', '开始时间', { width: 158 }),
+              col('endTime', '结束时间', { width: 158 }),
+              col('operator', '发布人', { width: 100 }),
+              col('status', '状态', { width: 96 })
+            ],
+            actions: ['发布', '暂停', '详情', '删除'],
+            form: [
+              field('title', '发布标题', 'input', true),
+              field('screen', '发布屏幕', 'select', true, ['爱克产业园东门信息屏', '爱克产业园1栋大堂屏', '爱克产业园园区道路屏01', '园区道路屏02', '智慧路灯项目示范屏']),
+              field('contentType', '内容类型', 'select', true, ['文本', '图片', '视频', '字幕']),
+              field('startTime', '开始时间', 'datetime', true),
+              field('endTime', '结束时间', 'datetime', true),
+              field('operator', '发布人', 'input', false, null, { placeholder: '默认当前登录人' }),
+              field('content', '内容摘要', 'textarea')
+            ],
+            rows: [
+              { taskNo: 'PUB-20260528-001', title: '园区安全宣传片轮播', screen: '爱克产业园东门信息屏', contentType: '视频', startTime: '2026-05-28 08:00:00', endTime: '2026-05-31 22:00:00', operator: '路灯项目', status: '发布中' },
+              { taskNo: 'PUB-20260527-003', title: '端午节园区温馨提示', screen: '爱克产业园1栋大堂屏', contentType: '文本', startTime: '2026-05-27 09:00:00', endTime: '2026-06-02 20:00:00', operator: 'admin', status: '发布中' },
+              { taskNo: 'PUB-20260526-002', title: '园区照明节能宣传海报', screen: '爱克产业园园区道路屏01', contentType: '图片', startTime: '2026-05-26 18:00:00', endTime: '2026-06-10 22:00:00', operator: '路灯项目', status: '已完成' },
+              { taskNo: 'PUB-20260525-001', title: '暴雨天气出行提醒', screen: '智慧路灯项目示范屏', contentType: '字幕', startTime: '2026-05-25 14:00:00', endTime: '2026-05-25 22:00:00', operator: 'admin', status: '已暂停' },
+              { taskNo: 'PUB-20260524-004', title: '园区招商信息发布', screen: '园区道路屏02', contentType: '图片', startTime: '2026-05-24 08:00:00', endTime: '2026-05-30 20:00:00', operator: '路灯项目', status: '待发布' }
+            ]
+          },
+          {
+            name: '发布记录',
+            headerActions: ['导出记录'],
+            filters: [
+              filter('result', '发布结果', 'select', ['成功', '失败']),
+              filter('kw', '发布标题', 'input', null, { placeholder: '请输入发布标题查询' })
+            ],
+            columns: [
+              col('taskNo', '任务编号', { width: 140 }),
+              col('title', '发布标题', { minWidth: 160 }),
+              col('screen', '发布屏幕', { width: 160 }),
+              col('sentAt', '发布时间', { width: 160 }),
+              col('operator', '操作人', { width: 100 }),
+              col('result', '发布结果', { width: 96 })
+            ],
+            actions: ['详情'],
+            rows: [
+              { taskNo: 'PUB-20260528-001', title: '园区安全宣传片轮播', screen: '爱克产业园东门信息屏', sentAt: '2026-05-28 08:00:02', operator: '路灯项目', result: '成功' },
+              { taskNo: 'PUB-20260527-003', title: '端午节园区温馨提示', screen: '爱克产业园1栋大堂屏', sentAt: '2026-05-27 09:00:01', operator: 'admin', result: '成功' },
+              { taskNo: 'PUB-20260526-002', title: '园区照明节能宣传海报', screen: '爱克产业园园区道路屏01', sentAt: '2026-05-26 18:00:03', operator: '路灯项目', result: '成功' },
+              { taskNo: 'PUB-20260525-001', title: '暴雨天气出行提醒', screen: '智慧路灯项目示范屏', sentAt: '2026-05-25 14:00:05', operator: 'admin', result: '失败' }
+            ]
+          },
+          {
+            name: '素材内容',
+            toolbar: ['新增', '删除'],
+            filters: [
+              filter('contentType', '内容类型', 'select', ['文本', '图片', '视频', '字幕']),
+              filter('kw', '素材名称', 'input', null, { placeholder: '请输入素材名称查询' })
+            ],
+            columns: [
+              col('materialName', '素材名称', { minWidth: 170 }),
+              col('contentType', '内容类型', { width: 96 }),
+              col('duration', '时长(s)', { width: 88 }),
+              col('size', '大小', { width: 100 }),
+              col('uploadAt', '上传时间', { width: 160 }),
+              col('status', '状态', { width: 90 })
+            ],
+            actions: ['预览', '详情', '删除'],
+            form: [
+              field('materialName', '素材名称', 'input', true),
+              field('contentType', '内容类型', 'select', true, ['文本', '图片', '视频', '字幕']),
+              field('duration', '时长(s)', 'number'),
+              field('size', '大小', 'input', false, null, { placeholder: '如 2.4MB' }),
+              field('status', '状态', 'select', false, ['启用', '停用'])
+            ],
+            rows: [
+              { materialName: '园区安全宣传片', contentType: '视频', duration: 120, size: '18.6MB', uploadAt: '2026-05-27 16:20:00', status: '启用' },
+              { materialName: '端午节温馨提示', contentType: '文本', duration: 15, size: '2KB', uploadAt: '2026-05-27 08:30:00', status: '启用' },
+              { materialName: '照明节能宣传海报', contentType: '图片', duration: 20, size: '1.8MB', uploadAt: '2026-05-26 10:12:00', status: '启用' },
+              { materialName: '暴雨天气出行提醒', contentType: '字幕', duration: 30, size: '4KB', uploadAt: '2026-05-25 13:40:00', status: '启用' },
+              { materialName: '园区招商信息海报', contentType: '图片', duration: 20, size: '2.2MB', uploadAt: '2026-05-24 09:05:00', status: '停用' }
+            ]
+          }
+        ]
+      }),
+      leaf('发布屏管理', '/control/publish/screens', {
+        title: '发布屏管理',
+        desc: '信息发布屏设备台账、网络状态与远程控制（参考系统 更多 / 信息发布 发布屏管理 复刻）',
+        icon: 'Monitor',
+        headerActions: ['批量重启'],
+        toolbar: ['新增', '删除'],
+        filters: [
+          filter('net', '网络状态', 'select', ['在线', '离线']),
+          filter('kw', '屏幕名称', 'input', null, { placeholder: '请输入屏幕名称或位置查询' })
+        ],
+        columns: [
+          col('screenName', '屏幕名称', { width: 170 }),
+          col('location', '安装位置', { minWidth: 180 }),
+          col('resolution', '分辨率', { width: 110 }),
+          col('brightness', '亮度(%)', { width: 86 }),
+          col('net', '网络状态', { width: 90 }),
+          col('runStatus', '开关状态', { width: 90 }),
+          col('lastOnline', '最后在线时间', { width: 164 })
+        ],
+        actions: ['下发内容', '开关屏', '详情', '修改', '删除'],
+        form: [
+          field('screenName', '屏幕名称', 'input', true),
+          field('location', '安装位置', 'input', true),
+          field('resolution', '分辨率', 'select', true, ['1920x1080', '1280x720', '3840x2160', '1024x256']),
+          field('brightness', '亮度(%)', 'number', false, null, { min: 0, max: 100 })
+        ],
+        rows: [
+          { screenName: '爱克产业园东门信息屏', location: '爱克产业园东门入口', resolution: '1920x1080', brightness: 80, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:15:00' },
+          { screenName: '爱克产业园1栋大堂屏', location: '爱克产业园1栋大堂', resolution: '1280x720', brightness: 70, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:15:02' },
+          { screenName: '爱克产业园园区道路屏01', location: '园区道路主入口', resolution: '1920x1080', brightness: 85, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:14:58' },
+          { screenName: '园区道路屏02', location: '园区道路次入口', resolution: '1280x720', brightness: 75, net: '离线', runStatus: '关', lastOnline: '2026-05-27 21:40:11' },
+          { screenName: '智慧路灯项目示范屏', location: '智慧路灯项目示范路段', resolution: '1024x256', brightness: 90, net: '在线', runStatus: '开', lastOnline: '2026-05-28 19:15:05' }
+        ]
+      })
+    ], 'Promotion'),
 
     // ───────────────────────── 统计报表（参考系统复刻 8 页） ─────────────────────────
     group('统计报表', [

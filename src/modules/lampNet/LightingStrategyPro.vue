@@ -193,6 +193,7 @@ import { ref, reactive, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Sunny, Moon, Timer, Delete, Search, RefreshLeft, QuestionFilled } from '@element-plus/icons-vue'
 import { strategyRows } from '@/shared/stores/lightingStrategyStore'
+import { appendPolicyDispatch } from '@/shared/stores/lightingAssetStore'
 
 // ============ 层级树 ============
 const groupMode = ref('层级分组')
@@ -376,6 +377,7 @@ function dispatchTimedPolicy() {
       r.brightness = m ? Number(m[1]) : brightness.value
     }
   })
+  appendPolicyDispatch(policy.policyName, targets)
   timedDlg.open = false
   ElMessage.success(`策略已下发：${policy.policyName} → ${targets.length} 台灯具（模拟回执成功）`)
 }

@@ -1,866 +1,516 @@
 <!--
-  智光云枢 · 灯网监控 · GIS图谱
-  业务域：lampNet
-  功能：照明设施空间分布一张图，支持图层切换、位点检视与地图居中
+  智光云枢 · 智慧照明 · GIS地图（参考系统「智慧照明 / GIS地图」复刻）
+  左侧：层级树（可搜索、可收起）+ 灯具名称/IMEI号查询 + 地址名称查询
+  地图：状态筛选（开灯/关灯/告警/离线）+ 工具栏（框选定时/控制/统计/图例/卫星/2D/3D/全屏）+ 点位气泡（IMEI号、灯杆名称）
 -->
 <template>
-  <section class="zg-gis">
-    <!-- 页面头部：品牌徽标 + 标题 + 图层切换 -->
-    <header class="zg-gis__head">
-      <div class="zg-gis__headline">
-        <div class="zg-gis__sigil">
-          <el-icon :size="22"><MapLocation /></el-icon>
+  <section class="zg-gis" :class="{ 'is-full': mapFull }">
+    <!-- 左侧面板 -->
+    <aside v-show="!treeCollapsed" class="zg-gis__side">
+      <div class="zg-gis__panel">
+        <div class="zg-gis__panelhead">
+          <span class="zg-gis__paneltitle">层级分组</span>
+          <button class="zg-gis__collapse" title="收起" @click="treeCollapsed = true"><el-icon><DArrowLeft /></el-icon></button>
         </div>
-        <div class="zg-gis__copy">
-          <h1 class="zg-gis__title">GIS地图</h1>
-          <p class="zg-gis__sub">
-            灯网设施空间分布 · 在役 {{ activeMarkerCount }} 处 ·
-            离线 {{ offlineMarkerCount }} 处 · 告警 {{ alarmMarkerCount }} 处
-          </p>
-        </div>
+        <el-input v-model="treeKeyword" placeholder="请输入层级名称" size="small" clearable :prefix-icon="Search" style="margin-bottom: 8px" />
+        <el-tree
+          ref="treeRef"
+          :data="treeData"
+          show-checkbox
+          default-expand-all
+          node-key="id"
+          :props="{ label: 'label', children: 'children' }"
+          :filter-node-method="filterTreeNode"
+          class="zg-gis__tree"
+          @check="onTreeCheck"
+        />
       </div>
-      <div class="zg-gis__cta">
-        <el-radio-group v-model="activeLayer" size="default" @change="onToggleLayer">
-          <el-radio-button value="all">
-            <el-icon><Menu /></el-icon>
-            <span>全部</span>
-          </el-radio-button>
-          <el-radio-button value="lamp">
-            <el-icon><Location /></el-icon>
-            <span>路灯</span>
-          </el-radio-button>
-          <el-radio-button value="cabinet">
-            <el-icon><Lightning /></el-icon>
-            <span>配电箱</span>
-          </el-radio-button>
-          <el-radio-button value="sensor">
-            <el-icon><Cpu /></el-icon>
-            <span>传感器</span>
-          </el-radio-button>
-        </el-radio-group>
-      </div>
-    </header>
 
-    <!-- 概览指标卡 -->
-    <div class="zg-metrics">
-      <div class="zg-metrics__cell">
-        <span class="zg-metrics__num">{{ markerCtl.totalRows }}</span>
-        <span class="zg-metrics__lbl">位点总数</span>
+      <div class="zg-gis__panel">
+        <div class="zg-gis__panelhead"><span class="zg-gis__paneltitle">灯具查询</span></div>
+        <el-input v-model="lampKeyword" placeholder="请输入灯具名称或IMEI号" size="small" clearable style="margin-bottom: 8px" @keyup.enter="onSearchLamp" />
+        <div class="zg-gis__btnrow">
+          <el-button type="primary" size="small" @click="onSearchLamp">查询</el-button>
+          <el-button size="small" @click="onResetLamp">重置</el-button>
+        </div>
       </div>
-      <div class="zg-metrics__cell zg-metrics__cell--ok">
-        <span class="zg-metrics__num">{{ activeMarkerCount }}</span>
-        <span class="zg-metrics__lbl">在线位点</span>
+
+      <div class="zg-gis__panel">
+        <div class="zg-gis__panelhead"><span class="zg-gis__paneltitle">地址查询</span></div>
+        <el-input v-model="addrKeyword" placeholder="请输入地址名称进行查询" size="small" clearable style="margin-bottom: 8px" @keyup.enter="onSearchAddr" />
+        <div class="zg-gis__btnrow">
+          <el-button type="primary" size="small" @click="onSearchAddr">查询</el-button>
+        </div>
       </div>
-      <div class="zg-metrics__cell zg-metrics__cell--warn">
-        <span class="zg-metrics__num">{{ offlineMarkerCount }}</span>
-        <span class="zg-metrics__lbl">离线位点</span>
-      </div>
-      <div class="zg-metrics__cell zg-metrics__cell--danger">
-        <span class="zg-metrics__num">{{ alarmMarkerCount }}</span>
-        <span class="zg-metrics__lbl">告警位点</span>
-      </div>
-    </div>
+    </aside>
+    <button v-if="treeCollapsed" class="zg-gis__expand" title="展开左侧面板" @click="treeCollapsed = false"><el-icon><DArrowRight /></el-icon></button>
 
     <!-- 地图区域 -->
-    <div class="zg-gis__mapwrap">
-      <div class="zg-gis__map" ref="mapRef">
-        <div
-          v-for="marker in visibleMarkers"
-          :key="marker.id"
-          class="zg-gis__pin"
-          :class="`zg-gis__pin--${marker.status}`"
-          :style="{ left: marker.x + '%', top: marker.y + '%' }"
-          @click="onInspectMarker(marker)"
-        >
-          <el-icon :size="18">
-            <Location v-if="marker.type === 'lamp'" />
-            <Lightning v-else-if="marker.type === 'cabinet'" />
-            <Cpu v-else />
-          </el-icon>
-          <span class="zg-gis__pinlabel">{{ marker.name }}</span>
-        </div>
+    <div class="zg-gis__mapwrap" :class="{ 'is-satellite': satellite, 'is-3d': is3D }">
+      <!-- 底图装饰 -->
+      <div class="zg-gis__mapbg"></div>
+      <svg class="zg-gis__roads" viewBox="0 0 1000 700" preserveAspectRatio="none">
+        <path d="M0 180 H1000 M0 380 H1000 M0 560 H1000 M180 0 V700 M460 0 V700 M760 0 V700" stroke="rgba(99,102,241,0.12)" stroke-width="14" fill="none" />
+        <path d="M0 180 H1000 M0 380 H1000 M0 560 H1000 M180 0 V700 M460 0 V700 M760 0 V700" stroke="rgba(148,163,184,0.55)" stroke-width="2" stroke-dasharray="10 8" fill="none" />
+        <path d="M60 60 L300 320 L620 260 L940 500" stroke="rgba(14,165,233,0.35)" stroke-width="3" fill="none" stroke-linecap="round" />
+      </svg>
+      <div class="zg-gis__water"></div>
+
+      <!-- 左上：状态筛选 -->
+      <div class="zg-gis__statusbar">
+        <el-checkbox-group v-model="statusFilter" size="small">
+          <el-checkbox-button label="开灯" value="开灯" />
+          <el-checkbox-button label="关灯" value="关灯" />
+          <el-checkbox-button label="告警" value="告警" />
+          <el-checkbox-button label="离线" value="离线" />
+        </el-checkbox-group>
       </div>
 
-      <!-- 地图工具栏 -->
+      <!-- 右上：工具栏 -->
       <div class="zg-gis__toolbar">
-        <el-button circle size="small" @click="onZoomIn">
-          <el-icon><ZoomIn /></el-icon>
-        </el-button>
-        <el-button circle size="small" @click="onZoomOut">
-          <el-icon><ZoomOut /></el-icon>
-        </el-button>
-        <el-button circle size="small" @click="onCenterMap">
-          <el-icon><MapLocation /></el-icon>
-        </el-button>
+        <button v-for="t in toolbar" :key="t" class="zg-gis__toolbtn" :class="{ 'is-on': isToolOn(t) }" @click="onTool(t)">{{ t }}</button>
+        <button class="zg-gis__toolbtn zg-gis__toolbtn--icon" title="全屏" @click="mapFull = !mapFull"><el-icon><FullScreen /></el-icon></button>
       </div>
 
-      <!-- 图例面板 -->
-      <div class="zg-gis__legend">
-        <h4 class="zg-gis__legend-title">图例</h4>
-        <div class="zg-gis__legend-row">
-          <span class="zg-gis__dot zg-gis__dot--online"></span>
-          <span>在线</span>
+      <!-- 点位 -->
+      <div
+        v-for="m in visibleMarkers"
+        :key="m.id"
+        class="zg-gis__marker"
+        :class="`is-${statusKey(m.status)}`"
+        :style="{ left: m.x + '%', top: m.y + '%' }"
+        @click.stop="selectMarker(m)"
+      >
+        <span class="zg-gis__pin"><el-icon :size="15"><LocationFilled /></el-icon></span>
+        <span class="zg-gis__pinlabel">{{ m.poleName }}</span>
+      </div>
+
+      <!-- 点位气泡 -->
+      <div v-if="activeMarker" class="zg-gis__bubble" :style="{ left: activeMarker.x + '%', top: activeMarker.y + '%' }" @click.stop>
+        <div class="zg-gis__bubble-arrow"></div>
+        <div class="zg-gis__bubble-head">
+          <span class="zg-gis__bubble-status" :class="`is-${statusKey(activeMarker.status)}`">{{ activeMarker.status }}</span>
+          <button class="zg-gis__bubble-close" @click="activeMarker = null"><el-icon><Close /></el-icon></button>
         </div>
-        <div class="zg-gis__legend-row">
-          <span class="zg-gis__dot zg-gis__dot--offline"></span>
-          <span>离线</span>
+        <div class="zg-gis__bubble-row"><span>IMEI号：</span><b>{{ activeMarker.imei }}</b></div>
+        <div class="zg-gis__bubble-row"><span>灯杆名称：</span><b>{{ activeMarker.poleName }}</b></div>
+        <div class="zg-gis__bubble-row"><span>灯具名称：</span><b>{{ activeMarker.lampName }}</b></div>
+        <div class="zg-gis__bubble-row"><span>经纬度：</span><b>{{ activeMarker.lng }}, {{ activeMarker.lat }}</b></div>
+        <div class="zg-gis__bubble-ops">
+          <el-button size="small" type="primary" @click="quickControl(activeMarker, '开灯')">开灯</el-button>
+          <el-button size="small" @click="quickControl(activeMarker, '关灯')">关灯</el-button>
         </div>
-        <div class="zg-gis__legend-row">
-          <span class="zg-gis__dot zg-gis__dot--alarm"></span>
-          <span>告警</span>
+      </div>
+
+      <!-- 图例 -->
+      <div v-if="legendVisible" class="zg-gis__legend">
+        <div class="zg-gis__legend-head">
+          <span>图例</span>
+          <button @click="legendVisible = false"><el-icon><Close /></el-icon></button>
         </div>
-        <div class="zg-gis__legend-row">
-          <span class="zg-gis__dot zg-gis__dot--lamp"></span>
-          <span>路灯</span>
+        <div v-for="l in legendList" :key="l.label" class="zg-gis__legend-row">
+          <i :style="{ background: l.color }"></i><span>{{ l.label }}</span>
         </div>
-        <div class="zg-gis__legend-row">
-          <span class="zg-gis__dot zg-gis__dot--cabinet"></span>
-          <span>配电箱</span>
-        </div>
-        <div class="zg-gis__legend-row">
-          <span class="zg-gis__dot zg-gis__dot--sensor"></span>
-          <span>传感器</span>
-        </div>
+      </div>
+
+      <!-- 底部状态 -->
+      <div class="zg-gis__footbar">
+        <span>点位总数 {{ markers.length }}</span>
+        <span>开灯 {{ countBy('开灯') }}</span>
+        <span>关灯 {{ countBy('关灯') }}</span>
+        <span>告警 {{ countBy('告警') }}</span>
+        <span>离线 {{ countBy('离线') }}</span>
+        <span v-if="lampKeyword || addrKeyword" class="zg-gis__footfilter">已应用查询条件</span>
       </div>
     </div>
 
-    <!-- 标记点详情抽屉 -->
-    <el-drawer
-      v-model="gisInspector.drawerOpen"
-      :title="'位点详情 · ' + (focusedMarker?.name || '')"
-      direction="rtl"
-      size="640px"
-    >
-      <div v-if="focusedMarker" class="zg-inspector">
-        <div class="zg-inspector__head">
-          <div class="zg-inspector__glyph">
-            <el-icon :size="36">
-              <Location v-if="focusedMarker.type === 'lamp'" />
-              <Lightning v-else-if="focusedMarker.type === 'cabinet'" />
-              <Cpu v-else />
-            </el-icon>
-          </div>
-          <div class="zg-inspector__meta">
-            <h2 class="zg-inspector__name">{{ focusedMarker.name }}</h2>
-            <p class="zg-inspector__type">{{ focusedMarker.area }} · {{ typeLabel(focusedMarker.type) }}</p>
-            <span class="zg-status" :class="statusClass(focusedMarker.status)">
-              <i class="dot"></i>{{ statusText(focusedMarker.status) }}
-            </span>
-          </div>
-        </div>
+    <!-- 框选定时弹窗 -->
+    <el-dialog v-model="timerDlg.open" title="框选定时" width="460px" destroy-on-close>
+      <el-form label-position="left" label-width="92px">
+        <el-form-item label="定时动作" required>
+          <el-radio-group v-model="timerDlg.action">
+            <el-radio-button label="开灯" value="开灯" />
+            <el-radio-button label="关灯" value="关灯" />
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="执行时间" required>
+          <el-time-picker v-model="timerDlg.time" value-format="HH:mm" format="HH:mm" placeholder="请选择时间" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="执行日期" required>
+          <el-date-picker v-model="timerDlg.date" type="date" value-format="YYYY-MM-DD" placeholder="请选择日期" style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="目标点位">
+          <span>{{ timerTargets.length }} 个（当前筛选结果）</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="timerDlg.open = false">取消</el-button>
+        <el-button type="primary" @click="submitTimer">确定</el-button>
+      </template>
+    </el-dialog>
 
-        <div class="zg-inspector__section">
-          <h4 class="zg-inspector__section-title">基本档案</h4>
-          <div class="zg-inspector__grid">
-            <div class="zg-inspector__cell">
-              <span class="lbl">安装时间</span>
-              <span class="val">{{ focusedMarker.installTime }}</span>
-            </div>
-            <div class="zg-inspector__cell">
-              <span class="lbl">坐标</span>
-              <span class="val">{{ focusedMarker.lng }}, {{ focusedMarker.lat }}</span>
-            </div>
-            <div class="zg-inspector__cell">
-              <span class="lbl">运行时长</span>
-              <span class="val">{{ focusedMarker.runTime }} h</span>
-            </div>
-            <div class="zg-inspector__cell">
-              <span class="lbl">备注</span>
-              <span class="val">{{ focusedMarker.remark || '-' }}</span>
-            </div>
-          </div>
-        </div>
+    <!-- 控制弹窗 -->
+    <el-dialog v-model="ctlDlg.open" title="设备控制" width="460px" destroy-on-close>
+      <el-form label-position="left" label-width="92px">
+        <el-form-item label="控制动作" required>
+          <el-radio-group v-model="ctlDlg.action">
+            <el-radio-button label="开灯" value="开灯" />
+            <el-radio-button label="关灯" value="关灯" />
+            <el-radio-button label="调光" value="调光" />
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item v-if="ctlDlg.action === '调光' || ctlDlg.action === '开灯'" label="亮度">
+          <el-slider v-model="ctlDlg.brightness" :min="0" :max="100" :step="5" show-input style="width: 100%" />
+        </el-form-item>
+        <el-form-item label="目标点位">
+          <span>{{ ctlTargets.length }} 个（当前筛选结果）</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="ctlDlg.open = false">取消</el-button>
+        <el-button type="primary" @click="submitControl">下发</el-button>
+      </template>
+    </el-dialog>
 
-        <div class="zg-inspector__section">
-          <h4 class="zg-inspector__section-title">实时遥测</h4>
-          <div class="zg-datagrid">
-            <div class="zg-datacard">
-              <div class="zg-datacard__lbl">电压</div>
-              <div class="zg-datacard__val">{{ focusedMarker.voltage }}<em>V</em></div>
-            </div>
-            <div class="zg-datacard">
-              <div class="zg-datacard__lbl">功率</div>
-              <div class="zg-datacard__val">{{ focusedMarker.power }}<em>kW</em></div>
-            </div>
-            <div class="zg-datacard">
-              <div class="zg-datacard__lbl">电流</div>
-              <div class="zg-datacard__val">{{ focusedMarker.current }}<em>A</em></div>
-            </div>
-            <div class="zg-datacard">
-              <div class="zg-datacard__lbl">功率因数</div>
-              <div class="zg-datacard__val">{{ focusedMarker.pf }}<em></em></div>
-            </div>
-          </div>
-        </div>
-
-        <div class="zg-inspector__actions">
-          <el-button size="large" @click="gisInspector.closeInspector()">关闭</el-button>
-          <el-button type="primary" size="large" @click="onCenterMap(focusedMarker)">
-            <el-icon><MapLocation /></el-icon>
-            <span>地图定位</span>
-          </el-button>
+    <!-- 统计弹窗 -->
+    <el-dialog v-model="statDlg.open" title="点位统计" width="520px" destroy-on-close>
+      <div class="zg-gis__statgrid">
+        <div v-for="s in statList" :key="s.label" class="zg-gis__statcell">
+          <span>{{ s.label }}</span><b :style="{ color: s.color }">{{ s.value }}</b>
         </div>
       </div>
-    </el-drawer>
+      <div class="zg-gis__statbar">
+        <div v-for="l in legendList" :key="l.label" class="zg-gis__statbar-row">
+          <span class="zg-gis__statbar-lbl">{{ l.label }}</span>
+          <div class="zg-gis__statbar-track"><i :style="{ width: percentOf(l.label) + '%', background: l.color }"></i></div>
+          <span class="zg-gis__statbar-val">{{ countBy(l.label) }} 个（{{ percentOf(l.label) }}%）</span>
+        </div>
+      </div>
+      <template #footer>
+        <el-button type="primary" @click="statDlg.open = false">确定</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
 <script setup>
 /**
- * 智光云枢 · 灯网监控 · GIS图谱
- * 业务域：lampNet
- * 功能：照明设施空间分布一张图，支持图层切换、位点检视与地图居中
- * @module lampNet/GisAtlas
- * @author 智光云枢研发团队
+ * 智慧照明 · GIS地图
+ * 参考系统「智慧照明 / GIS地图」复刻：层级树 + 双查询 + 状态筛选 + 工具栏 + 点位气泡
  */
-import { ref, computed } from 'vue'
+import { ref, reactive, computed, watch, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import {
-  MapLocation,
-  Location,
-  Search,
-  ZoomIn,
-  ZoomOut,
-  Menu,
-  Lightning,
-  Cpu
-} from '@element-plus/icons-vue'
-import { usePresetTable } from '@/shared/composables/usePresetTable'
-import { useDrawerInspector } from '@/shared/composables/useDrawerInspector'
+import { Search, DArrowLeft, DArrowRight, FullScreen, Close, LocationFilled } from '@element-plus/icons-vue'
+import { poleRows, lampRows } from '@/shared/stores/lightingAssetStore'
 
-// ---- 图层切换 ----
-const activeLayer = ref('all')
+const treeCollapsed = ref(false)
+const treeKeyword = ref('')
+const treeRef = ref(null)
+watch(treeKeyword, (v) => treeRef.value?.filter(v))
+function filterTreeNode (value, data) {
+  if (!value) return true
+  return String(data.label || '').includes(value)
+}
 
-// ---- 初始 mock 数据池 ----
-const initialMarkers = [
+const treeData = [
   {
-    id: 1,
-    no: 1,
-    name: '先导路-路灯01',
-    type: 'lamp',
-    status: 'online',
-    area: '长沙-岳麓区-先导路',
-    lng: '112.9384',
-    lat: '28.2341',
-    voltage: 220,
-    power: 0.12,
-    current: 0.55,
-    pf: 0.98,
-    installTime: '2024-01-15',
-    runTime: 8760,
-    remark: '主干道照明',
-    x: 24,
-    y: 32
+    id: 'root',
+    label: '爱克股份产业园',
+    children: [
+      { id: '园区地面', label: '园区地面' },
+      { id: '1栋', label: '1栋' },
+      { id: '4栋', label: '4栋' }
+    ]
   },
-  {
-    id: 2,
-    no: 2,
-    name: '先导路-路灯02',
-    type: 'lamp',
-    status: 'online',
-    area: '长沙-岳麓区-先导路',
-    lng: '112.9392',
-    lat: '28.2335',
-    voltage: 220,
-    power: 0.12,
-    current: 0.54,
-    pf: 0.97,
-    installTime: '2024-01-15',
-    runTime: 8760,
-    remark: '',
-    x: 38,
-    y: 28
-  },
-  {
-    id: 3,
-    no: 3,
-    name: '先导路1号配电箱',
-    type: 'cabinet',
-    status: 'online',
-    area: '长沙-岳麓区-先导路',
-    lng: '112.9388',
-    lat: '28.2338',
-    voltage: 380,
-    power: 50,
-    current: 75.8,
-    pf: 0.95,
-    installTime: '2024-01-10',
-    runTime: 8920,
-    remark: '主路馈电',
-    x: 31,
-    y: 30
-  },
-  {
-    id: 4,
-    no: 4,
-    name: '芙蓉路-路灯03',
-    type: 'lamp',
-    status: 'offline',
-    area: '长沙-天心区-芙蓉路',
-    lng: '112.9856',
-    lat: '28.1923',
-    voltage: 0,
-    power: 0,
-    current: 0,
-    pf: 0,
-    installTime: '2024-03-10',
-    runTime: 5200,
-    remark: '待检修',
-    x: 62,
-    y: 56
-  },
-  {
-    id: 5,
-    no: 5,
-    name: '芙蓉路2号配电箱',
-    type: 'cabinet',
-    status: 'online',
-    area: '长沙-天心区-芙蓉路',
-    lng: '112.9861',
-    lat: '28.1927',
-    voltage: 380,
-    power: 55,
-    current: 83.2,
-    pf: 0.96,
-    installTime: '2024-04-05',
-    runTime: 4500,
-    remark: '',
-    x: 66,
-    y: 52
-  },
-  {
-    id: 6,
-    no: 6,
-    name: '湘江路-传感器01',
-    type: 'sensor',
-    status: 'alarm',
-    area: '长沙-开福区-湘江路',
-    lng: '112.9102',
-    lat: '28.2456',
-    voltage: 12,
-    power: 0.005,
-    current: 0.42,
-    pf: 1.0,
-    installTime: '2024-05-18',
-    runTime: 2800,
-    remark: '光照传感器异常',
-    x: 45,
-    y: 18
-  },
-  {
-    id: 7,
-    no: 7,
-    name: '湘江路-路灯04',
-    type: 'lamp',
-    status: 'online',
-    area: '长沙-开福区-湘江路',
-    lng: '112.9108',
-    lat: '28.2451',
-    voltage: 220,
-    power: 0.12,
-    current: 0.56,
-    pf: 0.98,
-    installTime: '2024-05-20',
-    runTime: 2750,
-    remark: '',
-    x: 50,
-    y: 22
-  },
-  {
-    id: 8,
-    no: 8,
-    name: '湘江路3号配电箱',
-    type: 'cabinet',
-    status: 'alarm',
-    area: '长沙-开福区-湘江路',
-    lng: '112.9115',
-    lat: '28.2445',
-    voltage: 380,
-    power: 60,
-    current: 92.5,
-    pf: 0.94,
-    installTime: '2024-05-15',
-    runTime: 2900,
-    remark: '过流告警',
-    x: 55,
-    y: 26
+  { id: '智慧路灯项目', label: '智慧路灯项目' }
+]
+const checkedNodes = ref(['root', '园区地面', '1栋', '4栋', '智慧路灯项目'])
+function onTreeCheck () {
+  const nodes = treeRef.value?.getCheckedNodes(true) || []
+  checkedNodes.value = nodes.map((n) => n.id)
+}
+
+const lampKeyword = ref('')
+const appliedLamp = ref('')
+const addrKeyword = ref('')
+const appliedAddr = ref('')
+function onSearchLamp () {
+  appliedLamp.value = lampKeyword.value.trim()
+  ElMessage.success(`查询完成，命中 ${visibleMarkers.value.length} 个点位`)
+}
+function onResetLamp () {
+  lampKeyword.value = ''
+  appliedLamp.value = ''
+  ElMessage.success('灯具查询条件已重置')
+}
+function onSearchAddr () {
+  appliedAddr.value = addrKeyword.value.trim()
+  ElMessage.success(`地址查询完成，命中 ${visibleMarkers.value.length} 个点位`)
+}
+
+const statusFilter = ref(['开灯', '关灯', '告警', '离线'])
+const satellite = ref(false)
+const is3D = ref(false)
+const mapFull = ref(false)
+const legendVisible = ref(false)
+const activeMarker = ref(null)
+
+const toolbar = ['框选定时', '控制', '统计', '图例', '卫星', '2D/3D']
+function isToolOn (label) {
+  if (label === '图例') return legendVisible.value
+  if (label === '卫星') return satellite.value
+  if (label === '2D/3D') return is3D.value
+  return false
+}
+
+// ---- 点位（灯杆 + 绑定灯具） ----
+const markers = computed(() => poleRows.map((p) => {
+  const lamp = lampRows.find((l) => l.poleName === p.name) || lampRows.find((l) => l.levelPath.includes(p.name)) || null
+  const st = msgToMarkerStatus(p.status)
+  return {
+    id: p.id,
+    poleCode: p.code,
+    poleName: p.name,
+    level: p.level,
+    x: p.x,
+    y: p.y,
+    lng: p.lng,
+    lat: p.lat,
+    status: st,
+    imei: lamp ? lamp.imei : `8631230690${String(10000 + p.id).slice(-5)}`,
+    lampName: lamp ? lamp.lampName : `${p.name}-灯具`,
+    lampId: lamp ? lamp.id : null
   }
+}))
+
+function msgToMarkerStatus (s) {
+  if (s === '开灯' || s === '关灯' || s === '告警' || s === '离线') return s
+  return '关灯'
+}
+function statusKey (s) {
+  return { 开灯: 'on', 关灯: 'off', 告警: 'alarm', 离线: 'offline' }[s] || 'off'
+}
+
+const visibleMarkers = computed(() => markers.value.filter((m) => {
+  if (!statusFilter.value.includes(m.status)) return false
+  if (checkedNodes.value.length === 0) return false
+  const levelHit = checkedNodes.value.some((id) => {
+    if (id === 'root') return m.level.startsWith('爱克股份产业园')
+    return m.level.startsWith(id) || m.level.includes(`/ ${id}`)
+  })
+  if (!levelHit) return false
+  if (appliedLamp.value) {
+    const kw = appliedLamp.value.toLowerCase()
+    if (!(`${m.lampName}${m.imei}${m.poleName}`.toLowerCase().includes(kw))) return false
+  }
+  if (appliedAddr.value) {
+    if (!`${m.poleName}${m.poleCode}${m.level}`.toLowerCase().includes(appliedAddr.value.toLowerCase())) return false
+  }
+  return true
+}))
+
+function countBy (status) {
+  return visibleMarkers.value.filter((m) => m.status === status).length
+}
+function percentOf (status) {
+  const total = visibleMarkers.value.length || 1
+  return Math.round((countBy(status) / total) * 100)
+}
+const legendList = [
+  { label: '开灯', color: '#f59e0b' },
+  { label: '关灯', color: '#6366f1' },
+  { label: '告警', color: '#ef4444' },
+  { label: '离线', color: '#94a3b8' }
 ]
 
-// ---- 数据容器（usePresetTable） ----
-const markerCtl = usePresetTable(null, {
-  defaultPageSpan: 15,
-  initialData: initialMarkers
-})
+const statList = computed(() => [
+  { label: '点位总数', value: visibleMarkers.value.length, color: '#4f46e5' },
+  { label: '开灯', value: countBy('开灯'), color: '#f59e0b' },
+  { label: '关灯', value: countBy('关灯'), color: '#6366f1' },
+  { label: '告警', value: countBy('告警'), color: '#ef4444' },
+  { label: '离线', value: countBy('离线'), color: '#64748b' }
+])
 
-// ---- 概览指标派生 ----
-const activeMarkerCount = computed(
-  () => markerCtl.presetPlaybook.filter(m => m.status === 'online').length
-)
-const offlineMarkerCount = computed(
-  () => markerCtl.presetPlaybook.filter(m => m.status === 'offline').length
-)
-const alarmMarkerCount = computed(
-  () => markerCtl.presetPlaybook.filter(m => m.status === 'alarm').length
-)
-
-// ---- 图层过滤后的可见标记 ----
-const visibleMarkers = computed(() => {
-  if (activeLayer.value === 'all') {
-    return markerCtl.presetPlaybook
-  }
-  return markerCtl.presetPlaybook.filter(m => m.type === activeLayer.value)
-})
-
-// ---- 详情抽屉容器（useDrawerInspector） ----
-const gisInspector = useDrawerInspector({ size: '640px', direction: 'rtl' })
-const focusedMarker = computed(() => gisInspector.focusedRecord)
-
-// ---- 地图引用 ----
-const mapRef = ref(null)
-
-/**
- * 图层切换：按类型过滤地图标记
- * @param {string} layer 图层标识
- */
-const onToggleLayer = (layer) => {
-  activeLayer.value = layer
-  ElMessage.success(`已切换至${layer === 'all' ? '全部' : typeLabel(layer)}图层`)
+function selectMarker (m) {
+  activeMarker.value = m
 }
 
-/**
- * 查看标记详情：打开抽屉检视面板
- * @param {Object} marker 目标位点
- */
-const onInspectMarker = (marker) => {
-  gisInspector.openInspector(marker)
-}
+// ---- 工具栏动作 ----
+const timerDlg = reactive({ open: false, action: '开灯', time: '18:30', date: new Date().toISOString().slice(0, 10) })
+const ctlDlg = reactive({ open: false, action: '开灯', brightness: 80 })
+const statDlg = reactive({ open: false })
+const timerTargets = computed(() => visibleMarkers.value)
+const ctlTargets = computed(() => visibleMarkers.value)
 
-/**
- * 居中地图：将指定位点置于地图中心
- * @param {Object} marker 目标位点（可选，默认居中首个可见位点）
- */
-const onCenterMap = (marker) => {
-  const target = marker || visibleMarkers.value[0]
-  if (!target) {
-    ElMessage.warning('当前图层无可定位位点')
+function onTool (label) {
+  if (label === '框选定时') { timerDlg.open = true; return }
+  if (label === '控制') { ctlDlg.open = true; return }
+  if (label === '统计') { statDlg.open = true; return }
+  if (label === '图例') { legendVisible.value = !legendVisible.value; return }
+  if (label === '卫星') {
+    satellite.value = !satellite.value
+    ElMessage.success(satellite.value ? '已切换为卫星影像底图' : '已切换为标准底图')
     return
   }
-  ElMessage.success(`地图已居中至「${target.name}」`)
+  if (label === '2D/3D') {
+    is3D.value = !is3D.value
+    ElMessage.success(is3D.value ? '已切换为 3D 视角' : '已切换为 2D 视角')
+  }
 }
 
-/**
- * 地图放大
- */
-const onZoomIn = () => {
-  ElMessage.success('地图已放大')
+function applyStatus (m, status, brightness) {
+  m.status = status
+  const lamp = m.lampId ? lampRows.find((l) => l.id === m.lampId) : null
+  if (lamp) {
+    if (status === '开灯') { lamp.lampStatus = '开'; if (brightness !== undefined) lamp.brightness = brightness }
+    else if (status === '关灯') lamp.lampStatus = '关'
+  }
+  const pole = poleRows.find((p) => p.id === m.id)
+  if (pole) pole.status = status
 }
 
-/**
- * 地图缩小
- */
-const onZoomOut = () => {
-  ElMessage.success('地图已缩小')
+function quickControl (m, action) {
+  applyStatus(m, action)
+  m.status = action
+  ElMessage.success(`指令已下发：${m.poleName}（${m.imei}）${action}（模拟回执成功）`)
 }
 
-/**
- * 类型标签翻译
- * @param {string} type 类型码
- * @returns {string} 业务标签
- */
-const typeLabel = (type) => {
-  const map = { lamp: '路灯', cabinet: '配电箱', sensor: '传感器' }
-  return map[type] || type
+function submitTimer () {
+  const targets = timerTargets.value
+  if (!targets.length) return ElMessage.warning('当前没有可下发的点位')
+  if (!timerDlg.time || !timerDlg.date) return ElMessage.warning('请选择执行时间与执行日期')
+  // 定时任务为计划指令，不立即改变点位实时状态
+  timerDlg.open = false
+  ElMessage.success(`框选定时成功：${targets.length} 个点位将在 ${timerDlg.date} ${timerDlg.time} 执行「${timerDlg.action}」（模拟）`)
+}
+function submitControl () {
+  const targets = ctlTargets.value
+  if (!targets.length) return ElMessage.warning('当前没有可控制的点位')
+  const action = ctlDlg.action
+  targets.forEach((m) => {
+    if (action === '调光') {
+      const lamp = m.lampId ? lampRows.find((l) => l.id === m.lampId) : null
+      if (lamp) lamp.brightness = ctlDlg.brightness
+      m.status = '开灯'
+    } else {
+      applyStatus(m, action, ctlDlg.brightness)
+    }
+  })
+  ctlDlg.open = false
+  ElMessage.success(`控制指令已下发：${targets.length} 个点位 ${action}${action === '调光' ? ` 亮度 ${ctlDlg.brightness}%` : ''}（模拟回执成功）`)
 }
 
-/**
- * 状态文本翻译
- * @param {string} status 状态码
- * @returns {string} 业务状态
- */
-const statusText = (status) => {
-  const map = { online: '在线', offline: '离线', alarm: '告警' }
-  return map[status] || status
-}
-
-/**
- * 状态样式类映射
- * @param {string} status 状态码
- * @returns {string} CSS 类名
- */
-const statusClass = (status) => {
-  const map = { online: 'online', offline: 'offline', alarm: 'alarm' }
-  return map[status] || ''
-}
+onMounted(() => {
+  // 默认收起图例；保证树勾选为全选
+  checkedNodes.value = ['root', '园区地面', '1栋', '4栋', '智慧路灯项目']
+})
 </script>
 
 <style scoped lang="scss">
 .zg-gis {
-  padding: 24px;
-
-  &__head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--zg-line-soft);
-  }
-
-  &__headline {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-  }
-
-  &__sigil {
-    width: 44px;
-    height: 44px;
-    border-radius: var(--zg-radius-md);
-    background: var(--zg-gradient-primary);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: var(--zg-shadow-btn);
-  }
-
-  &__copy {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  &__title {
-    font-size: 20px;
-    font-weight: 600;
-    color: var(--zg-ink-primary);
-    margin: 0;
-  }
-
-  &__sub {
-    font-size: 13px;
-    color: var(--zg-ink-tertiary);
-    margin: 0;
-  }
-
-  &__cta {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  &__mapwrap {
-    position: relative;
-    background: var(--zg-surface-card);
-    border: 1px solid var(--zg-line-soft);
-    border-radius: var(--zg-radius-lg);
-    overflow: hidden;
-    height: 560px;
-    box-shadow: var(--zg-shadow-card);
-  }
-
-  &__map {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(135deg, var(--zg-surface-muted) 0%, var(--zg-surface-card) 100%);
-  }
-
-  &__pin {
-    position: absolute;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    cursor: pointer;
-    transition: transform var(--zg-transition-normal);
-    color: var(--zg-ink-primary);
-
-    &:hover {
-      transform: scale(1.15) translateY(-4px);
-      z-index: 10;
-    }
-
-    &--online {
-      color: var(--zg-success);
-    }
-
-    &--offline {
-      color: var(--zg-danger);
-    }
-
-    &--alarm {
-      color: var(--zg-warning);
-      animation: zg-gis-blink 1.2s infinite;
-    }
-  }
-
-  &__pinlabel {
-    font-size: 11px;
-    color: var(--zg-ink-secondary);
-    background: var(--zg-surface-card);
-    padding: 1px 6px;
-    border-radius: var(--zg-radius-pill);
-    border: 1px solid var(--zg-line-soft);
-    white-space: nowrap;
-    box-shadow: var(--zg-shadow-card);
-  }
-
-  &__toolbar {
-    position: absolute;
-    top: 14px;
-    left: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  &__legend {
-    position: absolute;
-    right: 14px;
-    bottom: 14px;
-    background: var(--zg-surface-card);
-    border: 1px solid var(--zg-line-soft);
-    border-radius: var(--zg-radius-md);
-    padding: 12px 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    box-shadow: var(--zg-shadow-card);
-    min-width: 120px;
-  }
-
-  &__legend-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--zg-ink-primary);
-    margin: 0 0 4px;
-  }
-
-  &__legend-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    color: var(--zg-ink-secondary);
-  }
-
-  &__dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    display: inline-block;
-    flex-shrink: 0;
-    border: 1px solid rgba(0,0,0,0.08);
-
-    &--online { background: var(--zg-success); }
-    &--offline { background: var(--zg-danger); }
-    &--alarm { background: var(--zg-warning); }
-    &--lamp { background: var(--zg-brand-primary); }
-    &--cabinet { background: var(--zg-info); }
-    &--sensor { background: var(--zg-purple); }
-  }
+  position: relative; display: flex; gap: 12px; padding: 20px 22px 24px; min-height: 100%;
+  background: var(--zg-gradient-surface); box-sizing: border-box;
+}
+.zg-gis__side { width: 246px; flex-shrink: 0; display: flex; flex-direction: column; gap: 12px; }
+.zg-gis__panel { background: #fff; border: 1px solid var(--zg-line-soft); border-radius: 12px; box-shadow: var(--zg-shadow-card); padding: 12px; }
+.zg-gis__panelhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.zg-gis__paneltitle { font-size: 13px; font-weight: 700; color: var(--zg-charcoal-ink); }
+.zg-gis__collapse { border: none; background: #f1f5f9; border-radius: 6px; width: 24px; height: 24px; display: grid; place-items: center; cursor: pointer; color: var(--zg-steel-muted); &:hover { background: #e2e8f0; } }
+.zg-gis__tree { font-size: 13px; :deep(.el-tree-node__content) { height: 30px; } }
+.zg-gis__btnrow { display: flex; gap: 8px; }
+.zg-gis__expand {
+  position: absolute; left: 12px; top: 24px; z-index: 5; border: 1px solid var(--zg-line-strong); background: #fff;
+  border-radius: 8px; width: 30px; height: 30px; display: grid; place-items: center; cursor: pointer; color: var(--zg-primary-deep);
+  box-shadow: var(--zg-shadow-card); &:hover { background: var(--zg-primary-soft); }
 }
 
-@keyframes zg-gis-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+.zg-gis__mapwrap {
+  position: relative; flex: 1; min-width: 0; min-height: 560px; border-radius: 14px; overflow: hidden;
+  border: 1px solid var(--zg-line-soft); box-shadow: var(--zg-shadow-card);
+  background: linear-gradient(160deg, #eef4ff 0%, #f8fafc 45%, #eef2ff 100%);
+  transition: transform 0.35s ease, background 0.35s ease;
+  &.is-satellite { background: linear-gradient(160deg, #dbe7dc 0%, #eef3e6 50%, #cfe0d2 100%); }
+  &.is-3d { transform: perspective(1400px) rotateX(12deg) scale(0.985); }
+}
+.zg-gis__mapbg {
+  position: absolute; inset: 0;
+  background-image: linear-gradient(rgba(148,163,184,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(148,163,184,0.12) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.zg-gis__roads { position: absolute; inset: 0; width: 100%; height: 100%; }
+.zg-gis__water {
+  position: absolute; right: 8%; bottom: 10%; width: 22%; height: 18%; border-radius: 46% 54% 60% 40% / 50% 42% 58% 50%;
+  background: radial-gradient(circle at 40% 40%, rgba(56,189,248,0.25), rgba(56,189,248,0.08)); filter: blur(1px);
 }
 
-.zg-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px;
-  margin-bottom: 20px;
-
-  &__cell {
-    background: var(--zg-surface-card);
-    border: 1px solid var(--zg-line-soft);
-    border-radius: var(--zg-radius-lg);
-    padding: 16px 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    box-shadow: var(--zg-shadow-card);
-    position: relative;
-    overflow: hidden;
-
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 0;
-      width: 3px;
-      height: 100%;
-      background: var(--zg-brand-primary);
-    }
-
-    &--ok::before { background: var(--zg-success); }
-    &--warn::before { background: var(--zg-warning); }
-    &--danger::before { background: var(--zg-danger); }
-  }
-
-  &__num {
-    font-size: 26px;
-    font-weight: 700;
-    color: var(--zg-ink-primary);
-    line-height: 1;
-  }
-
-  &__lbl {
-    font-size: 12px;
-    color: var(--zg-ink-tertiary);
-  }
+.zg-gis__statusbar {
+  position: absolute; left: 14px; top: 14px; z-index: 6;
+  background: rgba(255,255,255,0.92); backdrop-filter: blur(6px); border-radius: 10px; padding: 4px 8px;
+  box-shadow: 0 4px 14px -6px rgba(15,23,42,0.18); border: 1px solid rgba(226,232,240,0.9);
+  :deep(.el-checkbox-button__inner) { border: none; background: transparent; padding: 6px 12px; font-size: 12px; border-radius: 6px !important; box-shadow: none !important; color: #475569; }
+  :deep(.el-checkbox-button.is-checked .el-checkbox-button__inner) { background: var(--zg-gradient-primary); color: #fff; font-weight: 600; }
+}
+.zg-gis__toolbar {
+  position: absolute; right: 14px; top: 14px; z-index: 6; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 72%;
+}
+.zg-gis__toolbtn {
+  border: 1px solid rgba(226,232,240,0.95); background: rgba(255,255,255,0.94); backdrop-filter: blur(6px);
+  border-radius: 8px; padding: 6px 11px; font-size: 12px; color: #334155; cursor: pointer; font-family: inherit;
+  box-shadow: 0 4px 12px -8px rgba(15,23,42,0.25); transition: all 0.18s ease;
+  &:hover { color: var(--zg-primary-deep); border-color: #c7d2fe; background: #fff; }
+  &.is-on { background: var(--zg-gradient-primary); color: #fff; border-color: transparent; }
+  &--icon { padding: 6px 8px; display: grid; place-items: center; }
 }
 
-.zg-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: var(--zg-radius-pill);
-
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-  }
-
-  &.online {
-    color: var(--zg-success);
-    background: var(--zg-success-soft);
-  }
-  &.offline {
-    color: var(--zg-danger);
-    background: var(--zg-danger-soft);
-  }
-  &.alarm {
-    color: var(--zg-warning);
-    background: var(--zg-warning-soft);
-  }
+.zg-gis__marker {
+  position: absolute; z-index: 4; transform: translate(-50%, -100%); cursor: pointer; display: flex; flex-direction: column; align-items: center;
+  transition: transform 0.18s ease;
+  &:hover { transform: translate(-50%, -104%) scale(1.06); z-index: 8; }
 }
-
-.zg-inspector {
-  &__head {
-    display: flex;
-    gap: 14px;
-    align-items: center;
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--zg-line-soft);
-    margin-bottom: 18px;
-  }
-
-  &__glyph {
-    width: 56px;
-    height: 56px;
-    border-radius: var(--zg-radius-lg);
-    background: var(--zg-gradient-primary);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  &__meta {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  &__name {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--zg-ink-primary);
-    margin: 0;
-  }
-
-  &__type {
-    font-size: 13px;
-    color: var(--zg-ink-tertiary);
-    margin: 0;
-  }
-
-  &__section {
-    margin-bottom: 22px;
-  }
-
-  &__section-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--zg-ink-secondary);
-    margin: 0 0 12px;
-    padding-left: 8px;
-    border-left: 3px solid var(--zg-brand-primary);
-  }
-
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-  }
-
-  &__cell {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    padding: 10px 12px;
-    background: var(--zg-surface-muted);
-    border-radius: var(--zg-radius-md);
-
-    .lbl {
-      font-size: 12px;
-      color: var(--zg-ink-tertiary);
-    }
-    .val {
-      font-size: 14px;
-      color: var(--zg-ink-primary);
-      font-weight: 500;
-    }
-  }
-
-  &__actions {
-    display: flex;
-    gap: 10px;
-    justify-content: flex-end;
-    padding-top: 18px;
-    border-top: 1px solid var(--zg-line-soft);
-    margin-top: 8px;
-  }
+.zg-gis__pin {
+  width: 28px; height: 28px; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); display: grid; place-items: center;
+  background: #6366f1; color: #fff; box-shadow: 0 6px 14px -6px rgba(99,102,241,0.7); border: 2px solid #fff;
+  .el-icon { transform: rotate(45deg); }
 }
+.zg-gis__marker.is-on .zg-gis__pin { background: #f59e0b; box-shadow: 0 6px 14px -6px rgba(245,158,11,0.7); }
+.zg-gis__marker.is-off .zg-gis__pin { background: #6366f1; }
+.zg-gis__marker.is-alarm .zg-gis__pin { background: #ef4444; box-shadow: 0 6px 14px -6px rgba(239,68,68,0.7); animation: gisPulse 1.6s infinite; }
+.zg-gis__marker.is-offline .zg-gis__pin { background: #94a3b8; box-shadow: 0 6px 14px -6px rgba(100,116,139,0.5); }
+.zg-gis__pinlabel { margin-top: 4px; font-size: 11px; color: #334155; background: rgba(255,255,255,0.86); padding: 1px 6px; border-radius: 6px; white-space: nowrap; box-shadow: 0 2px 6px -4px rgba(15,23,42,0.3); }
+@keyframes gisPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.5); } 50% { box-shadow: 0 0 0 8px rgba(239,68,68,0); } }
 
-.zg-datagrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
-}
-
-.zg-datacard {
-  padding: 14px 16px;
-  background: var(--zg-gradient-surface);
+.zg-gis__bubble {
+  position: absolute; z-index: 20; transform: translate(-50%, calc(-100% - 46px)); width: 244px;
+  background: #fff; border-radius: 12px; padding: 10px 12px; box-shadow: 0 14px 34px -12px rgba(30,41,59,0.4);
   border: 1px solid var(--zg-line-soft);
-  border-radius: var(--zg-radius-md);
-
-  &__lbl {
-    font-size: 12px;
-    color: var(--zg-ink-tertiary);
-    margin-bottom: 6px;
-  }
-
-  &__val {
-    font-size: 22px;
-    font-weight: 700;
-    color: var(--zg-brand-primary);
-
-    em {
-      font-style: normal;
-      font-size: 13px;
-      color: var(--zg-ink-tertiary);
-      margin-left: 4px;
-      font-weight: 400;
-    }
-  }
 }
+.zg-gis__bubble-arrow { position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; background: #fff; transform: translateX(-50%) rotate(45deg); box-shadow: 3px 3px 6px -4px rgba(15,23,42,0.2); }
+.zg-gis__bubble-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.zg-gis__bubble-status { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; background: #eef2ff; color: #4338ca; &.is-on { background: #fff7ed; color: #c2410c; } &.is-alarm { background: #fef2f2; color: #b91c1c; } &.is-offline { background: #f1f5f9; color: #475569; } }
+.zg-gis__bubble-close { border: none; background: transparent; cursor: pointer; color: #94a3b8; display: grid; place-items: center; &:hover { color: #475569; } }
+.zg-gis__bubble-row { display: flex; font-size: 12px; line-height: 1.9; span { color: var(--zg-ink-tertiary); flex-shrink: 0; } b { color: var(--zg-charcoal-ink); font-weight: 600; word-break: break-all; } }
+.zg-gis__bubble-ops { display: flex; gap: 8px; margin-top: 8px; .el-button { flex: 1; } }
+
+.zg-gis__legend {
+  position: absolute; right: 14px; top: 60px; z-index: 12; background: #fff; border-radius: 12px; padding: 10px 12px;
+  border: 1px solid var(--zg-line-soft); box-shadow: 0 10px 26px -12px rgba(30,41,59,0.35); width: 140px;
+}
+.zg-gis__legend-head { display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--zg-charcoal-ink); margin-bottom: 6px; button { border: none; background: transparent; cursor: pointer; color: #94a3b8; display: grid; place-items: center; } }
+.zg-gis__legend-row { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--zg-steel-muted); line-height: 2; i { width: 9px; height: 9px; border-radius: 50%; } }
+
+.zg-gis__footbar {
+  position: absolute; left: 14px; bottom: 12px; z-index: 6; display: flex; gap: 14px; align-items: center;
+  background: rgba(255,255,255,0.92); backdrop-filter: blur(6px); padding: 6px 12px; border-radius: 10px;
+  font-size: 12px; color: var(--zg-steel-muted); box-shadow: 0 4px 14px -8px rgba(15,23,42,0.25); border: 1px solid rgba(226,232,240,0.9);
+}
+.zg-gis__footfilter { color: var(--zg-primary-deep); font-weight: 600; }
+
+.zg-gis.is-full { padding: 0; .zg-gis__side { display: none; } .zg-gis__mapwrap { border-radius: 0; min-height: 100vh; } }
+
+.zg-gis__statgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 16px; }
+.zg-gis__statcell { background: #f8fafc; border-radius: 10px; padding: 10px; text-align: center; span { display: block; font-size: 12px; color: var(--zg-ink-tertiary); margin-bottom: 4px; } b { font-size: 20px; } }
+.zg-gis__statbar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12px; }
+.zg-gis__statbar-lbl { width: 42px; color: var(--zg-steel-muted); }
+.zg-gis__statbar-track { flex: 1; height: 8px; background: #f1f5f9; border-radius: 4px; overflow: hidden; i { display: block; height: 100%; border-radius: 4px; transition: width 0.3s ease; } }
+.zg-gis__statbar-val { width: 118px; text-align: right; color: var(--zg-steel-muted); }
 </style>
