@@ -113,7 +113,7 @@
                 <el-button link type="primary" size="small" @click="openSwitchLog(row)">查看</el-button>
               </template>
             </el-table-column>
-            <el-table-column prop="usable" label="可用状态" width="90">
+            <el-table-column prop="usable" label="可用状态" width="90" flex="1">
               <template #default="{ row }">
                 <el-tag :type="row.usable === '启用' ? 'success' : 'info'" effect="light" size="small">{{ row.usable }}</el-tag>
               </template>

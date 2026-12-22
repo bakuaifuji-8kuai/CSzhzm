@@ -54,7 +54,7 @@
           </template>
         </el-table-column>
         <el-table-column prop="lastOnline" label="最后在线时间" width="168" sortable />
-        <el-table-column prop="policy" label="当前策略" min-width="140">
+        <el-table-column prop="policy" label="当前策略" min-width="140" flex="1">
           <template #default="{ row }">{{ row.policy === '-' ? '-' : row.policy }}</template>
         </el-table-column>
         <el-table-column label="操作" width="248" fixed="right">

@@ -92,7 +92,7 @@
             </template>
           </el-table-column>
           <el-table-column prop="brightness" label="亮度(%)" width="88" />
-          <el-table-column prop="net" label="网络状态" width="90">
+          <el-table-column prop="net" label="网络状态" width="90" flex="1">
             <template #default="{ row }">
               <el-tag :type="row.net === '在线' ? 'success' : 'danger'" effect="light" size="small">{{ row.net }}</el-tag>
             </template>

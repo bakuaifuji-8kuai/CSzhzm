@@ -24,7 +24,7 @@
         <el-table-column prop="sentAt" label="下发时间" width="180" />
         <el-table-column prop="operator" label="下发人员" width="150" />
         <el-table-column prop="policyName" label="策略名称" min-width="240" show-overflow-tooltip />
-        <el-table-column prop="lampCount" label="关联灯具数" width="120" align="center" />
+        <el-table-column prop="lampCount" label="关联灯具数" width="120" flex="1" align="center" />
         <el-table-column label="操作" width="120" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openDetail(row)">详情</el-button>

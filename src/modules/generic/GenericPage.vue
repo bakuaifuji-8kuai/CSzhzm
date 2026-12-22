@@ -132,12 +132,13 @@
         <el-table-column v-if="showSelection" type="selection" width="46" />
         <el-table-column type="index" label="No" width="58" :index="(i) => (page - 1) * pageSize + i + 1" />
         <el-table-column
-          v-for="c in columns"
+          v-for="(c, i) in columns"
           :key="c.prop"
           :prop="c.prop"
           :label="c.label"
           :width="c.width"
           :min-width="c.width ? undefined : (c.minWidth || 108)"
+          :flex="i === columns.length - 1 ? 1 : undefined"
           show-overflow-tooltip
         >
           <template #default="{ row }">

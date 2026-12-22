@@ -42,7 +42,7 @@
         <el-table-column label="关联设备数" width="110" align="center">
           <template #default="{ row }">{{ memberCount(row) }}</template>
         </el-table-column>
-        <el-table-column prop="remark" label="备注" min-width="180">
+        <el-table-column prop="remark" label="备注" min-width="180" flex="1">
           <template #default="{ row }">{{ row.remark || '-' }}</template>
         </el-table-column>
         <el-table-column label="操作" width="180" fixed="right">
