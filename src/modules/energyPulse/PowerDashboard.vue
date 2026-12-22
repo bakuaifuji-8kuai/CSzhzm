@@ -243,7 +243,10 @@ function onProjectChange() {
 
   // ==== 环形图（集控总览 / 线路监测） ====
   &__dualring { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  &__ring, &__single { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; }
+  &__ring, &__single {
+    position: relative; // 为绝对定位的 .zg-pd__ringcenter 提供包含块
+    display: flex; flex-direction: column; align-items: center; padding: 6px 4px;
+  }
   &__ringchart { width: 150px; height: 150px; position: relative; }
   &__ringcenter {
     position: absolute; top: 0; left: 0; width: 100%; height: 150px;

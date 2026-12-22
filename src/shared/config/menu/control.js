@@ -698,6 +698,279 @@ export default {
         rows: [
           { product: '烟雾传感器', conn: '网关透传', devCode: '00-14-97-4B-A1-46', devName: '烟雾传感器', runStatus: '-', net: '离线', lastOnline: '2024-04-22 10:26:58' }
         ]
+      }),
+      leaf('充电桩', '/control/devices/chargers', {
+        title: '充电桩',
+        desc: '新能源汽车充电桩台账与计费（参考系统 设备管理 / 充电桩 复刻）',
+        icon: 'BatteryCharge',
+        toolbar: ['新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['特来电', '星星充电', '国家电网']),
+          filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号查询' }),
+          filter('chargerType', '桩类型', 'select', ['直流快充', '交流慢充']),
+          NET_FILTER
+        ],
+        columns: [
+          col('product', '所属产品', { width: 130 }),
+          col('chargerType', '桩类型', { width: 100 }),
+          col('devCode', '桩编号', { width: 150, sortable: true }),
+          col('devName', '桩名称', { width: 140, sortable: true }),
+          col('power', '功率(kW)', { width: 100 }),
+          col('poleName', '所属灯杆', { width: 140 }),
+          col('runStatus', '运行状态', { width: 90 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['启动充电', '停止充电', '修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['特来电', '星星充电', '国家电网']),
+          field('chargerType', '桩类型', 'select', true, ['直流快充', '交流慢充']),
+          field('devCode', '桩编号', 'input', true),
+          field('devName', '桩名称', 'input', true),
+          field('power', '额定功率(kW)', 'number', true),
+          field('voltage', '额定电压(V)', 'number'),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS),
+          field('poleName', '所属灯杆/位置', 'select', false, ['光亚展灯杆', '长沙路灯测试']),
+          field('lng', '设备经度', 'input'),
+          field('lat', '设备纬度', 'input')
+        ],
+        rows: [
+          { product: '特来电', chargerType: '直流快充', devCode: 'CS-CDG-001', devName: '长沙南站快充桩1号', power: 60, poleName: '长沙路灯测试', runStatus: '空闲', net: '在线', lastOnline: '2026-04-28 18:02:10' },
+          { product: '特来电', chargerType: '直流快充', devCode: 'CS-CDG-002', devName: '长沙南站快充桩2号', power: 60, poleName: '长沙路灯测试', runStatus: '充电中', net: '在线', lastOnline: '2026-04-28 18:03:55' },
+          { product: '星星充电', chargerType: '交流慢充', devCode: 'CS-CDM-001', devName: '光亚展慢充桩1号', power: 7, poleName: '光亚展灯杆', runStatus: '离线', net: '离线', lastOnline: '2025-12-01 09:12:00' },
+          { product: '国家电网', chargerType: '直流快充', devCode: 'CS-GDW-003', devName: '市政府快充桩3号', power: 120, poleName: '美人广场新1', runStatus: '故障', net: '在线', lastOnline: '2026-04-28 17:45:00' }
+        ]
+      }),
+      leaf('人脸识别', '/control/devices/face', {
+        title: '人脸识别',
+        desc: '人脸识别终端设备台账与通行记录（参考系统 设备管理 / 人脸识别 复刻）',
+        icon: 'User',
+        toolbar: ['新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['海康人脸门禁', '大华人脸终端']),
+          filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号查询' }),
+          filter('faceType', '设备类型', 'select', ['门禁', '闸机', '访客机']),
+          NET_FILTER
+        ],
+        columns: [
+          col('product', '所属产品', { width: 130 }),
+          col('faceType', '设备类型', { width: 100 }),
+          col('devCode', '设备编号', { width: 150, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('poleName', '所属灯杆', { width: 140 }),
+          col('runStatus', '运行状态', { width: 90 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['通行记录', '修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['海康人脸门禁', '大华人脸终端']),
+          field('faceType', '设备类型', 'select', true, ['门禁', '闸机', '访客机']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('model', '设备型号', 'input'),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS),
+          field('poleName', '所属灯杆/位置', 'select', false, ['光亚展灯杆', '长沙路灯测试']),
+          field('lng', '设备经度', 'input'),
+          field('lat', '设备纬度', 'input')
+        ],
+        rows: [
+          { product: '海康人脸门禁', faceType: '门禁', devCode: 'CS-FACE-001', devName: '产业园东门人脸门禁', poleName: '美人广场新1', runStatus: '正常', net: '在线', lastOnline: '2026-04-28 18:00:00' },
+          { product: '海康人脸门禁', faceType: '闸机', devCode: 'CS-FACE-002', devName: '地铁站闸机A', poleName: '长沙路灯测试', runStatus: '正常', net: '在线', lastOnline: '2026-04-28 17:58:20' },
+          { product: '大华人脸终端', faceType: '访客机', devCode: 'CS-FACE-003', devName: '政务中心访客机', poleName: '光亚展灯杆', runStatus: '离线', net: '离线', lastOnline: '2025-08-14 15:00:00' }
+        ]
+      }),
+      leaf('AC', '/control/devices/ac', {
+        title: 'AC(无线控制器)',
+        desc: '无线AC控制器台账，管理AP下发与漫游（参考系统 设备管理 / AC 复刻）',
+        icon: 'Connection',
+        toolbar: ['新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['华为AC', '锐捷AC', 'TP-LINK AC']),
+          filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号查询' }),
+          filter('mode', '管理模式', 'select', ['集中式', '云管理']),
+          NET_FILTER
+        ],
+        columns: [
+          col('product', '所属产品', { width: 130 }),
+          col('mode', '管理模式', { width: 100 }),
+          col('devCode', '设备编号', { width: 150, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('ip', '管理IP', { width: 130 }),
+          col('apCount', '管理AP数', { width: 100 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['AP列表', '修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['华为AC', '锐捷AC', 'TP-LINK AC']),
+          field('mode', '管理模式', 'select', true, ['集中式', '云管理']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('ip', '管理IP', 'input', true),
+          field('port', '管理端口', 'input', true),
+          field('apMax', '最大管理AP数', 'number', true),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS)
+        ],
+        rows: [
+          { product: '华为AC', mode: '集中式', devCode: 'CS-AC-001', devName: '产业园核心AC', ip: '10.0.0.1', apCount: 24, net: '在线', lastOnline: '2026-04-28 17:59:00' },
+          { product: '锐捷AC', mode: '云管理', devCode: 'CS-AC-002', devName: '光亚展会展AC', ip: '10.0.1.1', apCount: 16, net: '在线', lastOnline: '2026-04-28 17:55:30' },
+          { product: 'TP-LINK AC', mode: '集中式', devCode: 'CS-AC-003', devName: '市政府AC', ip: '10.0.2.1', apCount: 8, net: '离线', lastOnline: '2025-11-20 10:00:00' }
+        ]
+      }),
+      leaf('AP', '/control/devices/ap', {
+        title: 'AP(无线接入点)',
+        desc: '无线AP接入点台账（参考系统 设备管理 / AP 复刻）',
+        icon: 'WifiFilled',
+        toolbar: ['新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['华为AP', '锐捷AP', 'TP-LINK AP']),
+          filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号查询' }),
+          filter('apType', 'AP类型', 'select', ['室内', '室外', '面板']),
+          NET_FILTER
+        ],
+        columns: [
+          col('product', '所属产品', { width: 130 }),
+          col('apType', 'AP类型', { width: 90 }),
+          col('devCode', '设备编号', { width: 150, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('poleName', '所属灯杆', { width: 140 }),
+          col('ssid', 'SSID', { width: 130 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['关联AC', '修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['华为AP', '锐捷AP', 'TP-LINK AP']),
+          field('apType', 'AP类型', 'select', true, ['室内', '室外', '面板']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('mac', 'MAC地址', 'input', true),
+          field('ssid', 'SSID', 'input'),
+          field('poleName', '所属灯杆', 'select', false, ['光亚展灯杆', '长沙路灯测试']),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS)
+        ],
+        rows: [
+          { product: '华为AP', apType: '室外', devCode: 'CS-AP-001', devName: '广场AP-1', poleName: '美人广场新1', ssid: 'CS-Free-WiFi', net: '在线', lastOnline: '2026-04-28 17:58:00' },
+          { product: '华为AP', apType: '室外', devCode: 'CS-AP-002', devName: '广场AP-2', poleName: '美人广场新1', ssid: 'CS-Free-WiFi', net: '在线', lastOnline: '2026-04-28 17:57:50' },
+          { product: '锐捷AP', apType: '室内', devCode: 'CS-AP-003', devName: '展厅AP-1', poleName: '光亚展灯杆', ssid: 'GYZ-WiFi', net: '在线', lastOnline: '2026-04-28 17:56:40' },
+          { product: 'TP-LINK AP', apType: '面板', devCode: 'CS-AP-004', devName: '办公室AP-1', poleName: '长沙路灯测试', ssid: 'Office-WiFi', net: '离线', lastOnline: '2025-09-05 14:00:00' }
+        ]
+      }),
+      leaf('一键求助', '/control/devices/sos', {
+        title: '一键求助',
+        desc: 'SOS 一键求助按钮设备台账（参考系统 设备管理 / 一键求助 复刻）',
+        icon: 'Bell',
+        toolbar: ['新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['一键求助按钮', '紧急呼叫器']),
+          filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号查询' }),
+          filter('alarmStatus', '求助状态', 'select', ['正常', '求助中', '已处理']),
+          NET_FILTER
+        ],
+        columns: [
+          col('product', '所属产品', { width: 130 }),
+          col('devCode', '设备编号', { width: 150, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('poleName', '所属灯杆', { width: 140 }),
+          col('alarmStatus', '求助状态', { width: 100 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['报警记录', '修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['一键求助按钮', '紧急呼叫器']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS),
+          field('poleName', '所属灯杆', 'select', false, ['光亚展灯杆', '长沙路灯测试']),
+          field('lng', '设备经度', 'input'),
+          field('lat', '设备纬度', 'input')
+        ],
+        rows: [
+          { product: '一键求助按钮', devCode: 'CS-SOS-001', devName: '橘子洲景区求助按钮1', poleName: '长沙路灯测试', alarmStatus: '正常', net: '在线', lastOnline: '2026-04-28 18:05:00' },
+          { product: '一键求助按钮', devCode: 'CS-SOS-002', devName: '岳麓山景区求助按钮3', poleName: '美人广场新1', alarmStatus: '已处理', net: '在线', lastOnline: '2026-04-27 22:14:30' },
+          { product: '紧急呼叫器', devCode: 'CS-SOS-003', devName: '地铁站紧急呼叫器A', poleName: '光亚展灯杆', alarmStatus: '正常', net: '在线', lastOnline: '2026-04-28 17:50:00' },
+          { product: '一键求助按钮', devCode: 'CS-SOS-004', devName: '湘江风光带求助按钮5', poleName: '灯具展示06', alarmStatus: '求助中', net: '在线', lastOnline: '2026-04-28 18:06:00' }
+        ]
+      }),
+      leaf('广播设备', '/control/devices/broadcast', {
+        title: '广播设备',
+        desc: 'IP广播/音柱设备台账与定时广播策略（参考系统 设备管理 / 广播设备 复刻）',
+        icon: 'Microphone',
+        toolbar: ['定时广播', '新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['IP音柱', '号角喇叭', '室内广播']),
+          filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号查询' }),
+          filter('broadcastType', '设备类型', 'select', ['IP音柱', '号角喇叭', '室内广播']),
+          NET_FILTER
+        ],
+        columns: [
+          col('product', '所属产品', { width: 130 }),
+          col('broadcastType', '设备类型', { width: 100 }),
+          col('devCode', '设备编号', { width: 150, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('poleName', '所属灯杆', { width: 140 }),
+          col('volume', '当前音量', { width: 90 }),
+          col('net', '网络状态', { width: 86 }),
+          col('lastOnline', '最后在线时间', { width: 160, time: true })
+        ],
+        actions: ['广播下发', '修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['IP音柱', '号角喇叭', '室内广播']),
+          field('broadcastType', '设备类型', 'select', true, ['IP音柱', '号角喇叭', '室内广播']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('power', '额定功率(W)', 'number'),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS),
+          field('poleName', '所属灯杆', 'select', false, ['光亚展灯杆', '长沙路灯测试']),
+          field('lng', '设备经度', 'input'),
+          field('lat', '设备纬度', 'input')
+        ],
+        rows: [
+          { product: 'IP音柱', broadcastType: 'IP音柱', devCode: 'CS-BC-001', devName: '橘子洲IP音柱1号', poleName: '长沙路灯测试', volume: 70, net: '在线', lastOnline: '2026-04-28 17:56:00' },
+          { product: 'IP音柱', broadcastType: 'IP音柱', devCode: 'CS-BC-002', devName: '湘江风光带音柱3号', poleName: '美人广场新1', volume: 65, net: '在线', lastOnline: '2026-04-28 17:55:00' },
+          { product: '号角喇叭', broadcastType: '号角喇叭', devCode: 'CS-BC-003', devName: '岳麓山号角喇叭2号', poleName: '光亚展灯杆', volume: 80, net: '离线', lastOnline: '2025-10-01 08:00:00' },
+          { product: '室内广播', broadcastType: '室内广播', devCode: 'CS-BC-004', devName: '地铁站室内广播A', poleName: '灯具展示06', volume: 50, net: '在线', lastOnline: '2026-04-28 17:40:00' }
+        ]
+      }),
+      leaf('智能门锁', '/control/devices/locks', {
+        title: '智能门锁',
+        desc: '灯杆配电柜智能门锁台账（参考系统 设备管理 / 智能门锁 复刻）',
+        icon: 'Lock',
+        toolbar: ['远程开锁', '新增', '批量删除'],
+        filters: [
+          filter('product', '所属产品', 'select', ['海康智能门锁', '大华门锁', '涂鸦门锁']),
+          filter('kw', '名称或编号', 'input', null, { placeholder: '请输入名称或编号查询' }),
+          filter('lockStatus', '门锁状态', 'select', ['已关', '已开', '报警']),
+          NET_FILTER
+        ],
+        columns: [
+          col('product', '所属产品', { width: 130 }),
+          col('devCode', '设备编号', { width: 150, sortable: true }),
+          col('devName', '设备名称', { width: 140, sortable: true }),
+          col('poleName', '所属灯杆', { width: 140 }),
+          col('lockStatus', '门锁状态', { width: 90 }),
+          col('lastOpenUser', '最后开锁人', { width: 110 }),
+          col('lastOpenTime', '最后开锁时间', { width: 158, time: true }),
+          col('net', '网络状态', { width: 86 })
+        ],
+        actions: ['开锁记录', '修改', '详情', '删除'],
+        form: [
+          field('product', '所属产品', 'select', true, ['海康智能门锁', '大华门锁', '涂鸦门锁']),
+          field('devCode', '设备编号', 'input', true),
+          field('devName', '设备名称', 'input', true),
+          field('level', '所属层级', 'select', true, LEVEL_OPTIONS),
+          field('poleName', '所属灯杆', 'select', true, ['美人广场新1', '光亚展灯杆', '长沙路灯测试']),
+          field('lng', '设备经度', 'input'),
+          field('lat', '设备纬度', 'input')
+        ],
+        rows: [
+          { product: '海康智能门锁', devCode: 'CS-LOCK-001', devName: '配电柜1号锁', poleName: '美人广场新1', lockStatus: '已关', lastOpenUser: '运维张工', lastOpenTime: '2026-04-28 09:30:00', net: '在线' },
+          { product: '海康智能门锁', devCode: 'CS-LOCK-002', devName: '配电柜2号锁', poleName: '光亚展灯杆', lockStatus: '已开', lastOpenUser: '-', lastOpenTime: '-', net: '在线' },
+          { product: '大华门锁', devCode: 'CS-LOCK-003', devName: '配电柜3号锁', poleName: '长沙路灯测试', lockStatus: '报警', lastOpenUser: '未知', lastOpenTime: '2026-04-28 03:15:00', net: '在线' },
+          { product: '涂鸦门锁', devCode: 'CS-LOCK-004', devName: '灯杆检修锁01', poleName: '灯具展示06', lockStatus: '已关', lastOpenUser: '运维李工', lastOpenTime: '2026-04-27 14:20:00', net: '离线' }
+        ]
       })
     ], 'Histogram'),
 
