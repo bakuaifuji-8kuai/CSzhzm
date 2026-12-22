@@ -203,12 +203,18 @@
     <el-dialog
       v-model="formDlg.open"
       :title="formDlg.title"
-      width="660px"
+      :width="hasAssetInfo ? '860px' : '660px'"
       destroy-on-close
       :close-on-click-modal="false"
       class="zg-gen__dialog"
     >
-      <el-form ref="formRef" :model="formDlg.model" :rules="formRules" label-position="left" label-width="112px" class="zg-gen__form">
+      <!-- 页签：基本信息 / 资产信息（设备类页面启用 assetInfo 后显示） -->
+      <el-tabs v-if="hasAssetInfo" v-model="formDlg.tab" class="zg-gen__dlgtabs">
+        <el-tab-pane label="基本信息" name="basic" />
+        <el-tab-pane label="资产信息" name="asset" />
+      </el-tabs>
+
+      <el-form v-show="!hasAssetInfo || formDlg.tab === 'basic'" ref="formRef" :model="formDlg.model" :rules="formRules" label-position="left" label-width="112px" class="zg-gen__form">
         <el-row :gutter="18">
           <el-col v-for="f in formFields" :key="f.prop" :span="f.type === 'textarea' ? 24 : 12">
             <el-form-item :label="f.label" :prop="f.prop">
@@ -243,6 +249,96 @@
           </el-col>
         </el-row>
       </el-form>
+
+      <!-- 资产信息页签：资产类别/资产编码/自动编码/行政区/品牌/型号/购置日期/购置金额/维保期限/备注信息/资产图片 -->
+      <div v-if="hasAssetInfo" v-show="formDlg.tab === 'asset'" class="zg-gen__assetpane">
+        <el-tabs v-if="assetTabNames.length > 1" v-model="assetDlg.tab" class="zg-gen__assettabs">
+          <el-tab-pane v-for="n in assetTabNames" :key="n" :label="n" :name="n" />
+        </el-tabs>
+        <el-form ref="assetFormRef" :model="assetModel" :rules="assetRules" label-position="left" label-width="106px" class="zg-gen__form zg-gen__assetform">
+          <el-row :gutter="12">
+            <el-col :span="8">
+              <el-form-item label="资产类别" prop="category">
+                <el-select v-model="assetModel.category" placeholder="请选择资产类别" style="width: 100%">
+                  <el-option v-for="o in ASSET_CATEGORY_OPTIONS" :key="o" :label="o" :value="o" />
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="资产编码" prop="code">
+                <el-input
+                  :model-value="assetModel.autoCode === '打开' ? '' : assetModel.code"
+                  :disabled="assetModel.autoCode === '打开'"
+                  :placeholder="assetModel.autoCode === '打开' ? '已经开启自动编码' : '请输入资产编码'"
+                  @update:model-value="(v) => (assetModel.code = v)"
+                />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="自动编码">
+                <el-radio-group v-model="assetModel.autoCode">
+                  <el-radio value="打开">打开</el-radio>
+                  <el-radio value="关闭">关闭</el-radio>
+                </el-radio-group>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="行政区" prop="region">
+                <el-cascader v-model="assetModel.region" :options="ASSET_REGION_TREE" placeholder="请选择行政区" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="品牌" prop="brand">
+                <el-input v-model="assetModel.brand" maxlength="10" show-word-limit placeholder="请输入品牌" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="型号" prop="model">
+                <el-input v-model="assetModel.model" maxlength="10" show-word-limit placeholder="请输入型号" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="购置日期" prop="purchaseDate">
+                <el-date-picker v-model="assetModel.purchaseDate" type="date" value-format="YYYY-MM-DD" placeholder="请选择购置日期" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="购置金额(元)" prop="amount">
+                <el-input-number v-model="assetModel.amount" :min="0" :precision="2" :step="100" controls-position="right" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="维保期限(月)" prop="warrantyMonths">
+                <el-input-number v-model="assetModel.warrantyMonths" :min="0" :max="600" controls-position="right" style="width: 100%" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item label="备注信息" prop="remark">
+                <el-input v-model="assetModel.remark" type="textarea" :rows="2" placeholder="请输入" />
+              </el-form-item>
+            </el-col>
+            <el-col :span="24">
+              <el-form-item label="资产图片">
+                <div class="zg-gen__assetupload">
+                  <el-upload
+                    v-model:file-list="assetModel.fileList"
+                    list-type="picture-card"
+                    :auto-upload="false"
+                    :limit="1"
+                    accept=".png,.jpg,.jpeg"
+                    :on-change="onAssetImageChange"
+                    :on-remove="onAssetImageRemove"
+                    :on-exceed="onAssetImageExceed"
+                  >
+                    <el-icon><Plus /></el-icon>
+                  </el-upload>
+                  <div class="zg-gen__uploadtip">请上传 大小不超过 5MB 格式为 png/jpg/jpeg 的文件</div>
+                </div>
+              </el-form-item>
+            </el-col>
+          </el-row>
+        </el-form>
+      </div>
       <template #footer>
         <el-button @click="formDlg.open = false">取消</el-button>
         <el-button type="primary" @click="submitForm">确定</el-button>
@@ -317,6 +413,13 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import { buildRows, emptyModel } from './mockFactory.js'
+import {
+  ASSET_CATEGORY_OPTIONS,
+  ASSET_REGION_TREE,
+  normalizeAssetModel,
+  finalizeAssetModel,
+  assetDetailItems
+} from './assetInfo.js'
 
 use([CanvasRenderer, BarChart, LineChart, PieChart, GridComponent, TooltipComponent, LegendComponent])
 
@@ -533,7 +636,7 @@ function onReset() {
 
 // ---------- 表单 ----------
 const formRef = ref(null)
-const formDlg = reactive({ open: false, mode: 'create', title: '新增', model: {}, rowRef: null })
+const formDlg = reactive({ open: false, mode: 'create', tab: 'basic', title: '新增', model: {}, rowRef: null })
 
 const formFields = computed(() => {
   const v = view.value
@@ -562,6 +665,74 @@ const formRules = computed(() => {
   return rules
 })
 
+// ---------- 资产信息页签（设备类页面通过 spec.assetInfo 启用） ----------
+const hasAssetInfo = computed(() => {
+  const a = view.value.assetInfo
+  return !!(a === true || (a && typeof a === 'object' && Object.keys(a).length))
+})
+const assetTabNames = computed(() => {
+  const a = view.value.assetInfo
+  if (a && typeof a === 'object' && Array.isArray(a.tabs) && a.tabs.length) return a.tabs
+  return ['']
+})
+const assetModels = ref([])
+const assetDlg = reactive({ tab: '' })
+const assetFormRef = ref(null)
+const assetModel = computed(() => {
+  const names = assetTabNames.value
+  const idx = Math.max(0, names.indexOf(assetDlg.tab))
+  return assetModels.value[idx] || assetModels.value[0] || {}
+})
+const assetRules = computed(() => ({
+  category: [{ required: true, message: '请选择资产类别', trigger: 'change' }],
+  region: [{ required: true, message: '请选择行政区', trigger: 'change' }],
+  code: [{
+    required: true,
+    validator: (_rule, value, callback) => {
+      if (assetModel.value.autoCode !== '打开' && !String(value ?? '').trim()) callback(new Error('请输入资产编码'))
+      else callback()
+    },
+    trigger: 'blur'
+  }]
+}))
+
+function initAssetDlg(row) {
+  if (!hasAssetInfo.value) return
+  const names = assetTabNames.value
+  assetModels.value = names.map((n) => {
+    const src = row ? (names.length > 1 ? (row.assets && row.assets[n]) : row.asset) : null
+    return normalizeAssetModel(src)
+  })
+  assetDlg.tab = names[0]
+}
+
+function onAssetImageChange(file, fileList) {
+  if (!file) return
+  const isImg = file.raw ? ['image/png', 'image/jpeg'].includes(file.raw.type) : /\.(png|jpe?g)$/i.test(file.name || '')
+  if (!isImg) {
+    ElMessage.warning('仅支持 png/jpg/jpeg 格式的图片')
+    if (assetModel.value) assetModel.value.fileList = (fileList || []).filter((f) => f.uid !== file.uid)
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    ElMessage.warning('图片大小不能超过 5MB')
+    if (assetModel.value) assetModel.value.fileList = (fileList || []).filter((f) => f.uid !== file.uid)
+    return
+  }
+  if (!file.url && file.raw) file.url = URL.createObjectURL(file.raw)
+  if (assetModel.value) {
+    assetModel.value.images = (assetModel.value.fileList || []).map((f) => ({ name: f.name, url: f.url || '' }))
+  }
+}
+function onAssetImageRemove(file, fileList) {
+  if (assetModel.value) {
+    assetModel.value.images = (fileList || []).map((f) => ({ name: f.name, url: f.url || '' }))
+  }
+}
+function onAssetImageExceed() {
+  ElMessage.warning('最多上传 1 张资产图片，请先移除后再上传')
+}
+
 function openCreate() {
   const model = emptyModel(formFields.value)
   // 下拉字段给一个合理默认值
@@ -571,27 +742,71 @@ function openCreate() {
       if (opts.length) model[f.prop] = opts[0].value
     }
   })
-  Object.assign(formDlg, { open: true, mode: 'create', title: `新增${props.spec.title.replace(/管理$/, '')}`, model, rowRef: null })
-  nextTick(() => formRef.value?.clearValidate?.())
+  Object.assign(formDlg, { open: true, mode: 'create', tab: 'basic', title: `新增${props.spec.title.replace(/管理$/, '')}`, model, rowRef: null })
+  initAssetDlg(null)
+  nextTick(() => {
+    formRef.value?.clearValidate?.()
+    assetFormRef.value?.clearValidate?.()
+  })
 }
 
 function openEdit(row) {
   const model = { ...row }
   formFields.value.forEach((f) => { if (model[f.prop] === undefined) model[f.prop] = '' })
-  Object.assign(formDlg, { open: true, mode: 'edit', title: `修改${props.spec.title.replace(/管理$/, '')}`, model, rowRef: row })
-  nextTick(() => formRef.value?.clearValidate?.())
+  Object.assign(formDlg, { open: true, mode: 'edit', tab: 'basic', title: `修改${props.spec.title.replace(/管理$/, '')}`, model, rowRef: row })
+  initAssetDlg(row)
+  nextTick(() => {
+    formRef.value?.clearValidate?.()
+    assetFormRef.value?.clearValidate?.()
+  })
 }
 
 async function submitForm() {
+  let basicOk = true
   if (formRef.value) {
     try {
       await formRef.value.validate()
     } catch (e) {
-      ElMessage.warning('请完善必填项后再提交')
-      return
+      basicOk = false
     }
   }
+  // 资产信息：逐个资产子页签校验（灯控资产 / 灯具资产）
+  let badAssetTab = ''
+  if (hasAssetInfo.value && assetFormRef.value) {
+    const names = assetTabNames.value
+    for (let i = 0; i < assetModels.value.length; i++) {
+      assetDlg.tab = names[i]
+      await nextTick()
+      try {
+        await assetFormRef.value.validate()
+      } catch (e) {
+        badAssetTab = names[i] || '资产信息'
+        break
+      }
+    }
+  }
+  if (!basicOk) {
+    formDlg.tab = 'basic'
+    ElMessage.warning('请完善必填项后再提交')
+    return
+  }
+  if (badAssetTab) {
+    formDlg.tab = 'asset'
+    ElMessage.warning(`请完善「${badAssetTab}」必填项后再提交`)
+    return
+  }
   const model = { ...formDlg.model }
+  // 资产信息写回行记录
+  if (hasAssetInfo.value) {
+    const names = assetTabNames.value
+    const list = assetModels.value.map((m) => finalizeAssetModel(m))
+    if (names.length > 1) {
+      model.assets = {}
+      names.forEach((n, i) => { model.assets[n] = list[i] })
+    } else {
+      model.asset = list[0]
+    }
+  }
   if (formDlg.mode === 'create') {
     const newRow = { id: `new-${Date.now()}`, ...model }
     columns.value.forEach((c) => {
@@ -625,6 +840,18 @@ const detailItems = computed(() => {
   formFields.value.forEach((f) => {
     if (!seen.has(f.prop) && row[f.prop] !== undefined) items.push({ label: f.label, value: row[f.prop] === true ? '是' : row[f.prop] === false ? '否' : String(row[f.prop] || '-') })
   })
+  // 资产信息（设备类页面启用资产信息页签时展示）
+  if (hasAssetInfo.value) {
+    const names = assetTabNames.value
+    if (names.length > 1) {
+      names.forEach((n) => {
+        const a = row.assets && row.assets[n]
+        if (a) assetDetailItems(a).forEach((it) => items.push({ label: `${n}·${it.label}`, value: it.value }))
+      })
+    } else if (row.asset) {
+      assetDetailItems(row.asset).forEach((it) => items.push(it))
+    }
+  }
   return items
 })
 function openDetail(row) {
@@ -964,4 +1191,33 @@ onBeforeUnmount(() => {})
 .zg-gen__dim { display: flex; flex-direction: column; gap: 14px; }
 .zg-gen__dim-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #334155; }
 .zg-gen__dim-row > span:first-child { width: 76px; color: #64748b; flex-shrink: 0; }
+
+/* 弹窗页签：基本信息 / 资产信息 */
+.zg-gen__dlgtabs {
+  :deep(.el-tabs__header) { margin-bottom: 14px; }
+  :deep(.el-tabs__nav-wrap::after) { display: none; }
+  :deep(.el-tabs__active-bar) { display: none; }
+  :deep(.el-tabs__item) {
+    height: 30px; line-height: 30px; padding: 0 16px !important; margin-right: 8px;
+    border: 1px solid #e2e8f0; border-radius: 6px;
+    font-size: 13px; color: #475569;
+    &.is-active { color: #fff; background: linear-gradient(135deg, #6366f1, #8b5cf6); border-color: transparent; }
+  }
+  :deep(.el-tabs__content) { display: none; }
+}
+.zg-gen__assettabs {
+  :deep(.el-tabs__header) { margin-bottom: 12px; }
+  :deep(.el-tabs__content) { display: none; }
+  :deep(.el-tabs__item) { font-size: 13px; }
+}
+.zg-gen__assetpane { padding-top: 2px; }
+.zg-gen__assetupload { display: flex; flex-direction: column; gap: 4px; }
+.zg-gen__uploadtip { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+.zg-gen__assetpane :deep(.el-upload--picture-card),
+.zg-gen__assetpane :deep(.el-upload-list--picture-card .el-upload-list__item) {
+  width: 92px; height: 92px;
+  --el-upload-picture-card-size: 92px;
+}
+.zg-gen__assetpane :deep(.el-upload-list--picture-card) { --el-upload-list-picture-card-size: 92px; }
+.zg-gen__dialog :deep(.el-dialog__body) { max-height: 72vh; overflow-y: auto; }
 </style>

@@ -3,6 +3,7 @@
  * 规则：确定性生成（同一路径刷新后数据一致），字段值按列名语义匹配，
  * 共享业务数据池（项目层级/配电柜/集控/灯杆/路灯/人员）保证上下游数据闭环、一切数据皆有源。
  */
+import { generateAssetCode, categoryByTitle, categoryOfTab, ASSET_DISTRICTS } from './assetInfo.js'
 
 // ---------- 确定性伪随机 ----------
 function hashStr(s) {
@@ -270,6 +271,33 @@ export function sampleValue(column, prop, index, rnd, ctx = {}) {
 }
 
 /**
+ * 设备类页面启用「资产信息」页签时，按行生成确定性的资产档案（编辑回显 / 详情展示，一切数据皆有源）
+ * @param {string} title 页面标题（灯杆管理 → 资产类别 灯杆）
+ * @param {number} index 行序号
+ * @param {function} rnd 确定性随机函数
+ * @param {string} tabName 资产子页签（灯控资产 / 灯具资产）
+ */
+function buildAssetInfo(title, index, rnd, tabName = '') {
+  const category = tabName ? (categoryOfTab(tabName) || categoryByTitle(title)) : categoryByTitle(title)
+  const region = ['湖南省', '长沙市', pick(ASSET_DISTRICTS, rnd)]
+  const month = pad(1 + Math.floor(rnd() * 9))
+  const day = pad(1 + Math.floor(rnd() * 27))
+  return {
+    category,
+    autoCode: '打开',
+    code: generateAssetCode({ category }, String(1001 + index * 13)),
+    region,
+    brand: pick(POOLS.vendors, rnd),
+    model: `${(category || '资产').slice(0, 4)}-${pad(100 + index * 7, 4)}`,
+    purchaseDate: `2026-${month}-${day}`,
+    amount: Number((600 + rnd() * 4800).toFixed(2)),
+    warrantyMonths: pick([12, 24, 36], rnd),
+    remark: '',
+    images: []
+  }
+}
+
+/**
  * 根据 spec 生成初始行数据
  * @param {object} view 合并后的视图 spec（含 columns / rows / filters / seed）
  * @param {string} seedKey 确定性种子（一般用页面路径）
@@ -302,6 +330,16 @@ export function buildRows(view, seedKey = 'seed') {
         }
       }
     })
+    // 设备类页面启用「资产信息」页签时，同步生成行资产档案
+    if (view.assetInfo) {
+      const tabs = view.assetInfo && Array.isArray(view.assetInfo.tabs) ? view.assetInfo.tabs : null
+      if (tabs && tabs.length > 1) {
+        row.assets = {}
+        tabs.forEach((t) => { row.assets[t] = buildAssetInfo(view.title || '', i, rnd, t) })
+      } else {
+        row.asset = buildAssetInfo(view.title || '', i, rnd, tabs && tabs[0] ? tabs[0] : '')
+      }
+    }
     rows.push(row)
   }
   return rows

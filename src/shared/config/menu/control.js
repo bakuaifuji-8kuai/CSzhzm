@@ -63,6 +63,7 @@ export default {
     group('供电管理', [
       customLeaf('快捷首页', '/control/power/home', 'PowerDashboard'),
       leaf('配电柜', '/control/power/cabinet', {
+        assetInfo: true,
         title: '配电柜',
         desc: '配电柜台账与温湿度、门锁、门磁、烟感、水浸状态监测（参考系统 供电管理 / 配电柜 复刻，9 条原始示例数据）',
         icon: 'Box',
@@ -133,6 +134,7 @@ export default {
         ]
       }),
       leaf('集控设备', '/control/power/controllers', {
+        assetInfo: true,
         title: '集控设备',
         desc: '集中控制器台账、回路控制、模块信息、能耗统计与告警信息（参考系统 供电管理 / 集控设备 复刻；详情弹窗支持 5 页签：基本信息/回路控制/模块信息/能耗统计/告警信息）',
         icon: 'Cpu',
@@ -373,6 +375,7 @@ export default {
     // ───────────────────────── 设备管理（参考系统 设备管理 9 页 GenericPage 对齐复刻） ─────────────────────────
     group('设备管理', [
       leaf('灯杆管理', '/control/devices/poles', {
+        assetInfo: true,
         title: '灯杆管理',
         desc: '按层级维护灯杆设备档案与挂载设备（参考系统 设备管理 / 灯杆管理 复刻）',
         icon: 'Flag',
@@ -409,6 +412,7 @@ export default {
         ]
       }),
       leaf('灯控管理', '/control/devices/controllers', {
+        assetInfo: { tabs: ['灯控资产', '灯具资产'] },
         title: '灯控管理',
         desc: '灯控器台账、回路与调光参数（参考系统 设备管理 / 灯控管理 复刻）',
         icon: 'Cpu',
@@ -447,6 +451,7 @@ export default {
         ]
       }),
       leaf('灯具管理', '/control/devices/fixtures', {
+        assetInfo: true,
         title: '灯具管理',
         desc: '灯具设备台账与批量开关调光（参考系统 设备管理 / 灯具管理 复刻）',
         icon: 'Sunny',
@@ -482,6 +487,7 @@ export default {
         ]
       }),
       leaf('录像机', '/control/devices/recorders', {
+        assetInfo: true,
         title: '录像机',
         desc: 'NVR 录像设备台账（参考系统 设备管理 / 录像机 复刻，当前无示例数据）',
         icon: 'VideoCamera',
@@ -518,6 +524,7 @@ export default {
         rows: []
       }),
       leaf('摄像头', '/control/devices/cameras', {
+        assetInfo: true,
         title: '摄像头',
         desc: '枪机/球机摄像头台账（参考系统 设备管理 / 摄像头 复刻）',
         icon: 'Aim',
@@ -560,6 +567,7 @@ export default {
         ]
       }),
       leaf('环境传感器', '/control/devices/env', {
+        assetInfo: true,
         title: '环境传感器',
         desc: '温湿度等环境传感器台账（参考系统 设备管理 / 环境传感器 复刻）',
         icon: 'Cloud',
@@ -594,6 +602,7 @@ export default {
         ]
       }),
       leaf('光照度传感器', '/control/devices/luminance', {
+        assetInfo: true,
         title: '光照度传感器',
         desc: '光照度传感器台账（参考系统 设备管理 / 光照度传感器 复刻）',
         icon: 'Sunny',
@@ -630,6 +639,7 @@ export default {
         ]
       }),
       leaf('水浸传感器', '/control/devices/water', {
+        assetInfo: true,
         title: '水浸传感器',
         desc: '水浸传感器台账（参考系统 设备管理 / 水浸传感器 复刻）',
         icon: 'WaterDrop',
@@ -666,6 +676,7 @@ export default {
         ]
       }),
       leaf('烟雾传感器', '/control/devices/smoke', {
+        assetInfo: true,
         title: '烟雾传感器',
         desc: '烟雾传感器台账（参考系统 设备管理 / 烟雾传感器 复刻）',
         icon: 'Warning',
@@ -700,6 +711,7 @@ export default {
         ]
       }),
       leaf('充电桩', '/control/devices/chargers', {
+        assetInfo: true,
         title: '充电桩',
         desc: '新能源汽车充电桩台账与计费（参考系统 设备管理 / 充电桩 复刻）',
         icon: 'BatteryCharge',
@@ -742,6 +754,7 @@ export default {
         ]
       }),
       leaf('人脸识别', '/control/devices/face', {
+        assetInfo: true,
         title: '人脸识别',
         desc: '人脸识别终端设备台账与通行记录（参考系统 设备管理 / 人脸识别 复刻）',
         icon: 'User',
@@ -781,6 +794,7 @@ export default {
         ]
       }),
       leaf('AC', '/control/devices/ac', {
+        assetInfo: true,
         title: 'AC(无线控制器)',
         desc: '无线AC控制器台账，管理AP下发与漫游（参考系统 设备管理 / AC 复刻）',
         icon: 'Connection',
@@ -819,6 +833,7 @@ export default {
         ]
       }),
       leaf('AP', '/control/devices/ap', {
+        assetInfo: true,
         title: 'AP(无线接入点)',
         desc: '无线AP接入点台账（参考系统 设备管理 / AP 复刻）',
         icon: 'WifiFilled',
@@ -858,6 +873,7 @@ export default {
         ]
       }),
       leaf('一键求助', '/control/devices/sos', {
+        assetInfo: true,
         title: '一键求助',
         desc: 'SOS 一键求助按钮设备台账（参考系统 设备管理 / 一键求助 复刻）',
         icon: 'Bell',
@@ -895,6 +911,7 @@ export default {
         ]
       }),
       leaf('广播设备', '/control/devices/broadcast', {
+        assetInfo: true,
         title: '广播设备',
         desc: 'IP广播/音柱设备台账与定时广播策略（参考系统 设备管理 / 广播设备 复刻）',
         icon: 'Microphone',
@@ -935,6 +952,7 @@ export default {
         ]
       }),
       leaf('智能门锁', '/control/devices/locks', {
+        assetInfo: true,
         title: '智能门锁',
         desc: '灯杆配电柜智能门锁台账（参考系统 设备管理 / 智能门锁 复刻）',
         icon: 'Lock',
@@ -1275,6 +1293,7 @@ export default {
         ]
       }),
       leaf('发布屏管理', '/control/publish/screens', {
+        assetInfo: true,
         title: '发布屏管理',
         desc: '信息发布屏设备台账、网络状态与远程控制（参考系统 更多 / 信息发布 发布屏管理 复刻）',
         icon: 'Monitor',
