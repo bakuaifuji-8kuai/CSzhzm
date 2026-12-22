@@ -636,15 +636,7 @@ function togglePlan(p) {
 }
 
 // ============ 片区 & 自动巡航 ============
-const zones = [
-  { name: '五一商圈', x: -22, z: -53 },
-  { name: '芙蓉广场', x: 135, z: -124 },
-  { name: '湘江风光带', x: -142, z: -146 },
-  { name: '麓山片区', x: -232, z: 94 },
-  { name: '解放西片区', x: 36, z: 57 },
-  { name: '高新技术产业开发区', x: 218, z: 50 },
-  { name: '人民东路片区', x: 310, z: -59 }
-]
+const ZONE_NAMES = ['五一商圈', '芙蓉广场', '湘江风光带', '麓山片区', '解放西片区', '高新技术产业开发区', '人民东路片区']
 const tourOn = ref(true)
 const tourIndex = ref(-1)
 const activeZone = ref('')
@@ -744,6 +736,14 @@ const markers = [
   { id: 'm25', layer: '灯控', name: '人民东路 026 号灯控', x: 83, y: 42, area: '人民东路片区', tone: 'cyan', status: '在线', lng: 113.012, lat: 28.193, brightness: 70 },
   { id: 'm26', layer: '灯杆', name: '人民东路 026 号杆', x: 86, y: 46, area: '人民东路片区', tone: 'cyan', status: '在线', lng: 113.014, lat: 28.191 }
 ]
+
+// 片区锚点取该片区设备点位的真实经纬度中心（与长沙真实地图对齐）
+const zones = ZONE_NAMES.map((name) => {
+  const ms = markers.filter((m) => m.area === name)
+  const lng = ms.reduce((s, m) => s + m.lng, 0) / ms.length
+  const lat = ms.reduce((s, m) => s + m.lat, 0) / ms.length
+  return { name, lng: +lng.toFixed(4), lat: +lat.toFixed(4) }
+})
 
 const keyword = ref('')
 const appliedKeyword = ref('')
@@ -910,7 +910,9 @@ function closeDetail() {
   selectedMarker.value = null
   sceneRef.value?.setSelected(null)
 }
-function onMapClick() {
+function onMapClick(e) {
+  // WebGL 画布点击由 three.js Raycaster（onScenePick / onSceneZone）处理；冒泡到此处会立即清空刚打开的详情或片区卡
+  if (e && e.target && e.target.tagName === 'CANVAS') return
   if (selectedMarker.value) {
     selectedMarker.value = null
     sceneRef.value?.setSelected(null)

@@ -1,13 +1,20 @@
 /**
- * 智光云枢 · 数据概览大屏 · three.js WebGL 真 3D 城市场景引擎
- * - 等距/透视 3D 城市：建筑群（InstancedMesh + 窗格夜光贴图）、湘江水系、绿地、发光路网、地标塔光束、
- *   空中粒子、道路流光粒子
- * - 交互：OrbitControls 旋转/缩放/平移、Raycaster 点位拾取与片区拾取、悬停回调、相机平滑飞行
- * - 昼夜：setTimeOfDay 0-24 控制天空/雾效/窗光/路灯光/光束强度
- * - 2D/3D：setViewMode 在透视 3D 与俯视 2D 间平滑切换
+ * 智光云枢 · 数据概览大屏 · three.js WebGL 真 3D 场景引擎（长沙市区真实地理底图版）
+ * - 底图：长沙市区真实地理数据（DataV 行政区划 + OSM 路网/湘江水系/橘子洲/公园山体/湖泊）
+ *   · 行政区划 3D 抬升板块 + 发光边界
+ *   · 湘江 / 梅溪湖 / 月湖 水体 + 江水流动光点；橘子洲、岳麓山、烈士公园等绿地
+ *   · 真实路网分级发光带（快速路/主干道/次干道）+ 道路流光粒子
+ *   · 地标标注（五一广场/橘子洲/岳麓山/长沙南站等）+ 关键地标光柱
+ *   · 设备点位按真实经纬度落图；片区标签取片区设备经纬度中心
+ * - 交互：OrbitControls 旋转/缩放/平移、Raycaster 点位/片区拾取、悬停回调、相机平滑飞行
+ * - 昼夜：setTimeOfDay 0-24；2D/3D：setViewMode 平滑切换
  */
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import {
+  csProject, CS_VIEW, CS_DISTRICTS, CS_ROADS, CS_WATER, CS_PARKS,
+  CS_LANDMARKS, CS_ROAD_LABELS, CS_PLATE_HEIGHT
+} from './changshaGeo.js'
 
 const TONE_COLOR = {
   cyan: '#38bdf8',
@@ -16,10 +23,10 @@ const TONE_COLOR = {
   amber: '#fbbf24',
   pink: '#f472b6'
 }
-const TONE_HEX = { cyan: 0x38bdf8, red: 0xfb7185, green: 0x34d399, amber: 0xfbbf24, pink: 0xf472b6 }
 
-const DEFAULT_CAM = new THREE.Vector3(520, 650, 830)
-const DEFAULT_TARGET = new THREE.Vector3(0, 10, 0)
+const DEFAULT_CAM = new THREE.Vector3(600, 700, 880)
+const DEFAULT_TARGET = new THREE.Vector3(0, 6, 0)
+const MAP_TOP = CS_PLATE_HEIGHT // 地图板块顶面高度
 
 function mulberry32(a) {
   return function () {
@@ -55,52 +62,6 @@ function makeRadialTexture() {
   return canvasTexture(c)
 }
 
-function makeWindowTexture(rnd) {
-  const c = makeCanvas(64, 128)
-  const ctx = c.getContext('2d')
-  const bg = ctx.createLinearGradient(0, 0, 0, 128)
-  bg.addColorStop(0, '#1c4a8f')
-  bg.addColorStop(1, '#0a2350')
-  ctx.fillStyle = bg
-  ctx.fillRect(0, 0, 64, 128)
-  const cols = 5
-  const rows = 10
-  const cw = 64 / cols
-  const ch = 128 / rows
-  for (let r = 0; r < rows; r++) {
-    for (let col = 0; col < cols; col++) {
-      const lit = rnd() < 0.44
-      ctx.globalAlpha = lit ? 0.55 + rnd() * 0.45 : 0.85
-      ctx.fillStyle = lit ? (rnd() < 0.7 ? '#ffd27a' : '#7dd3fc') : '#0e2c5f'
-      ctx.fillRect(col * cw + 2.4, r * ch + 2.6, cw - 4.8, ch - 5.2)
-    }
-  }
-  ctx.globalAlpha = 1
-  return canvasTexture(c)
-}
-
-function makeWaterTexture() {
-  const c = makeCanvas(64, 256)
-  const ctx = c.getContext('2d')
-  ctx.fillStyle = '#0a3a7d'
-  ctx.fillRect(0, 0, 64, 256)
-  for (let i = 0; i < 60; i++) {
-    ctx.strokeStyle = `rgba(125, 211, 252, ${0.15 + Math.random() * 0.5})`
-    ctx.lineWidth = 1 + Math.random() * 1.6
-    const y = Math.random() * 256
-    const x = Math.random() * 64
-    const len = 6 + Math.random() * 22
-    ctx.beginPath()
-    ctx.moveTo(x, y)
-    ctx.lineTo(x + len, y + (Math.random() - 0.5) * 3)
-    ctx.stroke()
-  }
-  const t = canvasTexture(c)
-  t.wrapS = THREE.RepeatWrapping
-  t.wrapT = THREE.RepeatWrapping
-  return t
-}
-
 function makeMarkerTexture(color) {
   const c = makeCanvas(96, 96)
   const ctx = c.getContext('2d')
@@ -129,7 +90,6 @@ function makeZoneTexture(name) {
   const c = makeCanvas(360, 88)
   const ctx = c.getContext('2d')
   ctx.clearRect(0, 0, 360, 88)
-  // 圆角底板
   const r = 16
   ctx.beginPath()
   ctx.moveTo(r, 4)
@@ -147,11 +107,9 @@ function makeZoneTexture(name) {
   ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)'
   ctx.lineWidth = 3
   ctx.stroke()
-  // 两侧亮条
   ctx.fillStyle = '#7dd3fc'
   ctx.fillRect(18, 36, 6, 16)
   ctx.fillRect(336, 36, 6, 16)
-  // 文字
   ctx.fillStyle = '#e0f2fe'
   ctx.font = 'bold 34px "PingFang SC", "Microsoft YaHei", sans-serif'
   ctx.textAlign = 'center'
@@ -160,6 +118,43 @@ function makeZoneTexture(name) {
   ctx.shadowBlur = 12
   ctx.fillText(name, 180, 46)
   return canvasTexture(c)
+}
+
+function makeLabelTexture(text, opts = {}) {
+  const { color = '#cfe8ff', bg = 'rgba(6, 22, 52, 0.55)', border = 'rgba(125, 211, 252, 0.45)', fontSize = 26, bold = false, padX = 12, h = 56 } = opts
+  const c = makeCanvas(64, 64)
+  const probe = c.getContext('2d')
+  probe.font = `${bold ? 'bold ' : ''}${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`
+  const textW = Math.ceil(probe.measureText(text).width)
+  const w = Math.max(96, textW + padX * 2)
+  c.width = w; c.height = h
+  const ctx = c.getContext('2d')
+  if (bg) {
+    ctx.fillStyle = bg
+    const r = h / 2
+    ctx.beginPath()
+    ctx.moveTo(r, 2); ctx.lineTo(w - r, 2)
+    ctx.quadraticCurveTo(w - 2, 2, w - 2, r)
+    ctx.quadraticCurveTo(w - 2, h - 2, w - r, h - 2)
+    ctx.lineTo(r, h - 2)
+    ctx.quadraticCurveTo(2, h - 2, 2, r)
+    ctx.quadraticCurveTo(2, 2, r, 2)
+    ctx.closePath()
+    ctx.fill()
+  }
+  if (border) {
+    ctx.strokeStyle = border
+    ctx.lineWidth = 2
+    ctx.stroke()
+  }
+  ctx.fillStyle = color
+  ctx.font = `${bold ? 'bold ' : ''}${fontSize}px "PingFang SC", "Microsoft YaHei", sans-serif`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.shadowColor = 'rgba(56, 189, 248, 0.8)'
+  ctx.shadowBlur = 8
+  ctx.fillText(text, w / 2, h / 2 + 1)
+  return { tex: canvasTexture(c), aspect: w / h }
 }
 
 function makeBeamTexture() {
@@ -171,15 +166,90 @@ function makeBeamTexture() {
   g.addColorStop(1, 'rgba(56, 189, 248, 0)')
   ctx.fillStyle = g
   ctx.fillRect(0, 0, 32, 128)
-  const t = canvasTexture(c, false)
-  return t
+  return canvasTexture(c, false)
+}
+
+// ---------- 几何构建工具 ----------
+function ringToShape(ring) {
+  const shape = new THREE.Shape()
+  ring.forEach((pt, i) => {
+    const p = csProject(pt[0], pt[1])
+    // Shape 平面 (x, -z)，绕 X 轴 -90° 后映射为世界 (x, 高度, z)
+    if (i === 0) shape.moveTo(p.x, -p.z)
+    else shape.lineTo(p.x, -p.z)
+  })
+  shape.closePath()
+  return shape
+}
+
+function makeFlatMesh(ring, material, y) {
+  const shape = ringToShape(ring)
+  const geo = new THREE.ShapeGeometry(shape, 1)
+  geo.rotateX(-Math.PI / 2)
+  const mesh = new THREE.Mesh(geo, material)
+  mesh.position.y = y
+  return mesh
+}
+
+function makeOutline(ring, material, y) {
+  const pts = ring.map((pt) => {
+    const p = csProject(pt[0], pt[1])
+    return new THREE.Vector3(p.x, y, p.z)
+  })
+  const geo = new THREE.BufferGeometry().setFromPoints(pts)
+  return new THREE.LineLoop(geo, material)
+}
+
+// 把多段折线扩成带状三角面（合并为一个 BufferGeometry）
+function buildRibbonGeometry(polylines, width, y) {
+  const positions = []
+  const indices = []
+  let vi = 0
+  const half = width / 2
+  polylines.forEach((pts) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i]
+      const b = pts[i + 1]
+      const dx = b.x - a.x
+      const dz = b.z - a.z
+      const len = Math.hypot(dx, dz)
+      if (len < 0.001) continue
+      const nx = (-dz / len) * half
+      const nz = (dx / len) * half
+      // 4 个顶点：a+, a-, b-, b+
+      positions.push(a.x + nx, y, a.z + nz, a.x - nx, y, a.z - nz, b.x - nx, y, b.z - nz, b.x + nx, y, b.z + nz)
+      indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3)
+      vi += 4
+    }
+  })
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geo.setIndex(indices)
+  return geo
+}
+
+function samplePath(path, dist) {
+  const { pts, cum } = path
+  const d = Math.max(0, Math.min(path.len - 0.001, dist))
+  let lo = 0
+  let hi = cum.length - 1
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1
+    if (cum[mid] <= d) lo = mid
+    else hi = mid
+  }
+  const segLen = cum[hi] - cum[lo] || 1
+  const t = (d - cum[lo]) / segLen
+  return {
+    x: pts[lo].x + (pts[hi].x - pts[lo].x) * t,
+    z: pts[lo].z + (pts[hi].z - pts[lo].z) * t
+  }
 }
 
 /**
  * 创建 3D 城市场景
  * @param {HTMLElement} container 挂载容器
- * @param {Object} options { markers, zones, layers, onPick, onHover, onZone, onZoom }
- * @returns API
+ * @param {Object} options { markers, zones, layers, timeOfDay, onPick, onHover, onZone, onZoom }
  */
 export function createCityScene(container, options = {}) {
   if (!container) throw new Error('container required')
@@ -204,7 +274,7 @@ export function createCityScene(container, options = {}) {
   const NIGHT_BG = new THREE.Color(0x040f26)
   const DAY_BG = new THREE.Color(0x0e3a6e)
   scene.background = NIGHT_BG.clone()
-  scene.fog = new THREE.FogExp2(0x040f26, 0.00095)
+  scene.fog = new THREE.FogExp2(0x040f26, 0.00078)
 
   const camera = new THREE.PerspectiveCamera(40, width / height, 1, 8000)
   camera.position.copy(DEFAULT_CAM)
@@ -216,8 +286,8 @@ export function createCityScene(container, options = {}) {
   controls.rotateSpeed = 0.55
   controls.zoomSpeed = 0.85
   controls.panSpeed = 0.8
-  controls.minDistance = 220
-  controls.maxDistance = 1700
+  controls.minDistance = 190
+  controls.maxDistance = 1900
   controls.minPolarAngle = 0.24
   controls.maxPolarAngle = Math.PI / 2 - 0.1
   controls.screenSpacePanning = false
@@ -233,166 +303,251 @@ export function createCityScene(container, options = {}) {
   warm.position.set(-320, 220, -300)
   scene.add(warm)
 
-  // ---------- 地面 ----------
+  // ---------- 地面 / 网格 / 底盘辉光 ----------
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(1400, 1400),
-    new THREE.MeshStandardMaterial({ color: 0x061631, roughness: 0.95, metalness: 0.08 })
+    new THREE.PlaneGeometry(2200, 2200),
+    new THREE.MeshStandardMaterial({ color: 0x05142e, roughness: 0.96, metalness: 0.06 })
   )
   ground.rotation.x = -Math.PI / 2
-  ground.position.y = -0.2
+  ground.position.y = -1.2
   scene.add(ground)
 
-  const grid = new THREE.GridHelper(1200, 24, 0x1c4c8f, 0x0e2a56)
-  grid.position.y = 0.15
+  const grid = new THREE.GridHelper(1400, 28, 0x1c4c8f, 0x0e2a56)
+  grid.position.y = 0.02
   grid.material.transparent = true
-  grid.material.opacity = 0.32
+  grid.material.opacity = 0.2
   scene.add(grid)
 
-  // 中心地面辉光
   const glowTex = makeRadialTexture()
   const groundGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0x2f7dff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })
   const groundGlow = new THREE.Sprite(groundGlowMat)
-  groundGlow.position.set(0, 4, 0)
-  groundGlow.scale.set(980, 980, 1)
+  groundGlow.position.set(0, 3, 0)
+  groundGlow.scale.set(1250, 1250, 1)
   scene.add(groundGlow)
 
-  // ---------- 水系（湘江） ----------
-  const waterTex = makeWaterTexture()
-  const riverBase = new THREE.Mesh(
-    new THREE.PlaneGeometry(150, 900),
-    new THREE.MeshBasicMaterial({ color: 0x0a3b82, transparent: true, opacity: 0.72, depthWrite: false })
-  )
-  riverBase.rotation.x = -Math.PI / 2
-  riverBase.position.set(-320, 0.3, 0)
-  scene.add(riverBase)
+  // 地图外框发光边
+  const framePts = [
+    [CS_VIEW.lngMin, CS_VIEW.latMin], [CS_VIEW.lngMax, CS_VIEW.latMin],
+    [CS_VIEW.lngMax, CS_VIEW.latMax], [CS_VIEW.lngMin, CS_VIEW.latMax]
+  ].map(([lng, lat]) => {
+    const p = csProject(lng, lat)
+    return new THREE.Vector3(p.x, MAP_TOP + 1.6, p.z)
+  })
+  const frameMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.75 })
+  const frame = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(framePts), frameMat)
+  scene.add(frame)
 
-  const riverShimmerMat = new THREE.MeshBasicMaterial({ map: waterTex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
-  const riverShimmer = new THREE.Mesh(new THREE.PlaneGeometry(150, 900), riverShimmerMat)
-  riverShimmer.rotation.x = -Math.PI / 2
-  riverShimmer.position.set(-320, 0.5, 0)
-  scene.add(riverShimmer)
-
-  const bankMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })
-  ;[-244, -396].forEach((x) => {
-    const bank = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 900), bankMat)
-    bank.rotation.x = -Math.PI / 2
-    bank.position.set(x, 0.6, 0)
-    scene.add(bank)
+  // ---------- 行政区划 3D 板块 ----------
+  const DISTRICT_COLORS = [0x12418a, 0x174a9a, 0x103a7e, 0x1b52a8, 0x154592, 0x0e356f, 0x0c3168]
+  const districtMats = []
+  const boundaryMat = new THREE.LineBasicMaterial({ color: 0x7cc4ff, transparent: true, opacity: 0.85 })
+  CS_DISTRICTS.forEach((d, di) => {
+    const col = DISTRICT_COLORS[di % DISTRICT_COLORS.length]
+    const mat = new THREE.MeshStandardMaterial({
+      color: col, emissive: col, emissiveIntensity: 0.5,
+      roughness: 0.8, metalness: 0.22
+    })
+    districtMats.push(mat)
+    d.r.forEach((ring) => {
+      if (ring.length < 3) return
+      const shape = ringToShape(ring)
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: CS_PLATE_HEIGHT, bevelEnabled: false, curveSegments: 1 })
+      geo.rotateX(-Math.PI / 2)
+      const mesh = new THREE.Mesh(geo, mat)
+      scene.add(mesh)
+      scene.add(makeOutline(ring, boundaryMat, MAP_TOP + 0.4))
+    })
   })
 
-  // ---------- 道路 ----------
-  const roadMat = new THREE.MeshBasicMaterial({ color: 0x17488f, transparent: true, opacity: 0.62, depthWrite: false })
-  const roadGlowMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })
-  const roadGeoH = new THREE.PlaneGeometry(840, 15)
-  const roadGeoCenterH = new THREE.PlaneGeometry(840, 1.6)
-  const bounds = [-400, -300, -200, -100, 0, 100, 200, 300, 400]
-  bounds.forEach((b) => {
-    const h1 = new THREE.Mesh(roadGeoH, roadMat); h1.rotation.x = -Math.PI / 2; h1.position.set(0, 0.25, b); scene.add(h1)
-    const v1 = new THREE.Mesh(roadGeoH, roadMat); v1.rotation.x = -Math.PI / 2; v1.rotation.z = Math.PI / 2; v1.position.set(b, 0.26, 0); scene.add(v1)
-    const h2 = new THREE.Mesh(roadGeoCenterH, roadGlowMat); h2.rotation.x = -Math.PI / 2; h2.position.set(0, 0.3, b); scene.add(h2)
-    const v2 = new THREE.Mesh(roadGeoCenterH, roadGlowMat); v2.rotation.x = -Math.PI / 2; v2.rotation.z = Math.PI / 2; v2.position.set(b, 0.31, 0); scene.add(v2)
+  // ---------- 水体（湘江 / 梅溪湖 / 月湖） ----------
+  const waterMat = new THREE.MeshBasicMaterial({ color: 0x1a6ae0, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false })
+  const waterEdgeMat = new THREE.LineBasicMaterial({ color: 0x9be7ff, transparent: true, opacity: 0.9 })
+  CS_WATER.forEach((w) => {
+    w.r.forEach((ring) => {
+      if (ring.length < 3) return
+      scene.add(makeFlatMesh(ring, waterMat, MAP_TOP + 0.55))
+      scene.add(makeOutline(ring, waterEdgeMat, MAP_TOP + 0.7))
+    })
   })
-
-  // ---------- 绿地/广场 ----------
-  const parks = [[1, 1], [2, 5], [5, 2], [6, 6], [5, 5]]
-  const parkMat = new THREE.MeshBasicMaterial({ color: 0x115e4c, transparent: true, opacity: 0.85, depthWrite: false })
-  const plazaMat = new THREE.MeshBasicMaterial({ color: 0x1b4f8f, transparent: true, opacity: 0.8, depthWrite: false })
-  parks.forEach(([ix, iy], i) => {
-    const cx = -400 + ix * 100 + 50
-    const cz = -400 + iy * 100 + 50
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(74, 74), i === 4 ? plazaMat : parkMat)
-    p.rotation.x = -Math.PI / 2
-    p.position.set(cx, 0.2, cz)
-    scene.add(p)
-  })
-
-  // ---------- 建筑群（InstancedMesh） ----------
-  const winTex = makeWindowTexture(rnd)
-  const buildingMat = new THREE.MeshStandardMaterial({
-    map: winTex,
-    emissiveMap: winTex,
-    emissive: 0xffffff,
-    emissiveIntensity: 1.05,
-    color: 0xb9d6ff,
-    roughness: 0.62,
-    metalness: 0.18
-  })
-  const cellXs = []
-  for (let i = 0; i < 8; i++) cellXs.push(-400 + i * 100 + 50)
-
-  const isParkCell = (ix, iy) => parks.some(([x, y]) => x === ix && y === iy)
-  const skipBuildings = new Set(['3,3', '4,3', '3,4']) // 市中心留出地标广场
-  const buildingDefs = []
-  for (let ix = 0; ix < 8; ix++) {
-    for (let iy = 0; iy < 8; iy++) {
-      if (isParkCell(ix, iy) || skipBuildings.has(`${ix},${iy}`)) continue
-      const cx = cellXs[ix]
-      const cz = cellXs[iy]
-      const w = 62 + rnd() * 18
-      const d = 62 + rnd() * 18
-      let h = 28 + rnd() * 130
-      const nearCenter = Math.abs(cx) < 170 && Math.abs(cz) < 170
-      if (nearCenter) h = Math.max(h, 90 + rnd() * 110)
-      buildingDefs.push({ x: cx + (rnd() - 0.5) * 8, z: cz + (rnd() - 0.5) * 8, w, d, h })
-    }
-  }
-  const bGeo = new THREE.BoxGeometry(1, 1, 1)
-  bGeo.translate(0, 0.5, 0)
-  const buildingMesh = new THREE.InstancedMesh(bGeo, buildingMat, buildingDefs.length)
-  const dummy = new THREE.Object3D()
-  const colorTmp = new THREE.Color()
-  buildingDefs.forEach((b, i) => {
-    dummy.position.set(b.x, 0, b.z)
-    dummy.scale.set(b.w, b.h, b.d)
-    dummy.updateMatrix()
-    buildingMesh.setMatrixAt(i, dummy.matrix)
-    const tint = 0.82 + rnd() * 0.26
-    colorTmp.setRGB(0.82 * tint, 0.92 * tint, 1.0 * tint)
-    buildingMesh.setColorAt(i, colorTmp)
-  })
-  buildingMesh.instanceMatrix.needsUpdate = true
-  if (buildingMesh.instanceColor) buildingMesh.instanceColor.needsUpdate = true
-  scene.add(buildingMesh)
-
-  // ---------- 地标塔 + 光束 ----------
-  const towerDefs = [
-    { x: -30, z: 30, h: 300 },
-    { x: 130, z: -110, h: 260 },
-    { x: 190, z: 140, h: 230 }
+  // 湘江中心亮带（保证江面在深色底图上清晰醒目）
+  const riverAnchors = [
+    [112.956, 28.118], [112.958, 28.14], [112.960, 28.162], [112.963, 28.178],
+    [112.967, 28.192], [112.971, 28.206], [112.975, 28.222], [112.980, 28.242],
+    [112.985, 28.262], [112.989, 28.282], [112.992, 28.30]
   ]
+  const riverCenterPath = (() => {
+    const pts = riverAnchors.map(([lng, lat]) => { const p = csProject(lng, lat); return { x: p.x, z: p.z } })
+    const cum = [0]
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z))
+    return { pts, cum, len: cum[cum.length - 1] }
+  })()
+  const riverCoreMat = new THREE.MeshBasicMaterial({
+    color: 0x4db8ff, transparent: true, opacity: 0.55,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+  })
+  {
+    const coreGeo = buildRibbonGeometry([riverCenterPath.pts], 11, MAP_TOP + 0.9)
+    const core = new THREE.Mesh(coreGeo, riverCoreMat)
+    core.renderOrder = 2
+    scene.add(core)
+  }
+
+  // ---------- 绿地 / 山体 / 岛屿 ----------
+  const parkMat = new THREE.MeshBasicMaterial({ color: 0x0f5c4a, transparent: true, opacity: 0.82, depthWrite: false })
+  const islandMat = new THREE.MeshBasicMaterial({ color: 0x146b55, transparent: true, opacity: 0.95, depthWrite: false })
+  const parkEdgeMat = new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.55 })
+  CS_PARKS.forEach((p) => {
+    p.r.forEach((ring) => {
+      if (ring.length < 3) return
+      const mat = p.k === 'island' ? islandMat : parkMat
+      scene.add(makeFlatMesh(ring, mat, MAP_TOP + 0.62))
+      scene.add(makeOutline(ring, parkEdgeMat, MAP_TOP + 0.75))
+    })
+  })
+
+  // ---------- 路网（分级发光带） ----------
+  const roadClasses = {
+    f: { width: 5.4, color: 0x7bd0ff, opacity: 0.92, mat: null },
+    m: { width: 3.3, color: 0x3f8eff, opacity: 0.82, mat: null },
+    s: { width: 1.9, color: 0x2f6ed6, opacity: 0.6, mat: null }
+  }
+  Object.keys(roadClasses).forEach((k) => {
+    const rc = roadClasses[k]
+    rc.mat = new THREE.MeshBasicMaterial({
+      color: rc.color, transparent: true, opacity: rc.opacity,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+    })
+    const polylines = CS_ROADS.filter((r) => r.c === k).map((r) => r.p.map((pt) => {
+      const p = csProject(pt[0], pt[1])
+      return { x: p.x, z: p.z }
+    }))
+    if (!polylines.length) return
+    const geo = buildRibbonGeometry(polylines, rc.width, MAP_TOP + 0.95)
+    const mesh = new THREE.Mesh(geo, rc.mat)
+    mesh.renderOrder = 2
+    scene.add(mesh)
+  })
+
+  // ---------- 道路流光粒子（沿快速路/主干道实际路径移动） ----------
+  const realFlowPaths = []
+  CS_ROADS.forEach((r) => {
+    if (r.c === 'f' || r.c === 'm') {
+      const pts = r.p.map((pt) => { const p = csProject(pt[0], pt[1]); return { x: p.x, z: p.z } })
+      const cum = [0]
+      for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z))
+      const len = cum[cum.length - 1]
+      if (len >= 60) realFlowPaths.push({ pts, cum, len })
+    }
+  })
+  const flowCount = 140
+  const flowPos = new Float32Array(flowCount * 3)
+  const flows = []
+  for (let i = 0; i < flowCount; i++) {
+    if (!realFlowPaths.length) break
+    const pi = Math.floor(rnd() * realFlowPaths.length)
+    const path = realFlowPaths[pi]
+    const d = rnd() * path.len
+    const dir = rnd() < 0.5 ? 1 : -1
+    const speed = 34 + rnd() * 54
+    const p = samplePath(path, d)
+    flowPos[i * 3] = p.x
+    flowPos[i * 3 + 1] = MAP_TOP + 3.2
+    flowPos[i * 3 + 2] = p.z
+    flows.push({ pi, d, dir, speed })
+  }
+  const flowGeo = new THREE.BufferGeometry()
+  flowGeo.setAttribute('position', new THREE.BufferAttribute(flowPos, 3))
+  const flowMat = new THREE.PointsMaterial({
+    color: 0x9be7ff, size: 8.5, map: glowTex, transparent: true, opacity: 0.95,
+    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+  })
+  const flowPoints = new THREE.Points(flowGeo, flowMat)
+  flowPoints.renderOrder = 4
+  scene.add(flowPoints)
+
+  // ---------- 湘江水面流动光点（沿江中心线飘动） ----------
+  const riverFlowCount = 42
+  const riverFlowPos = new Float32Array(riverFlowCount * 3)
+  const riverFlows = []
+  for (let i = 0; i < riverFlowCount; i++) {
+    const d = rnd() * riverCenterPath.len
+    const lateral = (rnd() - 0.5) * 22
+    const p = samplePath(riverCenterPath, d)
+    riverFlowPos[i * 3] = p.x + lateral
+    riverFlowPos[i * 3 + 1] = MAP_TOP + 1.6
+    riverFlowPos[i * 3 + 2] = p.z
+    riverFlows.push({ d, speed: 10 + rnd() * 16, lateral })
+  }
+  const riverFlowGeo = new THREE.BufferGeometry()
+  riverFlowGeo.setAttribute('position', new THREE.BufferAttribute(riverFlowPos, 3))
+  const riverFlowMat = new THREE.PointsMaterial({
+    color: 0x7dd3fc, size: 7, map: glowTex, transparent: true, opacity: 0.85,
+    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
+  })
+  const riverFlowPoints = new THREE.Points(riverFlowGeo, riverFlowMat)
+  riverFlowPoints.renderOrder = 3
+  scene.add(riverFlowPoints)
+
+  // ---------- 主要道路名称标签 ----------
+  const roadLabelObjs = []
+  CS_ROAD_LABELS.forEach((rl) => {
+    const { tex, aspect } = makeLabelTexture(rl.n, { color: '#bfe3ff', bg: 'rgba(4, 16, 40, 0.42)', border: null, fontSize: 24 })
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, opacity: 0.82 })
+    const sprite = new THREE.Sprite(mat)
+    const p = csProject(rl.lng, rl.lat)
+    sprite.position.set(p.x, MAP_TOP + 12, p.z)
+    const h = 8.4
+    sprite.scale.set(h * aspect, h, 1)
+    sprite.renderOrder = 30
+    scene.add(sprite)
+    roadLabelObjs.push({ sprite, baseW: h * aspect, baseH: h })
+  })
+
+  // ---------- 地标（标注 + 光点 + 关键地标光柱） ----------
+  const LANDMARK_COLORS = {
+    center: '#fbbf24', hub: '#38bdf8', scenic: '#34d399', zone: '#f472b6'
+  }
+  const landmarkObjs = []
   const beamTex = makeBeamTexture()
   const beamMat = new THREE.MeshBasicMaterial({
-    map: beamTex,
-    transparent: true,
-    opacity: 0.85,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide
+    map: beamTex, transparent: true, opacity: 0.85,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
   })
-  const towerGlowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0x7dd3fc, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })
   const towerGlows = []
-  const towerMats = []
-  towerDefs.forEach((t, i) => {
-    const towerMat = buildingMat.clone()
-    towerMat.emissiveIntensity = 1.2
-    towerMats.push(towerMat)
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(36, t.h, 36), towerMat)
-    tower.position.set(t.x, t.h / 2, t.z)
-    scene.add(tower)
-    // 顶部发光环
-    const capMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.9 })
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(40, 3, 40), capMat)
-    cap.position.set(t.x, t.h + 1.5, t.z)
-    scene.add(cap)
-    // 向上扩散的光柱
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(30, 2.4, 320, 20, 1, true), beamMat)
-    beam.position.set(t.x, t.h + 160, t.z)
-    scene.add(beam)
-    const glow = new THREE.Sprite(towerGlowMat.clone())
-    glow.position.set(t.x, t.h + 6, t.z)
-    glow.scale.set(90, 90, 1)
-    scene.add(glow)
-    towerGlows.push({ glow, phase: i * 1.1 })
+  const beamLandmarks = new Set(['橘子洲', '长沙南站', '梅溪湖'])
+  CS_LANDMARKS.forEach((lm, i) => {
+    const p = csProject(lm.lng, lm.lat)
+    const color = LANDMARK_COLORS[lm.k] || '#38bdf8'
+    // 底部光点
+    const dotMat = new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(color), transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+    const dot = new THREE.Sprite(dotMat)
+    dot.position.set(p.x, MAP_TOP + 2.2, p.z)
+    dot.scale.set(15, 15, 1)
+    dot.renderOrder = 35
+    scene.add(dot)
+    // 文本标签
+    const { tex, aspect } = makeLabelTexture(lm.n, { color: '#e6f6ff', bg: 'rgba(6, 22, 52, 0.66)', border: `rgba(125, 211, 252, 0.5)`, fontSize: 27, bold: true })
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, opacity: 0.95 })
+    const label = new THREE.Sprite(mat)
+    label.position.set(p.x, MAP_TOP + 26, p.z)
+    const h = 10.4
+    label.scale.set(h * aspect, h, 1)
+    label.renderOrder = 45
+    scene.add(label)
+    landmarkObjs.push({ sprite: label, dot, baseW: h * aspect, baseH: h, baseDot: 12, phase: i * 0.7 })
+    // 关键地标光柱
+    if (beamLandmarks.has(lm.n)) {
+      const beamH = 210
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(20, 1.8, beamH, 20, 1, true), beamMat)
+      beam.position.set(p.x, MAP_TOP + beamH / 2, p.z)
+      scene.add(beam)
+      const glowMat = new THREE.SpriteMaterial({ map: glowTex, color: 0x7dd3fc, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false })
+      const glow = new THREE.Sprite(glowMat)
+      glow.position.set(p.x, MAP_TOP + 6, p.z)
+      glow.scale.set(72, 72, 1)
+      scene.add(glow)
+      towerGlows.push({ glow, phase: i * 1.1, base: 72 })
+    }
   })
 
   // ---------- 空中粒子 ----------
@@ -400,8 +555,8 @@ export function createCityScene(container, options = {}) {
   const dustPos = new Float32Array(dustCount * 3)
   for (let i = 0; i < dustCount; i++) {
     dustPos[i * 3] = (rnd() - 0.5) * 1000
-    dustPos[i * 3 + 1] = 20 + rnd() * 280
-    dustPos[i * 3 + 2] = (rnd() - 0.5) * 1000
+    dustPos[i * 3 + 1] = MAP_TOP + 20 + rnd() * 280
+    dustPos[i * 3 + 2] = (rnd() - 0.5) * 900
   }
   const dustGeo = new THREE.BufferGeometry()
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3))
@@ -412,37 +567,7 @@ export function createCityScene(container, options = {}) {
   const dust = new THREE.Points(dustGeo, dustMat)
   scene.add(dust)
 
-  // ---------- 道路流光粒子 ----------
-  const flowCount = 150
-  const flowPos = new Float32Array(flowCount * 3)
-  const flows = []
-  for (let i = 0; i < flowCount; i++) {
-    const horizontal = i % 2 === 0
-    const lane = bounds[1 + Math.floor(rnd() * 7)]
-    const along = (rnd() - 0.5) * 840
-    const dir = rnd() < 0.5 ? 1 : -1
-    const speed = 26 + rnd() * 42
-    if (horizontal) {
-      flowPos[i * 3] = along
-      flowPos[i * 3 + 1] = 3
-      flowPos[i * 3 + 2] = lane + (rnd() - 0.5) * 8
-    } else {
-      flowPos[i * 3] = lane + (rnd() - 0.5) * 8
-      flowPos[i * 3 + 1] = 3
-      flowPos[i * 3 + 2] = along
-    }
-    flows.push({ horizontal, dir, speed })
-  }
-  const flowGeo = new THREE.BufferGeometry()
-  flowGeo.setAttribute('position', new THREE.BufferAttribute(flowPos, 3))
-  const flowMat = new THREE.PointsMaterial({
-    color: 0x7dd3fc, size: 9, map: glowTex, transparent: true, opacity: 0.95,
-    depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true
-  })
-  const flowPoints = new THREE.Points(flowGeo, flowMat)
-  scene.add(flowPoints)
-
-  // ---------- 设备点位（Sprite） ----------
+  // ---------- 设备点位（Sprite，按真实经纬度定位） ----------
   const markerTextures = {}
   Object.keys(TONE_COLOR).forEach((tone) => { markerTextures[tone] = makeMarkerTexture(TONE_COLOR[tone]) })
   const markerMap = new Map()
@@ -454,33 +579,50 @@ export function createCityScene(container, options = {}) {
       blending: THREE.AdditiveBlending, opacity: 1
     })
     const sprite = new THREE.Sprite(mat)
-    const wx = (m.x - 50) * 9.0
-    const wz = (m.y - 52) * 7.4
-    sprite.position.set(wx, 34, wz)
+    const p = (typeof m.lng === 'number' && typeof m.lat === 'number')
+      ? csProject(m.lng, m.lat)
+      : { x: (m.x - 50) * 8.66, z: (m.y - 52) * 7.6 }
+    sprite.position.set(p.x, MAP_TOP + 30, p.z)
     sprite.scale.set(34, 34, 1)
     sprite.renderOrder = 60
     sprite.userData.markerId = m.id
     scene.add(sprite)
     markerPickables.push(sprite)
-    markerMap.set(m.id, { sprite, def: m, wx, wz, baseScale: 34, phase: rnd() * Math.PI * 2, tone })
+    markerMap.set(m.id, { sprite, def: m, wx: p.x, wz: p.z, baseScale: 34, phase: rnd() * Math.PI * 2, tone })
   })
-  // 应用初始图层可见性
-  Object.keys(layers).forEach((k) => { /* 在下方 setLayers 中统一处理 */ })
 
-  // ---------- 片区标签（Sprite） ----------
+  // ---------- 片区标签（Sprite，取片区设备经纬度中心；错位排布避免中心区重叠） ----------
+  const ZONE_LABEL_OFFSET = {
+    湘江风光带: { dx: -42, dz: -20, dy: 64 },
+    五一商圈: { dx: -8, dz: 0, dy: 84 },
+    芙蓉广场: { dx: 26, dz: 0, dy: 54 },
+    解放西片区: { dx: -10, dz: 10, dy: 26 },
+    麓山片区: { dx: 0, dz: 0, dy: 62 },
+    高新技术产业开发区: { dx: 0, dz: 0, dy: 62 },
+    人民东路片区: { dx: 0, dz: 0, dy: 62 }
+  }
   const zoneMap = new Map()
   const zonePickables = []
   zones.forEach((z) => {
+    let wx, wz
+    if (typeof z.lng === 'number' && typeof z.lat === 'number') {
+      const p = csProject(z.lng, z.lat)
+      wx = p.x; wz = p.z
+    } else {
+      wx = z.x || 0; wz = z.z || 0
+    }
+    const off = ZONE_LABEL_OFFSET[z.name] || { dx: 0, dz: 0, dy: 62 }
     const tex = makeZoneTexture(z.name)
     const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, opacity: 0.96 })
     const sprite = new THREE.Sprite(mat)
-    sprite.position.set(z.x, 62, z.z)
-    sprite.scale.set(112, 27.4, 1)
+    sprite.position.set(wx + off.dx, MAP_TOP + off.dy, wz + off.dz)
+    sprite.scale.set(88, 21.5, 1)
     sprite.renderOrder = 50
     sprite.userData.zoneName = z.name
+    sprite.userData.baseDy = off.dy
     scene.add(sprite)
     zonePickables.push(sprite)
-    zoneMap.set(z.name, z)
+    zoneMap.set(z.name, { name: z.name, x: wx, z: wz, dy: off.dy })
   })
 
   // ---------- 状态 ----------
@@ -503,7 +645,6 @@ export function createCityScene(container, options = {}) {
       if (!rec) return
       const on = layerMap[rec.def.layer] !== false
       s.visible = on
-      if (!on && selectedId === id) { /* 保留 selected 状态，仅隐藏 */ }
     })
   }
   setLayers(layers)
@@ -529,20 +670,26 @@ export function createCityScene(container, options = {}) {
     scene.background.copy(NIGHT_BG).lerp(DAY_BG, f)
     if (scene.fog) {
       scene.fog.color.copy(NIGHT_BG).lerp(DAY_BG, f)
-      scene.fog.density = 0.00095 - 0.0004 * f
+      scene.fog.density = 0.00078 - 0.00032 * f
     }
-    buildingMat.emissiveIntensity = 0.16 + 1.05 * night
-    towerMats.forEach((m) => { m.emissiveIntensity = 0.18 + 1.02 * night })
-    roadMat.opacity = 0.34 + 0.32 * night
-    roadGlowMat.opacity = 0.22 + 0.45 * night
-    beamMat.opacity = 0.18 + 0.7 * night
+    districtMats.forEach((m) => { m.emissiveIntensity = 0.2 + 0.42 * night })
+    boundaryMat.opacity = 0.45 + 0.42 * night
+    roadClasses.f.mat.opacity = 0.45 + 0.47 * night
+    roadClasses.m.mat.opacity = 0.35 + 0.47 * night
+    roadClasses.s.mat.opacity = 0.2 + 0.4 * night
+    waterMat.opacity = 0.72 + 0.23 * night
+    waterEdgeMat.opacity = 0.5 + 0.4 * night
+    riverCoreMat.opacity = 0.3 + 0.3 * night
+    beamMat.opacity = 0.16 + 0.7 * night
     groundGlowMat.opacity = 0.16 + 0.34 * night
     dustMat.opacity = 0.25 + 0.3 * night
     flowMat.opacity = 0.45 + 0.5 * night
-    hemi.intensity = 0.75 + 0.55 * f
+    riverFlowMat.opacity = 0.4 + 0.45 * night
+    hemi.intensity = 0.78 + 0.55 * f
     sun.intensity = 0.9 + 1.5 * f
     warm.intensity = 0.2 + 0.45 * night
     renderer.toneMappingExposure = 1.02 + 0.14 * night
+    frameMat.opacity = 0.4 + 0.4 * night
   }
   setTimeOfDay(19.5)
 
@@ -567,7 +714,7 @@ export function createCityScene(container, options = {}) {
       controls.enableRotate = false
       controls.minPolarAngle = 0
       controls.maxPolarAngle = 0.02
-      startTween(new THREE.Vector3(0, 1380, 1.5), new THREE.Vector3(0, 0, 0), 900)
+      startTween(new THREE.Vector3(0, 1500, 1.5), new THREE.Vector3(0, 0, 0), 900)
     } else {
       controls.minPolarAngle = 0.24
       controls.maxPolarAngle = Math.PI / 2 - 0.1
@@ -579,9 +726,9 @@ export function createCityScene(container, options = {}) {
   function flyToMarker(id) {
     const rec = markerMap.get(id)
     if (!rec) return
-    const target = new THREE.Vector3(rec.wx, 26, rec.wz)
+    const target = new THREE.Vector3(rec.wx, MAP_TOP + 16, rec.wz)
     if (viewMode === '2d') {
-      startTween(new THREE.Vector3(rec.wx, 980, rec.wz + 1.5), new THREE.Vector3(rec.wx, 0, rec.wz), 900)
+      startTween(new THREE.Vector3(rec.wx, 960, rec.wz + 1.5), new THREE.Vector3(rec.wx, 0, rec.wz), 900)
       return
     }
     const dir = camera.position.clone().sub(controls.target)
@@ -594,14 +741,14 @@ export function createCityScene(container, options = {}) {
     const z = zoneMap.get(name)
     if (!z) return
     if (viewMode === '2d') {
-      startTween(new THREE.Vector3(z.x, 1080, z.z + 1.5), new THREE.Vector3(z.x, 0, z.z), 1000)
+      startTween(new THREE.Vector3(z.x, 1120, z.z + 1.5), new THREE.Vector3(z.x, 0, z.z), 1000)
       return
     }
-    startTween(new THREE.Vector3(z.x + 290, 420, z.z + 430), new THREE.Vector3(z.x, 12, z.z), 1000)
+    startTween(new THREE.Vector3(z.x + 300, 440, z.z + 450), new THREE.Vector3(z.x, MAP_TOP + 8, z.z), 1000)
   }
 
   function resetView() {
-    if (viewMode === '2d') startTween(new THREE.Vector3(0, 1380, 1.5), new THREE.Vector3(0, 0, 0), 800)
+    if (viewMode === '2d') startTween(new THREE.Vector3(0, 1500, 1.5), new THREE.Vector3(0, 0, 0), 800)
     else startTween(DEFAULT_CAM.clone(), DEFAULT_TARGET.clone(), 800)
   }
 
@@ -636,7 +783,6 @@ export function createCityScene(container, options = {}) {
     pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
     pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
   }
-
   function pickMarker() {
     raycaster.setFromCamera(pointerNdc, camera)
     const vis = markerPickables.filter((s) => s.visible)
@@ -650,9 +796,8 @@ export function createCityScene(container, options = {}) {
     if (hits.length) return hits[0].object.userData.zoneName
     return null
   }
-
   function onPointerMove(e) {
-    if (e.buttons) { // 拖拽中不做悬停
+    if (e.buttons) {
       if (hoverId) { hoverId = null; onHover && onHover(null) }
       return
     }
@@ -725,39 +870,55 @@ export function createCityScene(container, options = {}) {
       }
     }
 
-    // 水纹流动
-    waterTex.offset.y = (waterTex.offset.y + dt * 0.06) % 1
+    // 依据相机距离做屏幕尺寸衰减
+    const camDist = camera.position.distanceTo(controls.target)
+    const att = THREE.MathUtils.clamp(camDist / baseDistance, 0.4, 1.55)
 
-    // 地标光束呼吸
+    // 地标光晕呼吸
     towerGlows.forEach((g) => {
-      const s = 90 * (1 + Math.sin(elapsed * 1.8 + g.phase) * 0.14)
+      const s = g.base * (1 + Math.sin(elapsed * 1.8 + g.phase) * 0.14)
       g.glow.scale.set(s, s, 1)
     })
 
-    // 道路流光
+    // 道路流光沿真实路网移动
     const posAttr = flowGeo.attributes.position
     for (let i = 0; i < flowCount; i++) {
+      if (!realFlowPaths.length) break
       const f = flows[i]
-      const step = f.speed * dt * f.dir
-      if (f.horizontal) {
-        let x = posAttr.array[i * 3] + step
-        if (x > 420) x = -420
-        if (x < -420) x = 420
-        posAttr.array[i * 3] = x
-      } else {
-        let z = posAttr.array[i * 3 + 2] + step
-        if (z > 420) z = -420
-        if (z < -420) z = 420
-        posAttr.array[i * 3 + 2] = z
-      }
+      if (!f) continue
+      const path = realFlowPaths[f.pi]
+      f.d += f.speed * dt * f.dir
+      if (f.d > path.len) f.d -= path.len
+      if (f.d < 0) f.d += path.len
+      const p = samplePath(path, f.d)
+      posAttr.array[i * 3] = p.x
+      posAttr.array[i * 3 + 2] = p.z
     }
     posAttr.needsUpdate = true
 
-    // 依据相机距离做屏幕尺寸衰减：缩放/飞行时点位与片区标签保持清晰不过大
-    const camDist = camera.position.distanceTo(controls.target)
-    const att = THREE.MathUtils.clamp(camDist / 1160, 0.4, 1.55)
+    // 湘江水面流光
+    const rAttr = riverFlowGeo.attributes.position
+    for (let i = 0; i < riverFlowCount; i++) {
+      const rf = riverFlows[i]
+      rf.d += rf.speed * dt
+      if (rf.d > riverCenterPath.len) rf.d -= riverCenterPath.len
+      const p = samplePath(riverCenterPath, rf.d)
+      rAttr.array[i * 3] = p.x + rf.lateral
+      rAttr.array[i * 3 + 2] = p.z
+    }
+    rAttr.needsUpdate = true
 
-    // 点位脉冲 / 选中放大 / 告警聚焦
+    // 地标标签与点位标签：随相机距离缩放
+    landmarkObjs.forEach((o) => {
+      o.sprite.scale.set(o.baseW * att, o.baseH * att, 1)
+      const ds = o.baseDot * att * (1 + Math.sin(elapsed * 2 + o.phase) * 0.15)
+      o.dot.scale.set(ds, ds, 1)
+    })
+    roadLabelObjs.forEach((o) => {
+      o.sprite.scale.set(o.baseW * att, o.baseH * att, 1)
+    })
+
+    // 设备点位脉冲 / 选中放大 / 告警聚焦
     markerMap.forEach((rec) => {
       const s = rec.sprite
       if (!s.visible) return
@@ -773,8 +934,9 @@ export function createCityScene(container, options = {}) {
 
     // 片区标签轻微浮动 + 距离缩放
     zonePickables.forEach((s, i) => {
-      s.position.y = 62 + Math.sin(elapsed * 1.4 + i) * 1.6
-      s.scale.set(112 * att, 27.4 * att, 1)
+      const dy = s.userData.baseDy ?? 62
+      s.position.y = MAP_TOP + dy + Math.sin(elapsed * 1.4 + i) * 1.6
+      s.scale.set(88 * att, 21.5 * att, 1)
     })
 
     // 空中粒子缓慢旋转
@@ -802,8 +964,7 @@ export function createCityScene(container, options = {}) {
         mats.forEach((m) => {
           if (disposedSet.has(m)) return
           disposedSet.add(m)
-          const mapKeys = ['map', 'emissiveMap']
-          mapKeys.forEach((k) => { if (m[k] && m[k].dispose) m[k].dispose() })
+          ;['map', 'emissiveMap'].forEach((k) => { if (m[k] && m[k].dispose) m[k].dispose() })
           m.dispose()
         })
       }
