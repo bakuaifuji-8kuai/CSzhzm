@@ -117,9 +117,9 @@
           <div class="zg-panel">
             <div class="zg-panel__title">
               <span>分包任务（{{ tasks.length }}）</span>
-              <span class="zg-panel__hint">立杆任务按「计划数量」分配 · 装板 / 坐标采集任务按「二维板号段」分配</span>
+              <span class="zg-panel__hint">派单必须设置完成期限（不晚于项目结束日期）；立杆按「计划数量」、装板 / 坐标采集按「二维板号段」分配，逾期任务标红并在施工端提醒</span>
             </div>
-            <el-table :data="tasks" stripe size="small" class="zg-table">
+            <el-table :data="tasks" stripe size="small" class="zg-table" :row-class-name="rowClassName">
               <el-table-column prop="taskNo" label="任务号" width="120">
                 <template #default="{ row }"><span class="zg-code">{{ row.taskNo }}</span></template>
               </el-table-column>
@@ -147,7 +147,14 @@
                   <el-tag size="small" :type="taskStatusTag(row.status)">{{ row.status }}</el-tag>
                 </template>
               </el-table-column>
-              <el-table-column prop="deadline" label="截止日期" width="110" />
+              <el-table-column label="完成期限" width="176">
+                <template #default="{ row }">
+                  <div class="zg-due">
+                    <span class="zg-due__date" :class="{ 'is-over': taskDeadlineState(row).overdue }">{{ row.deadline || '未设期限' }}</span>
+                    <el-tag size="small" :type="dueTagType(taskDeadlineState(row).tone)" effect="light">{{ taskDeadlineState(row).text }}</el-tag>
+                  </div>
+                </template>
+              </el-table-column>
               <el-table-column label="操作" min-width="90">
                 <template #default="{ row }">
                   <el-button v-if="row.status === '待开始' && row.doneQty === 0" link type="danger" size="small" @click="removeTask(row)">撤销</el-button>
@@ -196,8 +203,19 @@
             <span class="zg-tip" style="margin-left: 10px">共 {{ Math.max(0, (taskDlg.model.toSeq || 0) - (taskDlg.model.fromSeq || 0) + 1) }} 块（该路段已生成到 {{ pad(maxPlateSeq) }} 号）</span>
           </el-form-item>
         </template>
-        <el-form-item label="截止日期">
-          <el-date-picker v-model="taskDlg.model.deadline" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
+        <el-form-item label="完成期限" required>
+          <el-date-picker
+            v-model="taskDlg.model.deadline"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="选择任务完成截止日期"
+            style="width: 100%"
+            :clearable="false"
+            :disabled-date="disabledDeadline"
+          />
+          <div class="zg-tip" style="width: 100%">
+            必填：不得早于今天，且须在项目结束日期（{{ projEndDate || '—' }}）前完成；到期未完成将标记「已逾期」并在施工端提醒。
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -224,7 +242,9 @@ import {
   workersOfTeam,
   rangeText,
   taskStatusTag,
-  assignTask
+  assignTask,
+  taskDeadlineState,
+  todayYmd
 } from '@/shared/stores/plateStore.js'
 
 const router = useRouter()
@@ -263,6 +283,7 @@ function onNodeClick(data) {
 }
 
 // ---------- KPI ----------
+const overdueCount = computed(() => plateState.tasks.filter((t) => taskDeadlineState(t).overdue).length)
 const kpis = computed(() => {
   const s = plateState
   return [
@@ -270,7 +291,7 @@ const kpis = computed(() => {
     { label: '照明线路', value: s.lines.length, sub: '项目下线路', tone: 'info' },
     { label: '实施路段', value: s.sections.length, sub: `新规划路 ${s.sections.filter((x) => x.scene === '新规划路').length} 段`, tone: 'info' },
     { label: '施工队', value: s.teams.length, sub: `可作业账号 ${s.workers.length} 个`, tone: 'success' },
-    { label: '分包任务', value: s.tasks.length, sub: `已通过 ${s.tasks.filter((t) => t.status === '已通过').length}`, tone: 'warning' },
+    { label: '分包任务', value: s.tasks.length, sub: `已通过 ${s.tasks.filter((t) => t.status === '已通过').length} · 逾期 ${overdueCount.value}`, tone: overdueCount.value ? 'danger' : 'warning' },
     { label: '二维板', value: s.plates.length, sub: `验收通过 ${s.plates.filter((p) => p.status === '验收通过').length}`, tone: 'primary' }
   ]
 })
@@ -301,6 +322,41 @@ function typeTag(type) {
   return 'success'
 }
 
+// ---------- 完成期限 ----------
+const projEndDate = computed(() => {
+  const p = activeSection.value ? projectOfSection(activeSection.value) : null
+  return p?.endDate || ''
+})
+function ymdMs(ymd) {
+  const [y, m, d] = String(ymd || '').split('-').map(Number)
+  if (!y || !m || !d) return NaN
+  return new Date(y, m - 1, d).getTime()
+}
+function disabledDeadline(date) {
+  const t = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  if (t < ymdMs(todayYmd())) return true
+  if (projEndDate.value && t > ymdMs(projEndDate.value)) return true
+  return false
+}
+function defaultDeadline() {
+  const today = todayYmd()
+  const d = new Date()
+  d.setDate(d.getDate() + 14)
+  const p = (n) => String(n).padStart(2, '0')
+  let s = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  if (projEndDate.value && s > projEndDate.value) s = projEndDate.value
+  return s < today ? today : s
+}
+function dueTagType(tone) {
+  if (tone === 'danger') return 'danger'
+  if (tone === 'warning') return 'warning'
+  if (tone === 'done') return 'success'
+  return 'info'
+}
+function rowClassName({ row }) {
+  return taskDeadlineState(row).overdue ? 'zg-row-overdue' : ''
+}
+
 // ---------- 派任务 ----------
 const taskDlg = reactive({ open: false, type: '装板', model: {} })
 const maxPlateSeq = computed(() => {
@@ -316,6 +372,8 @@ function openTaskDlg(type) {
   if (!activeSectionId.value) return ElMessage.warning('请先选择路段')
   if (type === '立杆' && activeSection.value.scene !== '新规划路') return ElMessage.warning('仅「新规划路」场景需要派立杆任务')
   if (type !== '立杆' && maxPlateSeq.value === 0) return ElMessage.warning('该路段尚未生成二维板，请先到「二维板管理」生成二维码')
+  const proj = projectOfSection(activeSection.value)
+  if (proj?.endDate && proj.endDate < todayYmd()) return ElMessage.warning(`所属项目已结束（${proj.endDate}），无法继续派单`)
   const activeTeams = plateState.teams.filter((t) => t.status !== '停用')
   if (!activeTeams.length) return ElMessage.warning('暂无可用施工队，请先到「施工队与账号」新增施工队')
   taskDlg.type = type
@@ -324,15 +382,16 @@ function openTaskDlg(type) {
     planQty: activeSection.value.planPoleCount || activeSection.value.planPlateCount || 10,
     fromSeq: 1,
     toSeq: Math.max(1, maxPlateSeq.value),
-    deadline: '2027-01-31'
+    deadline: defaultDeadline()
   }
   taskDlg.open = true
 }
 function submitTask() {
+  if (!taskDlg.model.deadline) return ElMessage.warning('请设置任务完成期限（截止日期）')
   const res = assignTask({ type: taskDlg.type, sectionId: activeSectionId.value, ...taskDlg.model })
   if (!res.ok) return ElMessage.warning(res.msg)
   taskDlg.open = false
-  ElMessage.success(`已派${res.task.type}任务 ${res.task.taskNo} 给 ${getTeam(res.task.teamId)?.name}`)
+  ElMessage.success(`已派${res.task.type}任务 ${res.task.taskNo} 给 ${getTeam(res.task.teamId)?.name}，完成期限 ${res.task.deadline}`)
 }
 function removeTask(row) {
   ElMessageBox.confirm(`确认撤销任务 ${row.taskNo}（${row.type}）？`, '撤销任务', { type: 'warning' })
@@ -375,6 +434,7 @@ function removeTask(row) {
   &.info { border-top: 3px solid #0ea5e9; }
   &.success { border-top: 3px solid #10b981; }
   &.warning { border-top: 3px solid #f59e0b; }
+  &.danger { border-top: 3px solid #ef4444; }
 }
 
 .zg-panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; }
@@ -414,5 +474,12 @@ function removeTask(row) {
 .zg-muted { color: #cbd5e1; }
 .zg-empty { text-align: center; color: #94a3b8; font-size: 13px; padding: 26px 0; }
 .zg-tip { font-size: 12px; color: #94a3b8; line-height: 1.5; }
-.zg-table { width: 100%; }
+.zg-table {
+  width: 100%;
+  :deep(.zg-row-overdue) td { background: #fff5f5 !important; }
+}
+.zg-due {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  &__date { font-family: ui-monospace, monospace; font-size: 12px; color: #334155; &.is-over { color: #dc2626; font-weight: 700; } }
+}
 </style>

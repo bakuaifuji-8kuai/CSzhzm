@@ -7,7 +7,7 @@
 import { reactive, watch } from 'vue'
 
 export const PLATE_STORAGE_KEY = 'zg_plate_store_v1'
-export const STORE_VERSION = 4
+export const STORE_VERSION = 5
 
 /** 可配置校验阈值 */
 export const DEFAULT_CONFIG = {
@@ -287,7 +287,7 @@ function buildSeed() {
     return [Number((blng + jx + offsetLng).toFixed(6)), Number((blat + jy + offsetLat).toFixed(6))]
   }
 
-  const addTask = (no, type, sectionId, teamId, fromSeq, toSeq, planQty, doneQty, status) => {
+  const addTask = (no, type, sectionId, teamId, fromSeq, toSeq, planQty, doneQty, status, deadline) => {
     tasks.push({
       id: 'TK' + no,
       taskNo: `T-2026-${pad(no, 3)}`,
@@ -300,19 +300,19 @@ function buildSeed() {
       doneQty,
       status,
       createdAt: '2026-12-01 09:00:00',
-      deadline: '2027-01-31'
+      deadline: deadline || ''
     })
   }
 
   // ---- 任务（三类）----
-  addTask(1, '装板', 'S1', 'TM1', 1, 8, 8, 8, '待验收')
-  addTask(2, '坐标采集', 'S1', 'TM2', 1, 8, 8, 8, '待验收')
-  addTask(3, '装板', 'S1', 'TM2', 9, 12, 4, 2, '进行中')
-  addTask(4, '坐标采集', 'S1', 'TM1', 9, 12, 4, 0, '待开始')
-  addTask(5, '立杆', 'S2', 'TM1', null, null, 10, 8, '进行中')
-  addTask(6, '装板', 'S2', 'TM3', 1, 10, 10, 8, '进行中')
-  addTask(7, '坐标采集', 'S2', 'TM3', 1, 10, 10, 8, '进行中')
-  addTask(8, '装板', 'S3', 'TM2', 1, 10, 10, 0, '待开始')
+  addTask(1, '装板', 'S1', 'TM1', 1, 8, 8, 8, '待验收', '2026-12-20')
+  addTask(2, '坐标采集', 'S1', 'TM2', 1, 8, 8, 8, '待验收', '2026-12-22')
+  addTask(3, '装板', 'S1', 'TM2', 9, 12, 4, 2, '进行中', '2027-01-10')
+  addTask(4, '坐标采集', 'S1', 'TM1', 9, 12, 4, 0, '待开始', '2026-12-31')
+  addTask(5, '立杆', 'S2', 'TM1', null, null, 10, 8, '进行中', '2027-01-15')
+  addTask(6, '装板', 'S2', 'TM3', 1, 10, 10, 8, '进行中', '2026-12-26')
+  addTask(7, '坐标采集', 'S2', 'TM3', 1, 10, 10, 8, '进行中', '2027-01-15')
+  addTask(8, '装板', 'S3', 'TM2', 1, 10, 10, 0, '待开始', '2027-02-28')
 
   // ---- 二维板 / 灯杆 / 坐标采集记录 ----
   const makePlate = (sec, seq, status, weldVerify = '', extra = {}) => {
@@ -614,6 +614,30 @@ export function taskStatusTag(status) {
   return 'info'
 }
 
+/** 把 YYYY-MM-DD 解析为本地零点时间戳（避免时区误差） */
+function ymdToLocalMs(ymd) {
+  const [y, m, d] = String(ymd || '').split('-').map(Number)
+  if (!y || !m || !d) return NaN
+  return new Date(y, m - 1, d).getTime()
+}
+
+/**
+ * 任务完成期限状态（派单列表 / 施工端任务卡共用）
+ * 返回 { deadline, daysLeft, overdue, dueSoon, finished, tone, text }
+ * tone：done 已完成 / danger 已逾期 / warning 今天到期或 ≤3 天临期 / normal 正常 / none 未设期限
+ */
+export function taskDeadlineState(task) {
+  const deadline = (task && task.deadline) || ''
+  if (!deadline) return { deadline: '', daysLeft: null, overdue: false, dueSoon: false, finished: false, tone: 'none', text: '未设期限' }
+  const finished = task.status === '已通过' || (task.planQty > 0 && task.doneQty >= task.planQty)
+  const daysLeft = Math.round((ymdToLocalMs(deadline) - ymdToLocalMs(todayYmd())) / 86400000)
+  if (finished) return { deadline, daysLeft, overdue: false, dueSoon: false, finished: true, tone: 'done', text: '已完成' }
+  if (daysLeft < 0) return { deadline, daysLeft, overdue: true, dueSoon: false, finished: false, tone: 'danger', text: `已逾期 ${-daysLeft} 天` }
+  if (daysLeft === 0) return { deadline, daysLeft, overdue: false, dueSoon: true, finished: false, tone: 'warning', text: '今天到期' }
+  if (daysLeft <= 3) return { deadline, daysLeft, overdue: false, dueSoon: true, finished: false, tone: 'warning', text: `剩余 ${daysLeft} 天` }
+  return { deadline, daysLeft, overdue: false, dueSoon: false, finished: false, tone: 'normal', text: `剩余 ${daysLeft} 天` }
+}
+
 /** 二维板状态标签色 */
 export function plateStatusTag(status) {
   if (status === '验收通过') return 'success'
@@ -829,8 +853,11 @@ export function removeWorker(id) {
 }
 
 // ───────────────────────── 施工队入驻申请（外部注册审核） ─────────────────────────
-function todayYmd() {
-  return new Date().toISOString().slice(0, 10)
+/** 今天（本地日期 YYYY-MM-DD） */
+export function todayYmd() {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
 /** 外部施工队提交入驻申请（未登录也可提交；也可由照明公司代录） */
@@ -938,6 +965,14 @@ export function assignTask({ type, sectionId, teamId, fromSeq, toSeq, planQty, d
   const sec = getSection(sectionId)
   if (!sec) return { ok: false, msg: '路段不存在' }
   if (!teamId) return { ok: false, msg: '请选择施工队' }
+  // 完成期限必填：不得早于今天，不得晚于项目结束日期
+  const due = String(deadline || '').trim()
+  if (!due) return { ok: false, msg: '请设置任务完成期限（截止日期）' }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return { ok: false, msg: '完成期限格式不正确，请重新选择' }
+  const today = todayYmd()
+  if (due < today) return { ok: false, msg: `完成期限不能早于今天（${today}）` }
+  const proj = projectOfSection(sec)
+  if (proj && proj.endDate && due > proj.endDate) return { ok: false, msg: `完成期限不能晚于项目结束日期（${proj.endDate}）` }
   let plan = 0
   let from = null
   let to = null
@@ -971,7 +1006,7 @@ export function assignTask({ type, sectionId, teamId, fromSeq, toSeq, planQty, d
     doneQty: 0,
     status: '待开始',
     createdAt: nowStr(),
-    deadline: deadline || ''
+    deadline: due
   }
   plateState.tasks.push(task)
   return { ok: true, task }

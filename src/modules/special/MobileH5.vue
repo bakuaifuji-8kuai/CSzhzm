@@ -239,6 +239,9 @@
                   <el-button link size="small" @click="cCloseFlow">返回</el-button>
                 </div>
                 <div class="zg-mflow">
+                  <div v-if="cFlowTask && cFlowTask.deadline" class="zg-mflow__due" :class="{ 'is-over': taskDeadlineState(cFlowTask).overdue }">
+                    <el-icon :size="12"><Clock /></el-icon>完成期限 {{ cFlowTask.deadline }} · {{ taskDeadlineState(cFlowTask).text }}
+                  </div>
                   <template v-if="cFlow.type === 'rectify'">
                     <div class="zg-mflow__obj">整改对象：{{ cFlow.targetNo }}（{{ cFlow.rectType }}）</div>
                     <div class="zg-mflow__obj">驳回原因：{{ cFlow.reason }}</div>
@@ -314,6 +317,7 @@
                   <div class="zg-mcard__meta">
                     <div><el-icon :size="12"><Tickets /></el-icon>{{ t.taskNo }} · 计划 {{ t.planQty }} 根 · 已完成 {{ t.doneQty }}</div>
                     <div><el-icon :size="12"><Location /></el-icon>{{ getSection(t.sectionId)?.startDesc }} → {{ getSection(t.sectionId)?.endDesc }}</div>
+                    <div :class="{ 'zg-moverdue': taskDeadlineState(t).overdue }"><el-icon :size="12"><Clock /></el-icon>完成期限 {{ t.deadline || '未设期限' }} · {{ taskDeadlineState(t).text }}</div>
                     <div>每立一根：定位 → 拍照 → 提交，生成一根灯杆档案</div>
                   </div>
                   <div class="zg-mcard__actions">
@@ -333,6 +337,7 @@
                   <div class="zg-mcard__meta">
                     <div><el-icon :size="12"><Tickets /></el-icon>{{ t.taskNo }} · 号段 {{ rangeText(t) }} · 进度 {{ t.doneQty }}/{{ t.planQty }}</div>
                     <div><el-icon :size="12"><Location /></el-icon>{{ getSection(t.sectionId)?.scene }} · {{ getSection(t.sectionId)?.startDesc }} → {{ getSection(t.sectionId)?.endDesc }}</div>
+                    <div :class="{ 'zg-moverdue': taskDeadlineState(t).overdue }"><el-icon :size="12"><Clock /></el-icon>完成期限 {{ t.deadline || '未设期限' }} · {{ taskDeadlineState(t).text }}</div>
                   </div>
                   <div class="zg-mcard__actions">
                     <el-button type="primary" size="small" :disabled="!pendingWeldCount(t) || !cWorkerActive" @click="openWeldFlow(t)">扫码装板（剩 {{ pendingWeldCount(t) }} 块）</el-button>
@@ -350,6 +355,7 @@
                   </div>
                   <div class="zg-mcard__meta">
                     <div><el-icon :size="12"><Tickets /></el-icon>{{ t.taskNo }} · 号段 {{ rangeText(t) }} · 进度 {{ t.doneQty }}/{{ t.planQty }}</div>
+                    <div :class="{ 'zg-moverdue': taskDeadlineState(t).overdue }"><el-icon :size="12"><Clock /></el-icon>完成期限 {{ t.deadline || '未设期限' }} · {{ taskDeadlineState(t).text }}</div>
                     <div>按线路顺序扫码 → 定位 → 拍照 → 提交，形成「二维板线路」</div>
                   </div>
                   <div class="zg-mcard__actions">
@@ -509,7 +515,8 @@ import {
   isWorkerActive,
   markWorkerLogin,
   registerWorkerByInvite,
-  haversineM
+  haversineM,
+  taskDeadlineState
 } from '@/shared/stores/plateStore.js'
 
 const router = useRouter()
@@ -656,6 +663,7 @@ function pendingCollectCount(t) {
 }
 
 // 需要「扫码验证二维板」的流程：装板 / 坐标采集 / 坐标采集整改
+const cFlowTask = computed(() => (cFlow.taskId ? getTask(cFlow.taskId) : null))
 const cNeedScan = computed(() => cFlow.type === 'weld' || cFlow.type === 'collect' || (cFlow.type === 'rectify' && cFlow.rectType === '坐标采集'))
 const cScannedPlate = computed(() => (cFlow.plateNo ? getPlate(cFlow.plateNo) : null))
 const cScan = reactive({ open: false, msg: '', isErr: false, busy: false })
@@ -1135,7 +1143,13 @@ function go(path) {
   display: flex; flex-direction: column; gap: 8px; margin-top: 8px;
   label { font-size: 11.5px; color: #64748b; }
   &__obj { font-size: 12px; color: #334155; background: #f8fafc; border-radius: 8px; padding: 6px 8px; }
+  &__due {
+    display: flex; align-items: center; gap: 5px; font-size: 11px; color: #475569;
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px; padding: 5px 8px;
+    &.is-over { color: #b91c1c; background: #fef2f2; border-color: #fecaca; font-weight: 600; }
+  }
 }
+.zg-moverdue { color: #dc2626 !important; font-weight: 600; }
 .zg-mscan-entry { display: flex; flex-direction: column; gap: 6px; }
 .zg-mscan-hint { font-size: 10.5px; color: #94a3b8; line-height: 1.6; }
 .zg-mscanok {
