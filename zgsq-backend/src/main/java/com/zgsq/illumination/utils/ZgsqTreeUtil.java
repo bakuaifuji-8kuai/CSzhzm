@@ -4,7 +4,7 @@ import java.util.*;
 import java.util.function.Function;
 
 /**
- * 智光云枢树结构工具（简化版）
+ * 力唯中天数智照明树结构工具（简化版）
  * 提供管廊-链路-配光的三级树组装能力
  */
 public class ZgsqTreeUtil {

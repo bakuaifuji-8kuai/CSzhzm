@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
  * <p>
  * 层级结构：管廊(1) → 链路(N) → 配光组(M)
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @TableName("t_zgsq_pei_guang")

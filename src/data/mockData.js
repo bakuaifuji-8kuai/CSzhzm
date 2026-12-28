@@ -1,5 +1,5 @@
 /**
- * 智光云枢-Mock 业务数据池
+ * 力唯中天数智照明-Mock 业务数据池
  * 业务域：lampNet / energyPulse / terminalAtlas /
  *        scenarioOrch / opsTicket / tubeLumen
  * 说明：所有数据均为仿真，仅用于界面演示

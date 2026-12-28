@@ -14,7 +14,7 @@ import java.util.List;
  * 继承 MyBatis-Plus {@link BaseMapper}，天然获得单表 CRUD / 分页能力；
  * 业务自定义 SQL（联表查角色名、条件组合查询）写在 resources/mapper/UserMapper.xml 中。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Mapper

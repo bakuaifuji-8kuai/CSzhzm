@@ -7,7 +7,7 @@
       <!-- Logo 区域 -->
       <div class="zgsq-logo">
         <span class="zgsq-logo-icon">💡</span>
-        <span class="zgsq-logo-text">智光云枢</span>
+        <span class="zgsq-logo-text">力唯中天数智照明</span>
       </div>
 
       <!-- 一级菜单：直接用 el-menu，通过 router 属性自动联动路由 -->

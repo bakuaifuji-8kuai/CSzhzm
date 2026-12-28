@@ -1,4 +1,4 @@
-# Design System: 智光云枢 · 城市照明物联管控平台
+# Design System: 力唯中天数智照明 · 城市照明物联管控平台
 
 ## 1. Visual Theme & Atmosphere
 

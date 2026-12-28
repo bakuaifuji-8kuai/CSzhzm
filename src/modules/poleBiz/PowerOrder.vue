@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 杆桩运营 · 扫码共享用电 · 订单中心
+  力唯中天数智照明 · 杆桩运营 · 扫码共享用电 · 订单中心
   业务域：poleBiz
   功能：申请 → 支付 → 监控 → 结束 → 结算 → 电子小票 全生命周期
 -->
@@ -427,7 +427,7 @@
     >
       <div v-if="receiptOrder" class="zg-po__receipt">
         <div class="zg-po__receipt-head">
-          <div class="zg-po__receipt-title">智光云枢 · 共享用电电子小票</div>
+          <div class="zg-po__receipt-title">力唯中天数智照明 · 共享用电电子小票</div>
           <div class="zg-po__receipt-no">订单号：{{ receiptOrder.orderNo }}</div>
         </div>
 
@@ -471,8 +471,8 @@
         </div>
 
         <div class="zg-po__receipt-foot">
-          <p>感谢使用智光云枢共享用电服务</p>
-          <p class="zg-po__receipt-sign">—— 智光云枢电力运营平台 ——</p>
+          <p>感谢使用力唯中天数智照明共享用电服务</p>
+          <p class="zg-po__receipt-sign">—— 力唯中天数智照明电力运营平台 ——</p>
         </div>
       </div>
 

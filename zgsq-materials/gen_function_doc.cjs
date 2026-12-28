@@ -1,5 +1,5 @@
 /**
- * 智光云枢 - 软件功能说明书生成脚本
+ * 力唯中天数智照明 - 软件功能说明书生成脚本
  * 大幅扩充版：增加 API 文档、代码片段、接口示例、工具类详解
  */
 
@@ -10,7 +10,7 @@ const {
 } = require('docx');
 const fs = require('fs');
 
-const OUTPUT = '/workspace/zgsq-materials/智光云枢-软件功能说明书.docx';
+const OUTPUT = '/workspace/zgsq-materials/力唯中天数智照明-软件功能说明书.docx';
 
 const FONT_SONG = '宋体';
 const FONT_COURIER = 'Courier New';
@@ -71,7 +71,7 @@ function tbl(rows, widths) {
 }
 
 // ============ 页眉页脚 ============
-const HDR = '《城市照明物联管控平台（智光云枢）V1.0 软件功能说明书》';
+const HDR = '《城市照明物联管控平台（力唯中天数智照明）V1.0 软件功能说明书》';
 function mkHeader() { return new Header({ children: [new Paragraph({ children: [r(HDR, { size: 18, color: '666666' })], alignment: AlignmentType.CENTER, border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CCCCCC' } } })] }); }
 function mkFooter() { return new Footer({ children: [new Paragraph({ children: [r('第 ', { size: 18 }), new TextRun({ children: [PageNumber.CURRENT], size: 18 }), r(' 页 / 共 ', { size: 18 }), new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 18 }), r(' 页', { size: 18 })], alignment: AlignmentType.CENTER, border: { top: { style: BorderStyle.SINGLE, size: 4, color: 'CCCCCC' } } })] }); }
 
@@ -80,9 +80,9 @@ function cover() {
   return [
     new Paragraph({ children: [], spacing: { before: 1600 } }),
     p([r('软件功能说明书', { size: 72, bold: true })], { align: AlignmentType.CENTER, before: 200, after: 600 }),
-    p([r('城市照明物联管控平台（智光云枢）V1.0', { size: 32, color: '333333' })], { align: AlignmentType.CENTER, before: 200, after: 200 }),
+    p([r('城市照明物联管控平台（力唯中天数智照明）V1.0', { size: 32, color: '333333' })], { align: AlignmentType.CENTER, before: 200, after: 200 }),
     blank(), blank(), blank(), blank(),
-    p([r('著作权人：智光云枢科技有限公司', { size: SIZE_H3 })], { align: AlignmentType.CENTER, before: 120 }),
+    p([r('著作权人：力唯中天数智照明科技有限公司', { size: SIZE_H3 })], { align: AlignmentType.CENTER, before: 120 }),
     p([r('完成日期：2026 年 09 月', { size: SIZE_H3 })], { align: AlignmentType.CENTER, before: 120 }),
     pageBreak(),
   ];
@@ -101,17 +101,17 @@ function toc() {
 function ch1() {
   const c = [];
   c.push(h1('第1章 系统概述'));
-  c.push(p1('本章从行业背景、产品定位、目标用户和技术架构四个维度，对城市照明物联管控平台（智光云枢）进行整体介绍。'));
+  c.push(p1('本章从行业背景、产品定位、目标用户和技术架构四个维度，对城市照明物联管控平台（力唯中天数智照明）进行整体介绍。'));
 
   c.push(h2('1.1 项目背景'));
   c.push(p1('随着我国城镇化率持续提升，城市地下综合管廊的建设规模逐年扩大。管廊内部照明系统是保障巡检人员安全、维护设备正常运行的关键基础设施。传统照明运维模式存在三大行业痛点：'));
   c.push(pb('巡检效率低：依赖人工定期巡检，单次巡检耗时长、覆盖范围有限，难以满足管廊网络化增长的管理需求。传统方式下，一名巡检人员每天仅能覆盖 5-8 公里管廊，而大型城市管廊总长度可达数百公里。'));
   c.push(pb('故障发现滞后：照明灯具损坏、线路短路等问题无法实时感知，往往需待下次巡检时才能发现，存在较长时间的安全盲区。据统计，传统模式下照明故障的平均响应时间为 72 小时以上。'));
   c.push(pb('能耗管理粗放：照明系统缺乏分级调光和时序控制能力，要么全亮要么全灭，造成大量无效能耗。市政照明能耗约占城市市政总能耗的 15%-20%，其中超过 30% 为可避免的浪费。'));
-  c.push(p1('智光云枢城市照明物联管控平台正是为破解上述痛点而生。通过数字化建模、自动化调度和智能化分析，帮助管理者实现"看得见、控得住、算得清"的照明全生命周期管理。'));
+  c.push(p1('力唯中天数智照明城市照明物联管控平台正是为破解上述痛点而生。通过数字化建模、自动化调度和智能化分析，帮助管理者实现"看得见、控得住、算得清"的照明全生命周期管理。'));
 
   c.push(h2('1.2 产品定位'));
-  c.push(p1('智光云枢是一套面向城市地下综合管廊照明系统的全生命周期管控平台，覆盖从管廊档案建立、链路/配光组建模、定时调度策略下发，到数据统计与巡检周期管理的完整业务闭环。'));
+  c.push(p1('力唯中天数智照明是一套面向城市地下综合管廊照明系统的全生命周期管控平台，覆盖从管廊档案建立、链路/配光组建模、定时调度策略下发，到数据统计与巡检周期管理的完整业务闭环。'));
   c.push(p1('平台以 GIS 坐标体系为空间锚点，以定时调度表为时间抓手，以状态机为业务护栏，帮助管廊运维单位实现照明系统的数字化、精细化、自动化管理。产品核心价值包括：'));
   c.push(pb('数字化档案：一条记录涵盖管廊基础信息、照明资产、巡检计划、寿命评估，告别纸质台账。'));
   c.push(pb('自动化调度：通过 Cron 表达式与亮度分级，自动执行"开灯-运行-关灯"全流程，无需人工值守。'));
@@ -124,7 +124,7 @@ function ch1() {
   c.push(pb('照明运营商：作为管廊照明系统的专业运营方，需要精细化的能耗管理和灵活的调度策略配置能力。'));
 
   c.push(h2('1.4 技术架构'));
-  c.push(p1('智光云枢采用前后端分离的 B/S 架构，技术选型兼顾成熟度与可扩展性。整体调用链路为：浏览器 → Axios（加 Token）→ Nginx（可选反向代理）→ SpringBoot（LoginInterceptor 校验）→ Service 层（业务逻辑 + 状态机 + 工具类）→ MyBatis-Plus → MySQL。'));
+  c.push(p1('力唯中天数智照明采用前后端分离的 B/S 架构，技术选型兼顾成熟度与可扩展性。整体调用链路为：浏览器 → Axios（加 Token）→ Nginx（可选反向代理）→ SpringBoot（LoginInterceptor 校验）→ Service 层（业务逻辑 + 状态机 + 工具类）→ MyBatis-Plus → MySQL。'));
 
   c.push(h3('1.4.1 后端架构'));
   c.push(pb('核心框架：SpringBoot 2.7.18，提供自动装配、内嵌 Tomcat、Starter 依赖管理、统一异常处理等开箱即用能力。'));
@@ -282,7 +282,7 @@ public boolean preHandle(HttpServletRequest req, HttpServletResponse resp, Objec
   c.push(pageBreak());
   c.push(h2('2.2 管廊管理模块（核心模块）'));
   c.push(h3('2.2.1 模块总览'));
-  c.push(p1('管廊管理是智光云枢的核心业务模块，承担管廊档案的全生命周期管理。所有链路、配光组、定时调度均挂在管廊之下，管廊是整个业务域的顶层实体。管廊实体（t_zgsq_guan_lang）包含 22 个字段，覆盖从基础档案到运维管理的完整信息模型。'));
+  c.push(p1('管廊管理是力唯中天数智照明的核心业务模块，承担管廊档案的全生命周期管理。所有链路、配光组、定时调度均挂在管廊之下，管廊是整个业务域的顶层实体。管廊实体（t_zgsq_guan_lang）包含 22 个字段，覆盖从基础档案到运维管理的完整信息模型。'));
   c.push(p1('本模块后端对应 guanlang 包，前端对应 views/guanlang/ 目录下 4 个 Vue 文件（GuanLangIndex 列表、GuanLangAdd 新增、GuanLangEdit 编辑、GuanLangDetail 详情抽屉），配套 api/guanlang.js 接口封装。'));
 
   c.push(h3('2.2.2 管廊列表查询'));
@@ -636,7 +636,7 @@ public static double haversineDistance(String coord1, String coord2) {
   // ===== 2.5 定时调度 =====
   c.push(h2('2.5 定时调度模块'));
   c.push(h3('2.5.1 功能说明'));
-  c.push(p1('定时调度模块是智光云枢实现照明自动化的核心引擎。运维人员通过配置 Cron 表达式、启停时间、亮灯/关灯亮度等级，实现照明系统的无人值守自动管控。每次调度执行后，系统自动记录执行时间与执行结果，便于事后审计和问题排查。'));
+  c.push(p1('定时调度模块是力唯中天数智照明实现照明自动化的核心引擎。运维人员通过配置 Cron 表达式、启停时间、亮灯/关灯亮度等级，实现照明系统的无人值守自动管控。每次调度执行后，系统自动记录执行时间与执行结果，便于事后审计和问题排查。'));
 
   c.push(h3('2.5.2 核心特性'));
   c.push(pb('Cron 表达式调度：cronExpr 字段采用 Spring Scheduler 6 位格式（秒 分 时 日 月 周），如 "0 0 18 * * ?" 表示每天 18:00 执行。'));
@@ -1261,7 +1261,7 @@ spring:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
 
-# 智光云枢自定义配置
+# 力唯中天数智照明自定义配置
 zgsq:
   admin-token: zgsq-admin-token-2026   # Token 比对值，登录成功后下发给前端
 

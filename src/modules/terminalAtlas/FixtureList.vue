@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 终端管理 · 光源台账
+  力唯中天数智照明 · 终端管理 · 光源台账
   业务域：terminalAtlas
   功能：城市照明光源设备的台账管理与远程控制
         支持左树右表布局、卡片/列表双视图、抽屉式详情与调光、开关灯记录查询
@@ -419,12 +419,12 @@
 
 <script setup>
 /**
- * 智光云枢 · 终端管理 · 光源台账
+ * 力唯中天数智照明 · 终端管理 · 光源台账
  * 业务域：terminalAtlas
  * 功能：城市照明光源设备的台账管理与远程控制
  *       支持左树右表布局、卡片/列表双视图、抽屉式详情与调光、开关灯记录查询
  * @module terminalAtlas/FixtureList
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'

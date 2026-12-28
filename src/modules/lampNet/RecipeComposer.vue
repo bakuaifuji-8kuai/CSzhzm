@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 灯网监控 · 策略编排
+  力唯中天数智照明 · 灯网监控 · 策略编排
   业务域：lampNet
   功能：城市照明光照策略的策略台账管理与生命周期编排
         支持卡片/列表双视图、抽屉式详情与编排、策略投用/停用回执
@@ -430,12 +430,12 @@
 
 <script setup>
 /**
- * 智光云枢 · 灯网监控 · 策略编排
+ * 力唯中天数智照明 · 灯网监控 · 策略编排
  * 业务域：lampNet
  * 功能：城市照明光照策略的策略台账管理与生命周期编排
  *        支持卡片/列表双视图、抽屉式详情与编排、策略投用/停用回执
  * @module lampNet/RecipeComposer
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

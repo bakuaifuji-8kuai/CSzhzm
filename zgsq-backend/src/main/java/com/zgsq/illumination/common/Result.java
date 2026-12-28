@@ -1,4 +1,4 @@
-/* [软著核心代码] Result.java - 智光云枢统一 API 返回体 */
+/* [软著核心代码] Result.java - 力唯中天数智照明统一 API 返回体 */
 package com.zgsq.illumination.common;
 
 
@@ -16,7 +16,7 @@ import java.io.Serializable;
  * </ul>
  *
  * @param <T> data 字段的泛型类型
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public class Result<T> implements Serializable {

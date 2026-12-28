@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · ReportCenter 能耗报表中心 -->
+<!-- 力唯中天数智照明 · 能耗专项 · ReportCenter 能耗报表中心 -->
 <template>
   <section class="zg-energy-report">
     <header class="zg-energy__head">
@@ -277,7 +277,7 @@ function onExportPdf(row) {
         ${rows.map(r => `<tr><td>${r.name}</td><td>${r.kwh.toLocaleString()}</td><td>${r.yoy}</td><td>${r.ratio}</td></tr>`).join('')}
       </tbody>
     </table>
-    <div class="foot"><span>智光云枢 · 能耗报表中心</span><span>导出时间：${nowText()}</span></div>
+    <div class="foot"><span>力唯中天数智照明 · 能耗报表中心</span><span>导出时间：${nowText()}</span></div>
   `
   const ok = printHtml(row.name, html)
   if (ok) ElMessage.success('已打开 PDF 打印预览，可另存为 PDF')

@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · AbnormalMonitor 异常用电 AI 识别 -->
+<!-- 力唯中天数智照明 · 能耗专项 · AbnormalMonitor 异常用电 AI 识别 -->
 <template>
   <section class="zg-energy-abnormal">
     <header class="zg-energy__head">

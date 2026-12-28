@@ -15,7 +15,7 @@
             <Monitor />
           </div>
           <div class="logo-text">
-            <span class="title-main">智光云枢 · 城市照明指挥中心</span>
+            <span class="title-main">力唯中天数智照明 · 城市照明指挥中心</span>
             <span class="title-sub">SMART LIGHTING COMMAND CENTER</span>
           </div>
         </div>

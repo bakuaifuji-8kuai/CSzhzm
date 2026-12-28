@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 节能报告中心 · 节能总览（基线校正真对比）
+  力唯中天数智照明 · 节能报告中心 · 节能总览（基线校正真对比）
   业务域：energyReport
   功能：基线校正算法 + SVG 折线叠加 + 60 秒注入新数据
 -->
@@ -144,7 +144,7 @@
 
     <!-- ===== 脚注 ===== -->
     <footer class="zg-er-overview__foot">
-      <span class="zg-er-overview__foot-item">数据来源：智能网关 + 云枢平台 · 每 15 分钟自动聚合</span>
+      <span class="zg-er-overview__foot-item">数据来源：智能网关 + 力唯中天数智照明平台 · 每 15 分钟自动聚合</span>
       <span class="zg-er-overview__foot-item">排放因子：湖南省电网 2025 OM 法 = 0.5810 kg CO₂/kWh</span>
       <span class="zg-er-overview__foot-item">行业基准：25%（住建部 2025 城市照明白皮书）</span>
     </footer>

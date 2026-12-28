@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 资产管控 · 折旧中心 (Phase 1)
+  力唯中天数智照明 · 资产管控 · 折旧中心 (Phase 1)
   - 真实 calcDepreciation 实时计算
   - 进度条 color 映射：<50% 绿 / 50-85% 黄 / 85-100% 红 pulse / >100% 深红 pulse
   - CSV 真导出 (UTF-8 BOM)

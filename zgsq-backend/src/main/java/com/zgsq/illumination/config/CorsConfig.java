@@ -1,4 +1,4 @@
-/* [软著核心代码] CorsConfig.java - 智光云枢全局跨域配置 */
+/* [软著核心代码] CorsConfig.java - 力唯中天数智照明全局跨域配置 */
 package com.zgsq.illumination.config;
 
 import org.springframework.context.annotation.Bean;
@@ -22,13 +22,13 @@ import java.util.Arrays;
  *   <li>允许携带凭证（cookie）</li>
  * </ul>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Configuration
 public class CorsConfig {
 
-    /** 智光云枢自定义 Token 头 */
+    /** 力唯中天数智照明自定义 Token 头 */
     public final String HEADER_ZGSQ_TOKEN = "X-Zgsq-Token";
 
     /**
@@ -44,7 +44,7 @@ public class CorsConfig {
         config.addAllowedOriginPattern("*");
         // ========== 请求方法 ==========
         config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
-        // ========== 请求头（含智光云枢自定义 Token） ==========
+        // ========== 请求头（含力唯中天数智照明自定义 Token） ==========
         config.setAllowedHeaders(Arrays.asList(
                 "Origin", "Content-Type", "Accept", "Authorization",
                 HEADER_ZGSQ_TOKEN, "X-Requested-With"

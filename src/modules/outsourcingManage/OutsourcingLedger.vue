@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 外包商管理 · 外包商档案
+  力唯中天数智照明 · 外包商管理 · 外包商档案
   外包服务商总台账 · 运维/工程/检测三类分 Tab
   关联 supplier/SUP-005 长沙光服运维、contract/HT-2026-xxx、opsTicket 委外工单
 -->
@@ -202,7 +202,7 @@
 
 <script setup lang="ts">
 /**
- * 智光云枢 · 外包商管理 · 外包商档案
+ * 力唯中天数智照明 · 外包商管理 · 外包商档案
  */
 import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'

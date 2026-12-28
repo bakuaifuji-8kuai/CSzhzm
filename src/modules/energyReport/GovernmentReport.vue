@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 节能报告中心 · 政府报送报告（真 PDF）
+  力唯中天数智照明 · 节能报告中心 · 政府报送报告（真 PDF）
   业务域：energyReport
   功能：window.print() 真 PDF + 归档历史 + @media print 隐藏导航
 -->
@@ -57,7 +57,7 @@
         <div class="zg-er-gov__a4-title">{{ currentMonth }} 长沙市岳麓区城市照明节能报告</div>
 
         <div class="zg-er-gov__a4-meta">
-          编制单位：长沙智光云枢科技有限公司 · 报告编号：ZG-MONTHLY-{{ reportId }} · 编制日期：{{ todayLabel }}
+          编制单位：长沙力唯中天数智照明科技有限公司 · 报告编号：ZG-MONTHLY-{{ reportId }} · 编制日期：{{ todayLabel }}
         </div>
 
         <section class="zg-er-gov__a4-section">

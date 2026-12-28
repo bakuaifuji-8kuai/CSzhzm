@@ -542,7 +542,7 @@ export const dutySwapRequests = reactive([
 // ============ v3 扩展：组织树结构 ============
 export const orgTree = reactive([
   {
-    id: 'root', name: '智光云枢运维公司', type: 'company',
+    id: 'root', name: '力唯中天数智照明运维公司', type: 'company',
     children: [
       {
         id: 'mgmt', name: '高管层 / 管理层', type: 'dept',

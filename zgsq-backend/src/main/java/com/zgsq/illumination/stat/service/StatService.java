@@ -6,7 +6,7 @@ import com.zgsq.illumination.stat.vo.StatVO;
 /**
  * 数据统计业务接口
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public interface StatService {

@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · GovReport 政府报送模板 -->
+<!-- 力唯中天数智照明 · 能耗专项 · GovReport 政府报送模板 -->
 <template>
   <section class="zg-energy-gov">
     <header class="zg-energy__head">

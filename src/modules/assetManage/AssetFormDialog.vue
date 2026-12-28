@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 资产管控 · 新增/编辑 表单 Dialog
+  力唯中天数智照明 · 资产管控 · 新增/编辑 表单 Dialog
   - 独立表单，不依赖 AssetDetail
   - 支持新增（mode='create'）和编辑（mode='edit'）
   - defineExpose({ open })

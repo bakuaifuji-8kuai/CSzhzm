@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 运维组织 · 组织架构与人员台账 -->
+<!-- 力唯中天数智照明 · 运维组织 · 组织架构与人员台账 -->
 <template>
   <div class="org-chart">
     <!-- 顶栏 -->
@@ -217,7 +217,7 @@
 </template>
 
 <script setup>
-// 智光云枢 · 运维组织 · OrgChart
+// 力唯中天数智照明 · 运维组织 · OrgChart
 import { reactive, ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'

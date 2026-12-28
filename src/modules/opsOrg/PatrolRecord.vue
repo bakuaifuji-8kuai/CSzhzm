@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 运维组织 · 巡检执行 + 真 GPS 打卡 + Haversine + 异常上报工单
+  力唯中天数智照明 · 运维组织 · 巡检执行 + 真 GPS 打卡 + Haversine + 异常上报工单
 -->
 <template>
   <section class="zg-ops-patrolrecord">

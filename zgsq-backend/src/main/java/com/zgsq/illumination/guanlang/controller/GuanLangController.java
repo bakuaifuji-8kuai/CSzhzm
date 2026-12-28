@@ -13,11 +13,11 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 /**
- * 管廊管理 REST 控制器 —— 智光云枢核心模块入口
+ * 管廊管理 REST 控制器 —— 力唯中天数智照明核心模块入口
  * <p>
  * 暴露路径：{@code /api/guanlang/**}
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @RestController

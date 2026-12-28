@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 能耗监测 · 模块台账
+  力唯中天数智照明 · 能耗监测 · 模块台账
   业务域：energyPulse
   功能：能源监测系统的模块台账管理，支持卡片/列表双视图、链路数据子表与详情抽屉检视
 -->
@@ -344,11 +344,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 能耗监测 · 模块台账
+ * 力唯中天数智照明 · 能耗监测 · 模块台账
  * 业务域：energyPulse
  * 功能：能源监测系统的模块台账管理，支持卡片/列表双视图、链路数据子表与详情抽屉检视
  * @module energyPulse/ModuleLedger
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

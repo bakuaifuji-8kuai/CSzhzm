@@ -1,4 +1,4 @@
-/* [软著核心代码] BusinessException.java - 智光云枢业务异常 */
+/* [软著核心代码] BusinessException.java - 力唯中天数智照明业务异常 */
 package com.zgsq.illumination.exception;
 
 import com.zgsq.illumination.common.ErrorCode;
@@ -20,7 +20,7 @@ import com.zgsq.illumination.common.ErrorCode;
  * }
  * }</pre>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public class BusinessException extends RuntimeException {

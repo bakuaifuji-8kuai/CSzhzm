@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 运维工单 · 委外工单管理
+  力唯中天数智照明 · 运维工单 · 委外工单管理
   业务域：opsTicket
   功能：委外工单卡片式管理，含进度条、结算金额、开票状态、PENDING/IN_PROGRESS/COMPLETED/VERIFIED 状态
 -->

@@ -1,4 +1,4 @@
-// 智光云枢 · 杆桩运营 · 积分规则配置
+// 力唯中天数智照明 · 杆桩运营 · 积分规则配置
 <script setup>
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 能耗监测 · 回路开关
+  力唯中天数智照明 · 能耗监测 · 回路开关
   业务域：energyPulse
   功能：照明供电回路的通断管控与履历追踪
         支持卡片/列表双视图、抽屉式详情与编排、回路投切回执
@@ -354,11 +354,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 能耗监测 · 回路开关
+ * 力唯中天数智照明 · 能耗监测 · 回路开关
  * 业务域：energyPulse
  * 功能：照明供电回路的通断管控与履历追踪
  * @module energyPulse/LoopSwitch
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

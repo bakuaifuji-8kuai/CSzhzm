@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · Carbon 碳减排核算 -->
+<!-- 力唯中天数智照明 · 能耗专项 · Carbon 碳减排核算 -->
 <template>
   <section class="zg-energy-carbon">
     <header class="zg-energy__head">
@@ -82,7 +82,7 @@
         <div class="zg-cert__foot">
           <div>
             <span>核证机构</span>
-            <b>智光云枢 · 碳资产核证中心</b>
+            <b>力唯中天数智照明 · 碳资产核证中心</b>
           </div>
           <div>
             <span>签发日期</span>
@@ -186,7 +186,7 @@ function buildCertBody() {
       <div style="text-align:center;font-size:40px;font-weight:800;color:#059669;font-family:monospace;margin:16px 0;">3,975 <span style="font-size:16px;color:#475569;">吨 CO₂</span></div>
       <p style="text-align:center;color:#475569;">等效种植树木 218,400 棵 · 等效减少家用轿车 2,208 辆/年</p>
       <div style="display:flex;justify-content:space-between;margin-top:30px;font-size:12px;color:#475569;">
-        <div><div>核证机构</div><b style="color:#0f172a;">智光云枢 · 碳资产核证中心</b></div>
+        <div><div>核证机构</div><b style="color:#0f172a;">力唯中天数智照明 · 碳资产核证中心</b></div>
         <div style="text-align:right;"><div>签发日期</div><b style="color:#0f172a;">${certDate}</b></div>
       </div>
     </div>

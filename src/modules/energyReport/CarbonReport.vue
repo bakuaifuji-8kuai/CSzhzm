@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 节能报告中心 · 碳减排报告
+  力唯中天数智照明 · 节能报告中心 · 碳减排报告
   业务域：energyReport
   功能：IPCC 真系数 + 当量真实换算 + PDF 打印触发
 -->
@@ -85,14 +85,14 @@
         <!-- 模拟 A4 页面（仅这个区域会被打印） -->
         <div ref="a4Ref" class="zg-er-carbon__a4">
           <div class="zg-er-carbon__a4-header">
-            <div class="zg-er-carbon__a4-logo">智光云枢 · ZHIGUANG HUB</div>
+            <div class="zg-er-carbon__a4-logo">力唯中天数智照明 · ZHIGUANG HUB</div>
             <div class="zg-er-carbon__a4-title">节 能 减 碳 证 明 书</div>
             <div class="zg-er-carbon__a4-no">编号：ZG-CARBON-2026-0928 · 签发日期：{{ todayLabel }}</div>
           </div>
 
           <div class="zg-er-carbon__a4-body">
             <p class="zg-er-carbon__a4-p">
-              兹证明由<strong>长沙智光云枢科技有限公司</strong>承接的
+              兹证明由<strong>长沙力唯中天数智照明科技有限公司</strong>承接的
               <strong>长沙市先导路照明节能改造项目</strong>（合同编号 ZG-EMC-2025-016），
               依据 IPCC 2019 Refinement 方法学核算，自竣工验收（2025-10-28）至 {{ todayLabel }} 期间，
               项目累计实现：
@@ -116,7 +116,7 @@
             <div class="zg-er-carbon__a4-statement">
               <div class="zg-er-carbon__a4-stat-head">权威声明</div>
               <p>
-                本证明书数据来源于城市照明物联管控平台（智光云枢 v3.0）15 分钟频率自动采集的
+                本证明书数据来源于城市照明物联管控平台（力唯中天数智照明 v3.0）15 分钟频率自动采集的
                 智能网关实测数据，排放因子采用《2025 年中国区域电网基准线排放因子》华中电网 OM 法
                 EF = 0.5810 kg CO₂/kWh。数据可溯源、可复算。
               </p>
@@ -125,7 +125,7 @@
             <div class="zg-er-carbon__a4-sign">
               <div class="zg-er-carbon__a4-sign-left">
                 <div class="zg-er-carbon__a4-sign-label">发证单位</div>
-                <div class="zg-er-carbon__a4-sign-name">长沙智光云枢科技有限公司</div>
+                <div class="zg-er-carbon__a4-sign-name">长沙力唯中天数智照明科技有限公司</div>
                 <div class="zg-er-carbon__a4-sign-date">{{ todayLabel }}</div>
               </div>
               <div class="zg-er-carbon__a4-sign-right">
@@ -133,7 +133,7 @@
                   <svg viewBox="0 0 120 120" width="120" height="120">
                     <circle cx="60" cy="60" r="50" fill="none" stroke="#dc2626" stroke-width="3" />
                     <circle cx="60" cy="60" r="40" fill="none" stroke="#dc2626" stroke-width="1" stroke-dasharray="4 2" />
-                    <text x="60" y="48" text-anchor="middle" fill="#dc2626" font-size="14" font-weight="700">长沙智光云枢</text>
+                    <text x="60" y="48" text-anchor="middle" fill="#dc2626" font-size="14" font-weight="700">长沙力唯中天数智照明</text>
                     <text x="60" y="66" text-anchor="middle" fill="#dc2626" font-size="14" font-weight="700">科技有限公司</text>
                     <text x="60" y="82" text-anchor="middle" fill="#dc2626" font-size="8">节能服务专用章</text>
                   </svg>

@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 运维组织 · 技能矩阵管理 -->
+<!-- 力唯中天数智照明 · 运维组织 · 技能矩阵管理 -->
 <template>
   <div class="skill-matrix">
     <div class="top-bar">
@@ -156,7 +156,7 @@
 </template>
 
 <script setup>
-// 智光云枢 · 运维组织 · SkillMatrix
+// 力唯中天数智照明 · 运维组织 · SkillMatrix
 import { reactive, ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { skillTags, ticketSkillMapping, staff, staffSkillLevels } from '@/shared/stores/opsOrgStore.js'

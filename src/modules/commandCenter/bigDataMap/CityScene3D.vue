@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 数据概览大屏 · three.js WebGL 城市场景封装组件
+  力唯中天数智照明 · 数据概览大屏 · three.js WebGL 城市场景封装组件
   - 创建/销毁 cityScene.js 场景；透传图层、时间（昼夜）、3D/2D 状态
   - 暴露方法：flyToMarker / focusZone / resetView / setSelected / setAlarmFocus / zoomBy
   - 事件：ready（WebGL 初始化成功）/ fallback（WebGL 不可用，由父级降级到 SVG 2.5D）

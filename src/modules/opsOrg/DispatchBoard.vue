@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 运维组织 · 智能调度看板 -->
+<!-- 力唯中天数智照明 · 运维组织 · 智能调度看板 -->
 <template>
   <div class="dispatch-board">
     <!-- 顶部 Tab：看板视图 / 地图视图 -->
@@ -205,7 +205,7 @@
 </template>
 
 <script setup>
-// 智光云枢 · 运维组织 · DispatchBoard
+// 力唯中天数智照明 · 运维组织 · DispatchBoard
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { staff, tickets, recommendStaff, validateDispatch, dispatchTicket, gpsToSvg } from '@/shared/stores/opsOrgStore.js'

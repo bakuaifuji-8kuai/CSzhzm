@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 终端管理 · 数据采集器
+  力唯中天数智照明 · 终端管理 · 数据采集器
   业务域：terminalAtlas
   功能：终端设备数据采集与监控管理
         支持卡片/列表双视图、抽屉式详情与编排、状态投切回执
@@ -380,11 +380,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 终端管理 · 数据采集器
+ * 力唯中天数智照明 · 终端管理 · 数据采集器
  * 业务域：terminalAtlas
  * 功能：终端设备数据采集与监控管理
  * @module terminalAtlas/Recorder
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

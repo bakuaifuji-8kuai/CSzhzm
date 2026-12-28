@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · VehiclePatrol 车载光衰巡检 -->
+<!-- 力唯中天数智照明 · 能耗专项 · VehiclePatrol 车载光衰巡检 -->
 <template>
   <section class="zg-energy-vehicle">
     <header class="zg-energy__head">

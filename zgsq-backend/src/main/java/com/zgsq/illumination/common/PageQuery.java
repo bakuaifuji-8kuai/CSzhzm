@@ -1,4 +1,4 @@
-/* [软著核心代码] PageQuery.java - 智光云枢分页请求通用封装 */
+/* [软著核心代码] PageQuery.java - 力唯中天数智照明分页请求通用封装 */
 package com.zgsq.illumination.common;
 
 
@@ -13,7 +13,7 @@ package com.zgsq.illumination.common;
  *   <li>{@code keyword}  - 可选, 通用搜索关键字 (管廊编号 / 名称 模糊匹配)</li>
  * </ul>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public class PageQuery {

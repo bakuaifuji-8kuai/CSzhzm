@@ -1,4 +1,4 @@
-// 智光云枢 · 杆桩运营 · 客户分层运营看板
+// 力唯中天数智照明 · 杆桩运营 · 客户分层运营看板
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import * as echarts from 'echarts'

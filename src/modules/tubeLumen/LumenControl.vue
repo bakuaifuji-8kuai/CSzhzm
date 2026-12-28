@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 管廊照明 · 隧道照明
+  力唯中天数智照明 · 管廊照明 · 隧道照明
   业务域：tubeLumen
   功能：隧道照明的调光控制与通断监测
         支持卡片/列表双视图、抽屉式详情与编排、链路控制回执
@@ -621,11 +621,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 管廊照明 · 隧道照明
+ * 力唯中天数智照明 · 管廊照明 · 隧道照明
  * 业务域：tubeLumen
  * 功能：隧道照明的调光控制与通断监测
  * @module tubeLumen/LumenControl
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

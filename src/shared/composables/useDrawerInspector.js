@@ -1,9 +1,9 @@
 /**
- * 智光云枢-详情抽屉组合式函数
+ * 力唯中天数智照明-详情抽屉组合式函数
  * 封装详情抽屉的打开/关闭、数据加载、只读检视等通用逻辑
  * 业务域：共享层
  * @module shared/composables/useDrawerInspector
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, reactive } from 'vue'
 

@@ -1,8 +1,8 @@
 {
   "name": "zhiguang-hub",
   "version": "2.1.0",
-  "description": "智光云枢-城市照明物联管控平台后台管理系统",
-  "author": "智光云枢研发团队",
+  "description": "力唯中天数智照明-城市照明物联管控平台后台管理系统",
+  "author": "力唯中天数智照明研发团队",
   "license": "Proprietary",
   "type": "module",
   "scripts": {

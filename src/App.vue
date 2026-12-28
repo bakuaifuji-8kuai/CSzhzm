@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 主应用容器
+  力唯中天数智照明 · 主应用容器
   布局：顶部一级系统导航（7 大系统）+ 左侧当前系统菜单 + 多页签栏 + 内容区
   菜单数据来自 src/shared/config/menu —— 按《长沙市功能照明控制系统设计方案261217》整体重构
 -->
@@ -13,7 +13,7 @@
             <el-icon :size="22"><Connection /></el-icon>
           </div>
           <div class="zg-brand__copy">
-            <div class="zg-brand__cn">智光云枢</div>
+            <div class="zg-brand__cn">力唯中天数智照明</div>
             <div class="zg-brand__en">长沙市功能照明控制系统 · 演示环境</div>
           </div>
         </div>

@@ -8,7 +8,7 @@ import com.zgsq.illumination.oplog.vo.OpLogVO;
 /**
  * 操作日志业务接口
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public interface OpLogService {

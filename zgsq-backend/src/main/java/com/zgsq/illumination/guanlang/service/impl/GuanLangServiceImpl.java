@@ -34,7 +34,7 @@ import java.util.stream.Collectors;
  *   <li><b>删除保护</b>：若管廊下存在链路（由 {@link com.zgsq.illumination.lianlu.mapper.LianLuMapper#countByGuanLangId} 校验），不允许物理删除</li>
  * </ol>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Service

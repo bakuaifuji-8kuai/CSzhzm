@@ -1,5 +1,5 @@
 /**
- * 智光云枢 · 路由配置
+ * 力唯中天数智照明 · 路由配置
  * 菜单由 src/shared/config/menu 统一驱动：
  * - legacy 叶子 → 复用已有业务页面组件
  * - spec 叶子 → 通用配置驱动页面（GenericPage）
@@ -71,7 +71,7 @@ router.beforeEach((to, from, next) => {
 })
 
 router.afterEach((to) => {
-  const leafTitle = to.meta && to.meta.title ? to.meta.title : '智光云枢'
+  const leafTitle = to.meta && to.meta.title ? to.meta.title : '力唯中天数智照明'
   document.title = `${leafTitle} · 长沙市功能照明控制系统`
 })
 

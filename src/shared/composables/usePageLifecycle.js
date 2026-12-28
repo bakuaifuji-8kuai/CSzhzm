@@ -1,9 +1,9 @@
 /**
- * 智光云枢-页面生命周期组合式函数
+ * 力唯中天数智照明-页面生命周期组合式函数
  * 封装页面挂载、卸载、标题设置、访问审计等通用生命周期逻辑
  * 业务域：共享层
  * @module shared/composables/usePageLifecycle
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { onMounted, onUnmounted, onActivated, onDeactivated, ref } from 'vue'
 
@@ -36,8 +36,8 @@ export function usePageLifecycle(options = {}) {
    */
   const setTitle = (title) => {
     const fullTitle = title
-      ? `${title} - 智光云枢`
-      : '智光云枢 - 城市照明物联管控平台'
+      ? `${title} - 力唯中天数智照明`
+      : '力唯中天数智照明 - 城市照明物联管控平台'
     if (typeof document !== 'undefined') {
       document.title = fullTitle
     }

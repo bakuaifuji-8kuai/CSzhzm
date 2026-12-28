@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 电网知识库 · 总览（重写版）
+  力唯中天数智照明 · 电网知识库 · 总览（重写版）
   - 去掉全部 Tailwind 死代码（项目未装 tailwindcss）
   - 用 Element Plus + 全局样式系统 + .zg-gk- BEM scoped
   - 业务逻辑完整保留

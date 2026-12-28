@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 运维工单 · 我的工作台
+  力唯中天数智照明 · 运维工单 · 我的工作台
   业务域：opsTicket
   功能：运维人员工单处置工作台，支持待办/处理中/已办工单管理与流转
 -->
@@ -328,11 +328,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 运维工单 · 我的工作台
+ * 力唯中天数智照明 · 运维工单 · 我的工作台
  * 业务域：opsTicket
  * 功能：运维人员工单处置工作台，支持待办/处理中/已办工单管理与流转
  * @module opsTicket/MyDesk
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

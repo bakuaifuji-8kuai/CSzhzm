@@ -1,6 +1,6 @@
 <!--
   D-05 改造：通知链展示 + 人工升级按钮/对话框
-  智光云枢 · 运维工单 · 工单池
+  力唯中天数智照明 · 运维工单 · 工单池
   业务域：opsTicket
   功能：城市照明运维工单的调度分配与状态流转
         支持卡片/列表双视图、抽屉式详情与编排、工单指派回执
@@ -492,11 +492,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 运维工单 · 工单池
+ * 力唯中天数智照明 · 运维工单 · 工单池
  * 业务域：opsTicket
  * 功能：城市照明运维工单的调度分配与状态流转
  * @module opsTicket/DispatchPool
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

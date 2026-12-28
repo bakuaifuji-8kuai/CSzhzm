@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 能耗监测 · 线路追踪
+  力唯中天数智照明 · 能耗监测 · 线路追踪
   业务域：energyPulse
   功能：城市照明供电链路的追踪巡检与路径回溯
         支持卡片/列表双视图、抽屉式追踪结果、链路废止
@@ -294,11 +294,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 能耗监测 · 线路追踪
+ * 力唯中天数智照明 · 能耗监测 · 线路追踪
  * 业务域：energyPulse
  * 功能：城市照明供电链路的追踪巡检与路径回溯
  * @module energyPulse/LineTrace
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

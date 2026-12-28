@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 资产维保 · 年限节点预警
+  力唯中天数智照明 · 资产维保 · 年限节点预警
   业务域：assetManage
   功能：设备设计寿命年限节点预警，支持 age_stage 徽章 NORMAL/WARNING/CRITICAL
 -->

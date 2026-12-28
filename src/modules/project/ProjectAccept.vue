@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 工程项目管理 · 验收与结项
+  力唯中天数智照明 · 工程项目管理 · 验收与结项
   卡片列表 + 验收表 + 结项归档
   关联 gridKnowledge/Drawings 竣工图纸
 -->
@@ -235,7 +235,7 @@
 
 <script setup lang="ts">
 /**
- * 智光云枢 · 工程项目管理 · 验收与结项
+ * 力唯中天数智照明 · 工程项目管理 · 验收与结项
  */
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'

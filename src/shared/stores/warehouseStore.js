@@ -1,6 +1,6 @@
 /**
  * warehouseStore.js
- * 智光云枢 · 仓储模块共享 reactive store
+ * 力唯中天数智照明 · 仓储模块共享 reactive store
  * 包含真状态：warehouses / stockRecords / purchaseOrders / skuCatalog
  */
 import { reactive, computed } from 'vue'

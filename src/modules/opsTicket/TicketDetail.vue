@@ -1,6 +1,6 @@
 <!--
   D-05b 改造：工单详情页通知推送记录展示
-  智光云枢 · 运维工单 · 工单详情
+  力唯中天数智照明 · 运维工单 · 工单详情
 -->
 <template>
   <section class="zg-ticketdetail">
@@ -221,11 +221,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 运维工单 · 工单详情
+ * 力唯中天数智照明 · 运维工单 · 工单详情
  * 业务域：opsTicket
  * 功能：运维工单详情展示、流程时间线、派发与完成操作
  * @module opsTicket/TicketDetail
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

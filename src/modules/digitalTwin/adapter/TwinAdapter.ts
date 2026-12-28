@@ -1,5 +1,5 @@
 /**
- * TwinAdapter — 智光云枢 ↔ 元数起航 3D 引擎 适配层
+ * TwinAdapter — 力唯中天数智照明 ↔ 元数起航 3D 引擎 适配层
  *
  * 设计目标：
  *  - 业务代码不直接依赖元数起航 API
@@ -7,7 +7,7 @@
  *  - 引擎不可用时自动降级为本地 Mock 模式
  *
  * 元数起航提供：WebGL + Three.js 封装的城市数字孪生引擎
- * 智光云枢需要做：
+ * 力唯中天数智照明需要做：
  *  1. 配置引擎连接（API Key / WS 地址）
  *  2. 资产编码 ↔ 孪生对象 3D ID 映射
  *  3. 实时数据同步（灯开关/告警/GPS）
@@ -24,7 +24,7 @@ export interface TwinConfig {
 export type TwinObjectType = 'pole' | 'lamp' | 'cabinet' | 'camera' | 'drone' | 'feeder'
 
 export interface AssetTwinMapping {
-  assetCode: string          // 'ASSET-2024-0312' 智光云枢资产编码
+  assetCode: string          // 'ASSET-2024-0312' 力唯中天数智照明资产编码
   twinObjectId: string       // 'YSQH-POLE-023-20240815' 元数起航 3D 对象 ID
   type: TwinObjectType
   position: { x: number; y: number; z: number }  // 3D 坐标（米）
@@ -152,7 +152,7 @@ export class TwinAdapter {
     return Array.from(this.mappings.values())
   }
 
-  /** 智光云枢 → 孪生引擎：同步资产状态 */
+  /** 力唯中天数智照明 → 孪生引擎：同步资产状态 */
   syncAssetState(assetCode: string, state: TwinEngineSyncState): void {
     const mapping = this.mappings.get(assetCode)
     if (!mapping) {
@@ -178,7 +178,7 @@ export class TwinAdapter {
     }
   }
 
-  /** 孪生引擎 → 智光云枢：订阅任意事件 */
+  /** 孪生引擎 → 力唯中天数智照明：订阅任意事件 */
   onEvent(listener: TwinEventListener): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)

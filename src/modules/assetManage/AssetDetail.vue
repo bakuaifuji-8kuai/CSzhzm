@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 资产管控 · 资产详情 Drawer (Phase 1)
+  力唯中天数智照明 · 资产管控 · 资产详情 Drawer (Phase 1)
   - QRCode 组件 + 下载 SVG + 打印
   - calcDepreciation 实时计算 + 大号数字 + 圆环（净值占比）
   - 12 个月柱图：已过月 indigo，未来月灰色

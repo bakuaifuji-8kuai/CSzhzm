@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · SavingsOverview 节能绩效看板 -->
+<!-- 力唯中天数智照明 · 能耗专项 · SavingsOverview 节能绩效看板 -->
 <template>
   <section class="zg-energy-save">
     <header class="zg-energy__head">
@@ -165,7 +165,7 @@ function onGenPerfReport() {
 </head>
 <body>
   <h1>节能绩效报告</h1>
-  <div class="sub">统计周期：2026 年度 · 编制单位：智光云枢运营中心 · 生成时间：${nowText()}</div>
+  <div class="sub">统计周期：2026 年度 · 编制单位：力唯中天数智照明运营中心 · 生成时间：${nowText()}</div>
   <div class="kpi">
     ${kpis.value.map(k => `<div><span>${k.label}</span><b>${k.value}</b><span>${k.sub}</span></div>`).join('')}
   </div>
@@ -178,7 +178,7 @@ function onGenPerfReport() {
   </table>
   <h2>绩效结论</h2>
   <p>累计已落地项目 ${projects.value.length} 个，其中已验收 ${projects.value.filter(p => p.status === '已验收').length} 个、实施中 ${projects.value.filter(p => p.status === '实施中').length} 个；项目年节电合计 ${projects.value.reduce((s, p) => s + p.annualSave, 0).toLocaleString()} kWh，全部验收达产后预计年减碳约 ${(projects.value.reduce((s, p) => s + p.annualSave, 0) * 0.581 / 1000).toFixed(0)} 吨 CO₂。</p>
-  <div class="foot"><span>智光云枢 · 节能绩效看板</span><span>${date}</span></div>
+  <div class="foot"><span>力唯中天数智照明 · 节能绩效看板</span><span>${date}</span></div>
 </body>
 </html>`
   downloadHtml(`节能绩效报告_${date}`, html)

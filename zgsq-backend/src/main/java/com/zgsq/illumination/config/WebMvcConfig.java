@@ -1,4 +1,4 @@
-/* [软著核心代码] WebMvcConfig.java - 智光云枢 WebMvc 扩展配置 */
+/* [软著核心代码] WebMvcConfig.java - 力唯中天数智照明 WebMvc 扩展配置 */
 package com.zgsq.illumination.config;
 
 import com.zgsq.illumination.interceptor.LoginInterceptor;
@@ -17,7 +17,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *   <li>后续如需加静态资源映射 / 视图控制器，都写在本类</li>
  * </ul>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Configuration

@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * 链路管理 REST 控制器
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @RestController

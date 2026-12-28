@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
  * 本实体由 {@link com.zgsq.illumination.config.LogAspect} 切面自动写入，
  * 也可由 Service 手动插入。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @TableName("t_zgsq_op_log")

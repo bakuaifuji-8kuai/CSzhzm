@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 外包商管理 · 外包商合同绑定
+  力唯中天数智照明 · 外包商管理 · 外包商合同绑定
   左侧外包商列表 → 右侧该外包商合同卡
   底部新增合同（绑定已有 contract 模块合同号）
   关联 supplier/SUP-005、contract/HT-2026-xxx
@@ -182,7 +182,7 @@
 
 <script setup lang="ts">
 /**
- * 智光云枢 · 外包商管理 · 外包商合同绑定
+ * 力唯中天数智照明 · 外包商管理 · 外包商合同绑定
  */
 import { ref, reactive, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

@@ -13,7 +13,7 @@ import java.util.List;
  * <p>
  * 只定义契约，实现类 {@link com.zgsq.illumination.user.service.impl.UserServiceImpl} 承担全部业务逻辑。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public interface UserService {

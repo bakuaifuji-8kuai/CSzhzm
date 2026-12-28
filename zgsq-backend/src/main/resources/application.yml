@@ -1,4 +1,4 @@
-# [软著核心代码] application.yml - 智光云枢管廊照明管理系统 SpringBoot 配置文件
+# [软著核心代码] application.yml - 力唯中天数智照明管廊照明管理系统 SpringBoot 配置文件
 # ========================================================
 # 本文件使用占位符形式（${xxx}）引用外部配置，部署时请通过
 # application-dev.yml / application-prod.yml 覆盖，或直接配置环境变量。
@@ -54,7 +54,7 @@ mybatis-plus:
     db-config:
       id-type: auto
 
-# ========= 智光云枢专属业务配置 =========
+# ========= 力唯中天数智照明专属业务配置 =========
 zgsq:
   admin-token: ${ZGSQ_ADMIN_TOKEN:admin-token}
   guanlang-prefix: GL

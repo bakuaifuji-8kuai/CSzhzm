@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 运维组织 · 绩效考核 -->
+<!-- 力唯中天数智照明 · 运维组织 · 绩效考核 -->
 <template>
   <div class="performance-board">
     <div class="top-bar">
@@ -131,7 +131,7 @@
 </template>
 
 <script setup>
-// 智光云枢 · 运维组织 · PerformanceBoard
+// 力唯中天数智照明 · 运维组织 · PerformanceBoard
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts'

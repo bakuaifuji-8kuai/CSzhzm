@@ -1,9 +1,9 @@
 /**
- * 智光云枢-通用表格组合式函数
+ * 力唯中天数智照明-通用表格组合式函数
  * 封装分页、检索、数据池管理等通用表格行为
  * 业务域：共享层
  * @module shared/composables/usePresetTable
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed, reactive } from 'vue'
 

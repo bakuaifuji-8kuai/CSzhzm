@@ -1,11 +1,11 @@
-/* [软著核心代码] ZgsqCodeGenUtil.java - 智光云枢业务编号生成器 */
+/* [软著核心代码] ZgsqCodeGenUtil.java - 力唯中天数智照明业务编号生成器 */
 package com.zgsq.illumination.utils;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 智光云枢业务编号生成工具
+ * 力唯中天数智照明业务编号生成工具
  * <p>
  * 核心能力：
  * <ul>
@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   <li>极端场景（分布式部署）建议结合 Redis 序列，本实现为单机版</li>
  * </ul>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public class ZgsqCodeGenUtil {

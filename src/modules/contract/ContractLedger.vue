@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 合同合同管理 · 合同台账
+  力唯中天数智照明 · 合同合同管理 · 合同台账
   覆盖采购/运维/工程/外包/车辆 五类合同
   KPI 四卡 + Tab 分类 + 筛选条 + el-table
 -->
@@ -172,7 +172,7 @@
 
 <script setup lang="ts">
 /**
- * 智光云枢 · 合同合同管理 · 合同台账
+ * 力唯中天数智照明 · 合同合同管理 · 合同台账
  * 供应商编号 SUP-001 ~ SUP-006 与 supplier/SupplierLedger.vue 保持一致
  */
 import { ref, reactive, computed } from 'vue'

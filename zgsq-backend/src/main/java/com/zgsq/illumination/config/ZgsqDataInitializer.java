@@ -29,7 +29,7 @@ import java.sql.ResultSet;
  * 内嵌的 H2 内存库在应用启动瞬间自动初始化。
  * 当检测到数据库类型不是 H2 时（例如 MySQL 5.7 生产环境），自动跳过。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Component

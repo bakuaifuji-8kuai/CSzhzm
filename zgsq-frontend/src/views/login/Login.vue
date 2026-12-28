@@ -10,14 +10,14 @@
       <!-- 品牌主标题 -->
       <div class="zgsq-login-brand">
         <div class="zgsq-login-big-icon">💡</div>
-        <h1 class="zgsq-login-title">智光云枢</h1>
+        <h1 class="zgsq-login-title">力唯中天数智照明</h1>
         <p class="zgsq-login-subtitle">城市照明物联管控平台</p>
         <p class="zgsq-login-slogan">让每一寸光都在掌控之中</p>
       </div>
 
       <!-- 底部装饰文案 -->
       <div class="zgsq-login-footer-tip">
-        © 2026 智光云枢 · Smart City Lighting IoT Platform
+        © 2026 力唯中天数智照明 · Smart City Lighting IoT Platform
       </div>
     </div>
 

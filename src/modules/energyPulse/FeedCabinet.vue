@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 能耗监测 · 馈电柜监测
+  力唯中天数智照明 · 能耗监测 · 馈电柜监测
   业务域：energyPulse
   功能：城市照明供电中枢的馈电柜台账与实时监测
         支持卡片/列表双视图、抽屉式详情与编排、链路投切回执
@@ -349,11 +349,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 能耗监测 · 馈电柜监测
+ * 力唯中天数智照明 · 能耗监测 · 馈电柜监测
  * 业务域：energyPulse
  * 功能：城市照明供电中枢的馈电柜台账与实时监测
  * @module energyPulse/FeedCabinet
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

@@ -1,4 +1,4 @@
-/* [软著核心代码] LogAspect.java - 智光云枢 AOP 操作日志切面 */
+/* [软著核心代码] LogAspect.java - 力唯中天数智照明 AOP 操作日志切面 */
 package com.zgsq.illumination.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,7 +35,7 @@ import java.util.Arrays;
  * </ul>
  * 只记录 /api 下的 Controller，排除内部 / 健康检查接口。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Aspect

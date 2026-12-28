@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 运维组织 · 资质证书到期（增强） -->
+<!-- 力唯中天数智照明 · 运维组织 · 资质证书到期（增强） -->
 <template>
   <div class="cert-center">
     <div class="top-bar">
@@ -174,7 +174,7 @@
 </template>
 
 <script setup>
-// 智光云枢 · 运维组织 · CertCenter
+// 力唯中天数智照明 · 运维组织 · CertCenter
 import { reactive, ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import * as echarts from 'echarts'

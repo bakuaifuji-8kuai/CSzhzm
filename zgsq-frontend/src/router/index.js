@@ -122,8 +122,8 @@ router.beforeEach((to, from, next) => {
 
 // 全局后置钩子：动态设置页面标题
 router.afterEach((to) => {
-  const title = to.meta.title || '智光云枢'
-  document.title = `${title} - 智光云枢 - 城市照明物联管控平台`
+  const title = to.meta.title || '力唯中天数智照明'
+  document.title = `${title} - 力唯中天数智照明 - 城市照明物联管控平台`
 })
 
 export default router

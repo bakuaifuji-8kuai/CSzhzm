@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 终端管理 · 摄像头管理
+  力唯中天数智照明 · 终端管理 · 摄像头管理
   业务域：terminalAtlas
   功能：视频采集设备台账与运行监测
         支持卡片/列表双视图、抽屉式详情与编排、启停回执
@@ -362,11 +362,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 终端管理 · 摄像头管理
+ * 力唯中天数智照明 · 终端管理 · 摄像头管理
  * 业务域：terminalAtlas
  * 功能：视频采集设备台账与运行监测
  * @module terminalAtlas/Camera
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

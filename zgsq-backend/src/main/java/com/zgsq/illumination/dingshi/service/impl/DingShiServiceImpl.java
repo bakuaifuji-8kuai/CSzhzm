@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
 /**
  * 定时调度模块业务实现
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Service

@@ -342,11 +342,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 管廊照明 · 管廊列表
+ * 力唯中天数智照明 · 管廊照明 · 管廊列表
  * 业务域：tubeLumen
  * 功能：页面级业务组件
  * @module tubeLumen/TubeIndex
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

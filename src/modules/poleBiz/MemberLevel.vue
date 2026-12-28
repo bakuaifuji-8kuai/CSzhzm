@@ -1,4 +1,4 @@
-// 智光云枢 · 杆桩运营 · 会员等级配置
+// 力唯中天数智照明 · 杆桩运营 · 会员等级配置
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

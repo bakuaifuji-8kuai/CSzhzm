@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 管廊照明 · 配光管理
+  力唯中天数智照明 · 管廊照明 · 配光管理
   业务域：tubeLumen
   功能：光源台账管理、调光控制、配光方案编排
         支持卡片/列表双视图、抽屉式详情与编排、批量废止
@@ -310,11 +310,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 管廊照明 · 配光管理
+ * 力唯中天数智照明 · 管廊照明 · 配光管理
  * 业务域：tubeLumen
  * 功能：光源台账管理、调光控制、配光方案编排
  * @module tubeLumen/OpticsManager
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

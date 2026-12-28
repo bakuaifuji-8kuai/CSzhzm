@@ -1,4 +1,4 @@
-// 智光云枢 · 杆桩运营 · 自动标签规则引擎
+// 力唯中天数智照明 · 杆桩运营 · 自动标签规则引擎
 <script setup>
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

@@ -1,4 +1,4 @@
-/* [软著核心代码] ZgsqGisUtil.java - 智光云枢 GIS 坐标距离计算工具 */
+/* [软著核心代码] ZgsqGisUtil.java - 力唯中天数智照明 GIS 坐标距离计算工具 */
 package com.zgsq.illumination.utils;
 
 import com.zgsq.illumination.common.ErrorCode;
@@ -15,7 +15,7 @@ import com.zgsq.illumination.exception.BusinessException;
  * </ul>
  * 地球半径取 6371.0088 km（WGS84 参考椭球平均半径），精度 ±0.5%。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public class ZgsqGisUtil {

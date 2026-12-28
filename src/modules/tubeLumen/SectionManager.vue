@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 管廊照明 · 区段管理
+  力唯中天数智照明 · 管廊照明 · 区段管理
   业务域：tubeLumen
   功能：城市管廊照明区段的划分与运行管理
         支持卡片/列表双视图、抽屉式详情与编排、区段启停回执
@@ -386,11 +386,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 管廊照明 · 区段管理
+ * 力唯中天数智照明 · 管廊照明 · 区段管理
  * 业务域：tubeLumen
  * 功能：城市管廊照明区段的划分与运行管理
  * @module tubeLumen/SectionManager
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

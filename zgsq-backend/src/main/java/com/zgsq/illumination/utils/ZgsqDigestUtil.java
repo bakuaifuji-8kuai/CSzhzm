@@ -1,11 +1,11 @@
-/* [软著核心代码] ZgsqDigestUtil.java - 智光云枢摘要加密工具 */
+/* [软著核心代码] ZgsqDigestUtil.java - 力唯中天数智照明摘要加密工具 */
 package com.zgsq.illumination.utils;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
- * 智光云枢专属摘要加密工具
+ * 力唯中天数智照明专属摘要加密工具
  * <p>
  * 业务注释：
  * <ul>
@@ -14,7 +14,7 @@ import java.security.MessageDigest;
  * </ul>
  * 注意：仅内部使用，不对外暴露加密算法细节。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public class ZgsqDigestUtil {

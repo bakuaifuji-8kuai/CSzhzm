@@ -1,4 +1,4 @@
-/* [软著核心代码] ErrorCode.java - 智光云枢业务错误码枚举 */
+/* [软著核心代码] ErrorCode.java - 力唯中天数智照明业务错误码枚举 */
 package com.zgsq.illumination.common;
 
 /**
@@ -15,7 +15,7 @@ package com.zgsq.illumination.common;
  *   <li>70000 - 79999：其它业务模块错误</li>
  * </ul>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public enum ErrorCode {

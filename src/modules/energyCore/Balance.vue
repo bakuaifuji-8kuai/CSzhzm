@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · Balance 电量平衡与线损分析 -->
+<!-- 力唯中天数智照明 · 能耗专项 · Balance 电量平衡与线损分析 -->
 <template>
   <section class="zg-energy-balance">
     <header class="zg-energy__head">

@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 灯网监控 · 集群拓扑
+  力唯中天数智照明 · 灯网监控 · 集群拓扑
   业务域：lampNet
   功能：灯网集群拓扑可视化与节点监测
         支持拓扑刷新、节点详情抽屉、链路探测
@@ -184,11 +184,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 灯网监控 · 集群拓扑
+ * 力唯中天数智照明 · 灯网监控 · 集群拓扑
  * 业务域：lampNet
  * 功能：灯网集群拓扑可视化与节点监测
  * @module lampNet/ClusterTopology
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'

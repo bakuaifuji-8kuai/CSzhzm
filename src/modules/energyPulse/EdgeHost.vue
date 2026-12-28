@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 能耗监测 · 边缘主机管理
+  力唯中天数智照明 · 能耗监测 · 边缘主机管理
   业务域：energyPulse
   功能：城市照明边缘主机台账与实时监测
         支持左树右表布局、卡片/列表双视图、抽屉式详情与编排
@@ -379,12 +379,12 @@
 
 <script setup>
 /**
- * 智光云枢 · 能耗监测 · 边缘主机管理
+ * 力唯中天数智照明 · 能耗监测 · 边缘主机管理
  * 业务域：energyPulse
  * 功能：城市照明边缘主机台账与实时监测
  *       支持左树右表布局、卡片/列表双视图、抽屉式详情与编排
  * @module energyPulse/EdgeHost
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

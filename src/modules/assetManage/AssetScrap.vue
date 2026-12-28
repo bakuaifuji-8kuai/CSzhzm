@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 资产管控 · 报废与回收 (Phase 1)
+  力唯中天数智照明 · 资产管控 · 报废与回收 (Phase 1)
   - 审批状态机：pending → manager_approved → finance_approved → gm_approved → done / rejected
   - 每一级 approve 按钮 → 状态流转 → timeline 更新
   - 回收真登记：废品重量 × 单价 = 回收金额 → recycled → 净值清零

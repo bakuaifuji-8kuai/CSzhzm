@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 终端管理 · 环境传感器
+  力唯中天数智照明 · 终端管理 · 环境传感器
   业务域：terminalAtlas
   功能：城市照明环境传感器的台账与实时监测
         支持卡片/列表双视图、抽屉式详情与编排、环境数据读取
@@ -360,11 +360,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 终端管理 · 环境传感器
+ * 力唯中天数智照明 · 终端管理 · 环境传感器
  * 业务域：terminalAtlas
  * 功能：城市照明环境传感器的台账与实时监测
  * @module terminalAtlas/EnvProbe
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

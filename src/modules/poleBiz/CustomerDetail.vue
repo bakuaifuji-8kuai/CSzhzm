@@ -1,4 +1,4 @@
-// 智光云枢 · 杆桩运营 · 客户 360° 详情
+// 力唯中天数智照明 · 杆桩运营 · 客户 360° 详情
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

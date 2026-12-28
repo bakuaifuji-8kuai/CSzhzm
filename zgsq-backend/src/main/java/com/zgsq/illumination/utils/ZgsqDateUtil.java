@@ -1,4 +1,4 @@
-/* [软著核心代码] ZgsqDateUtil.java - 智光云枢专属日期工具类 */
+/* [软著核心代码] ZgsqDateUtil.java - 力唯中天数智照明专属日期工具类 */
 package com.zgsq.illumination.utils;
 
 import java.time.LocalDate;
@@ -8,7 +8,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Date;
 
 /**
- * 智光云枢专属日期工具类
+ * 力唯中天数智照明专属日期工具类
  * <p>
  * 用于管廊巡检 / 告警 / 调度 时间处理。
  * 基于 Java 8 {@link LocalDateTime}，避免引入第三方库的重依赖。
@@ -21,7 +21,7 @@ import java.util.Date;
  *   <li>今日零点 / 今日最后时刻（用于 Dashboard 当日统计）</li>
  * </ul>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public class ZgsqDateUtil {
@@ -89,7 +89,7 @@ public class ZgsqDateUtil {
         return Date.from(dateTime.atZone(ZoneId.systemDefault()).toInstant());
     }
 
-    // ========== 智光云枢专属：巡检周期计算 ==========
+    // ========== 力唯中天数智照明专属：巡检周期计算 ==========
 
     /**
      * 计算下次巡检日期
@@ -123,7 +123,7 @@ public class ZgsqDateUtil {
         return LocalDate.now().isAfter(next);
     }
 
-    // ========== 智光云枢专属：剩余使用年限 / 剩余百分比 ==========
+    // ========== 力唯中天数智照明专属：剩余使用年限 / 剩余百分比 ==========
 
     /**
      * 计算管廊剩余使用年限（double，保留 2 位）

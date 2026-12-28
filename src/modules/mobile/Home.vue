@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 移动端运维助手首页
+  力唯中天数智照明 · 移动端运维助手首页
   业务域：mobile
   功能：模拟 375px iPhone 屏幕预览运维工程师随身端
 -->
@@ -27,7 +27,7 @@
           <el-icon :size="22"><Iphone /></el-icon>
         </div>
         <div class="zg-mobile__copy">
-          <h1 class="zg-mobile__title">智光云枢</h1>
+          <h1 class="zg-mobile__title">力唯中天数智照明</h1>
           <p class="zg-mobile__sub">运维助手</p>
         </div>
         <div class="zg-mobile__avatar">

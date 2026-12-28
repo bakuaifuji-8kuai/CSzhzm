@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 运维组织 · 人员负载看板 -->
+<!-- 力唯中天数智照明 · 运维组织 · 人员负载看板 -->
 <template>
   <div class="load-board">
     <div class="top-bar">
@@ -90,7 +90,7 @@
 </template>
 
 <script setup>
-// 智光云枢 · 运维组织 · LoadBoard
+// 力唯中天数智照明 · 运维组织 · LoadBoard
 import { computed, onMounted, nextTick, ref } from 'vue'
 import * as echarts from 'echarts'
 import { staff, recommendStaff } from '@/shared/stores/opsOrgStore.js'

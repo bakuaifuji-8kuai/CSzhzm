@@ -1,9 +1,9 @@
 /**
- * 智光云枢-表单草稿组合式函数
+ * 力唯中天数智照明-表单草稿组合式函数
  * 封装新建/修订表单的草稿管理、校验、提交流程
  * 业务域：共享层
  * @module shared/composables/useFormDraft
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, reactive } from 'vue'
 

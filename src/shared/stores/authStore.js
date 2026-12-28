@@ -1,9 +1,9 @@
 /**
- * 智光云枢 · 用户认证状态管理
+ * 力唯中天数智照明 · 用户认证状态管理
  * 业务域：auth
  * 功能：管理用户登录状态、Token、权限等
  * @module shared/stores/authStore
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { reactive, computed } from 'vue'
 

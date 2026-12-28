@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
  * 定时调度管理 REST 控制器（Cron 定时亮灯/关灯/降功率策略）
  * 暴露路径：{@code /api/dingshi/**}
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @RestController

@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · QRCode 组件
+  力唯中天数智照明 · QRCode 组件
   基于 FNV1a(assetCode) 确定性生成 25x25 QR 矩阵
 -->
 <template>

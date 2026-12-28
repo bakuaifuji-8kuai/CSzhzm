@@ -11,7 +11,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
- * 地下综合管廊实体 {@code GuanLang} —— 智光云枢最核心业务对象
+ * 地下综合管廊实体 {@code GuanLang} —— 力唯中天数智照明最核心业务对象
  * <p>
  * 字段说明（共 22 个，≥ 18 要求）：
  * <ol>
@@ -37,7 +37,7 @@ import java.time.LocalDateTime;
  *   <li>deleted           - 逻辑删除标志（0 未删 / 1 已删）</li>
  * </ol>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @TableName("t_zgsq_guan_lang")

@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · PeakValley 峰谷用电分析 -->
+<!-- 力唯中天数智照明 · 能耗专项 · PeakValley 峰谷用电分析 -->
 <template>
   <section class="zg-energy-pv">
     <header class="zg-energy__head">

@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 运维组织 · 值班排班表 -->
+<!-- 力唯中天数智照明 · 运维组织 · 值班排班表 -->
 <template>
   <div class="duty-schedule">
     <div class="top-bar">
@@ -164,7 +164,7 @@
 </template>
 
 <script setup>
-// 智光云枢 · 运维组织 · DutySchedule
+// 力唯中天数智照明 · 运维组织 · DutySchedule
 import { ref, reactive, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { staff, dutySchedule, dutySwapRequests } from '@/shared/stores/opsOrgStore.js'
@@ -295,7 +295,7 @@ const exportPdf = () => {
       th{background:#f1f5f9;font-weight:600}
       .morning{background:#dbeafe}.midday{background:#fef3c7}.evening{background:#ede9fe}.emergency{background:#fee2e2}
     </style></head><body>
-      <h1>智光云枢运维部 · 值班排班表</h1>
+      <h1>力唯中天数智照明运维部 · 值班排班表</h1>
       <div class="sub">${weekDays.value[0].dateStr} ~ ${weekDays.value[6].dateStr}</div>
       <table><thead><tr><th>班组</th>${weekDays.value.map(d => `<th>${d.weekday} ${d.dateStr.slice(5)}</th>`).join('')}</tr></thead><tbody>
       ${teamRows.value.map(t => `<tr><td><strong>${t.name}</strong></td>${weekDays.value.map(d => {

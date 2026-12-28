@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 能耗监测 · 强场景归档
+  力唯中天数智照明 · 能耗监测 · 强场景归档
   业务域：energyPulse
   功能：照明场景预案的归档台账管理
         支持卡片/列表双视图、抽屉式详情、还原与批量清退
@@ -326,11 +326,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 能耗监测 · 强场景归档
+ * 力唯中天数智照明 · 能耗监测 · 强场景归档
  * 业务域：energyPulse
  * 功能：照明场景预案的归档台账管理
  * @module energyPulse/StrongSceneArchive
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

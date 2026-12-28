@@ -11,7 +11,7 @@ import java.util.List;
  * <p>
  * 统计查询一般不涉及单表 CRUD，用原生 SQL 聚合更高效。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Mapper

@@ -1,6 +1,6 @@
 <!--
   D-07 改造：领导签收维度统计（领导已签收率、通知超时升级数、签收状态饼图、最近升级工单列表）
-  智光云枢 · 运维工单 · 统计看板
+  力唯中天数智照明 · 运维工单 · 统计看板
   业务域：opsTicket
   功能：运维工单全域态势的周期统计与绩效洞察
         支持概览指标、趋势分析、类型分布、绩效排行与抽屉式详情
@@ -333,11 +333,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 运维工单 · 统计看板
+ * 力唯中天数智照明 · 运维工单 · 统计看板
  * 业务域：opsTicket
  * 功能：运维工单全域态势的周期统计与绩效洞察
  * @module opsTicket/StatBoard
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'

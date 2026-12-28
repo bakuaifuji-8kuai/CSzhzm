@@ -1,4 +1,4 @@
--- [软著核心代码] schema.sql - 智光云枢管廊照明管理系统 MySQL 5.7 建表脚本
+-- [软著核心代码] schema.sql - 力唯中天数智照明管廊照明管理系统 MySQL 5.7 建表脚本
 -- =================================================================
 -- 所有表、所有字段、所有索引均加中文 COMMENT。
 -- 执行前请先创建数据库：CREATE DATABASE zgsq_illumination DEFAULT CHARSET utf8mb4;

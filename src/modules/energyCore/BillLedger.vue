@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · BillLedger 供电局计量与账单 -->
+<!-- 力唯中天数智照明 · 能耗专项 · BillLedger 供电局计量与账单 -->
 <template>
   <section class="zg-energy-bill">
     <header class="zg-energy__head">
@@ -337,7 +337,7 @@ function onBillPdf(row) {
         <tr><th>综合均价</th><td>¥ ${(row.amount / Math.max(total, 1)).toFixed(3)} /kWh</td></tr>
       </tbody>
     </table>
-    <div class="foot"><span>智光云枢 · 能耗专项</span><span>打印时间：${new Date().toLocaleString('zh-CN')}</span></div>
+    <div class="foot"><span>力唯中天数智照明 · 能耗专项</span><span>打印时间：${new Date().toLocaleString('zh-CN')}</span></div>
   `
   const ok = printHtml(`账单 ${row.billNo}`, html)
   if (ok) ElMessage.success('已生成 PDF 打印预览，可在打印对话框中另存为 PDF')

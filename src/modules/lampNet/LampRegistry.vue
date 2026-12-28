@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 灯网监控 · 光源台账
+  力唯中天数智照明 · 灯网监控 · 光源台账
   业务域：lampNet
   功能：城市照明光源设备的台账登记与状态管理
         支持卡片/列表双视图、抽屉式详情与编排、点熄灯切换回执
@@ -364,11 +364,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 灯网监控 · 光源台账
+ * 力唯中天数智照明 · 灯网监控 · 光源台账
  * 业务域：lampNet
  * 功能：城市照明光源设备的台账登记与状态管理
  * @module lampNet/LampRegistry
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

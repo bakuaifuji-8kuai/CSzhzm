@@ -1,6 +1,6 @@
 /**
  * 软著源代码鉴别文档生成脚本
- * 输出：/workspace/zgsq-materials/智光云枢-源代码鉴别材料.docx
+ * 输出：/workspace/zgsq-materials/力唯中天数智照明-源代码鉴别材料.docx
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,10 +20,10 @@ import {
 // ============================ 常量 ============================
 const BACKEND_ROOT = '/workspace/zgsq-backend/src/main/java/com/zgsq/illumination';
 const FRONTEND_ROOT = '/workspace/src';
-const OUTPUT_FILE = '/workspace/zgsq-materials/智光云枢-源代码鉴别材料.docx';
+const OUTPUT_FILE = '/workspace/zgsq-materials/力唯中天数智照明-源代码鉴别材料.docx';
 
 const LINES_PER_PAGE = 50;
-const HEADER_TEXT = '《城市照明物联管控平台（智光云枢）V1.0 源程序》';
+const HEADER_TEXT = '《城市照明物联管控平台（力唯中天数智照明）V1.0 源程序》';
 
 // ============================ 后端文件排序 ============================
 // 启动类 → common → exception → utils → config → interceptor → 业务模块

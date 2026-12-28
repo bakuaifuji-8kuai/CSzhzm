@@ -1,4 +1,4 @@
-// 智光云枢 · 杆桩运营 · 手工标签管理
+// 力唯中天数智照明 · 杆桩运营 · 手工标签管理
 <script setup>
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 外包商管理 · 外包商考核评价
+  力唯中天数智照明 · 外包商管理 · 外包商考核评价
   五维考核（响应时间 / 完成率 / 返工率 / 业主评价 / 安全）
   行内 Drawer 展示雷达图 + 历史趋势
   关联 opsTicket 本月工单量
@@ -154,7 +154,7 @@
 
 <script setup lang="ts">
 /**
- * 智光云枢 · 外包商管理 · 外包商考核评价
+ * 力唯中天数智照明 · 外包商管理 · 外包商考核评价
  */
 import { ref, reactive, computed, h } from 'vue'
 import { useRouter } from 'vue-router'

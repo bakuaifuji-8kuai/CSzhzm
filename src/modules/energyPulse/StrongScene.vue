@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 能耗监测 · 强场景
+  力唯中天数智照明 · 能耗监测 · 强场景
   业务域：energyPulse
   功能：城市照明强场景预案的台账编排、策略配置与下发执行
         支持卡片/列表双视图、抽屉式详情与编排、场景激活回执
@@ -400,11 +400,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 能耗监测 · 强场景
+ * 力唯中天数智照明 · 能耗监测 · 强场景
  * 业务域：energyPulse
  * 功能：城市照明强场景预案的台账编排、策略配置与下发执行
  * @module energyPulse/StrongScene
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · NonLighting 非照明用电监测 -->
+<!-- 力唯中天数智照明 · 能耗专项 · NonLighting 非照明用电监测 -->
 <template>
   <section class="zg-energy-nonlight">
     <header class="zg-energy__head">

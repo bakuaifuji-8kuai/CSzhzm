@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 能耗监测 · 负载探测
+  力唯中天数智照明 · 能耗监测 · 负载探测
   业务域：energyPulse
   功能：配电网络负载探测台账与探测结果检视
         支持卡片/列表双视图、抽屉式探测详情与负载曲线回放
@@ -312,11 +312,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 能耗监测 · 负载探测
+ * 力唯中天数智照明 · 能耗监测 · 负载探测
  * 业务域：energyPulse
  * 功能：配电网络负载探测台账与探测结果检视
  * @module energyPulse/LoadProber
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

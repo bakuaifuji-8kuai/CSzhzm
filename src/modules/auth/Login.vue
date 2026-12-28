@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 登录页面
+  力唯中天数智照明 · 登录页面
   业务域：auth
   功能：用户身份认证入口
 -->
@@ -20,8 +20,8 @@
           <el-icon :size="40"><Connection /></el-icon>
         </div>
         <div class="zg-login__copy">
-          <h1 class="zg-login__title">智光云枢</h1>
-          <p class="zg-login__subtitle">ZhiGuangCloud Hub</p>
+          <h1 class="zg-login__title">力唯中天数智照明</h1>
+          <p class="zg-login__subtitle">Liwei Zhongtian Digital Lighting</p>
         </div>
       </div>
 
@@ -76,7 +76,7 @@
 
       <!-- 底部信息 -->
       <div class="zg-login__footer">
-        <p class="zg-login__copyright">© 2024-2026 智光云枢 版权所有</p>
+        <p class="zg-login__copyright">© 2024-2026 力唯中天数智照明 版权所有</p>
       </div>
     </div>
   </div>
@@ -84,11 +84,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 登录页面
+ * 力唯中天数智照明 · 登录页面
  * 业务域：auth
  * 功能：用户身份认证入口
  * @module auth/Login
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, reactive } from 'vue'
 import { useRouter } from 'vue-router'

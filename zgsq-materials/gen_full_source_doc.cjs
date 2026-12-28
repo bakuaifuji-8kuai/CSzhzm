@@ -113,7 +113,7 @@ children.push(new Paragraph({
   heading: HeadingLevel.TITLE,
   alignment: AlignmentType.CENTER,
   spacing: { after: 400 },
-  children: [new TextRun({ text: '城市照明物联管控平台（智光云枢）V1.0', bold: true, size: 48 })]
+  children: [new TextRun({ text: '城市照明物联管控平台（力唯中天数智照明）V1.0', bold: true, size: 48 })]
 }));
 children.push(new Paragraph({
   alignment: AlignmentType.CENTER,
@@ -279,7 +279,7 @@ const doc = new Document({
   }]
 });
 
-const outPath = '/workspace/zgsq-materials/智光云枢-完整源代码.docx';
+const outPath = '/workspace/zgsq-materials/力唯中天数智照明-完整源代码.docx';
 Packer.toBuffer(doc).then(buf => {
   fs.writeFileSync(outPath, buf);
   console.log('✅ 生成成功：' + outPath);

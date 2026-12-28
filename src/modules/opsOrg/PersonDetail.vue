@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 运维组织 · 人员360°详情 -->
+<!-- 力唯中天数智照明 · 运维组织 · 人员360°详情 -->
 <template>
   <div class="person-detail">
     <!-- 面包屑 -->
@@ -127,7 +127,7 @@
 </template>
 
 <script setup>
-// 智光云枢 · 运维组织 · PersonDetail
+// 力唯中天数智照明 · 运维组织 · PersonDetail
 import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import * as echarts from 'echarts'

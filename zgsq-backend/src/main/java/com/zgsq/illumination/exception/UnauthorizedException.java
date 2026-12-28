@@ -1,4 +1,4 @@
-/* [软著核心代码] UnauthorizedException.java - 智光云枢未授权异常 */
+/* [软著核心代码] UnauthorizedException.java - 力唯中天数智照明未授权异常 */
 package com.zgsq.illumination.exception;
 
 import com.zgsq.illumination.common.ErrorCode;
@@ -13,7 +13,7 @@ import com.zgsq.illumination.common.ErrorCode;
  * </ul>
  * 与 {@link BusinessException} 平级，但由 {@link GlobalExceptionHandler} 返回 HTTP 401。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public class UnauthorizedException extends RuntimeException {

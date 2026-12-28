@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · EMCCalc 节能收益计算器 -->
+<!-- 力唯中天数智照明 · 能耗专项 · EMCCalc 节能收益计算器 -->
 <template>
   <section class="zg-energy-emc">
     <header class="zg-energy__head">

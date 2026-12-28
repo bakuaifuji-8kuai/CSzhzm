@@ -1,4 +1,4 @@
-<!-- 智光云枢 · 能耗专项 · Overview 能耗总览 -->
+<!-- 力唯中天数智照明 · 能耗专项 · Overview 能耗总览 -->
 <template>
   <section class="zg-energy-overview">
     <header class="zg-energy__head">

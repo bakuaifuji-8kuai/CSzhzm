@@ -15,9 +15,9 @@ import java.time.LocalDateTime;
  * <p>
  * 映射表：t_zgsq_ding_shi
  * <p>
- * 业务场景：智光云枢平台自动根据设定的 cron 表达式调节管廊链路下配光组的亮度等级。
+ * 业务场景：力唯中天数智照明平台自动根据设定的 cron 表达式调节管廊链路下配光组的亮度等级。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @TableName("t_zgsq_ding_shi")

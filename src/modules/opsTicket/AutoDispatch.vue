@@ -1,6 +1,6 @@
 <!--
   D-03 改造：派单规则扩展（工单等级 + 推送领导通知 + 自动升级）
-  智光云枢 · 运维工单 · 自动派发规则
+  力唯中天数智照明 · 运维工单 · 自动派发规则
   业务域：opsTicket
   功能：告警自动派发规则的台账管理
         支持卡片/列表双视图、抽屉式详情与编排、规则启停控制
@@ -385,11 +385,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 运维工单 · 自动派发规则
+ * 力唯中天数智照明 · 运维工单 · 自动派发规则
  * 业务域：opsTicket
  * 功能：告警自动派发规则的台账与生命周期管理
  * @module opsTicket/AutoDispatch
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

@@ -1,5 +1,5 @@
 /**
- * 智光云枢 · 数据概览大屏 · 长沙市区真实地理底图数据
+ * 力唯中天数智照明 · 数据概览大屏 · 长沙市区真实地理底图数据
  * 数据来源：
  *  - 行政区划边界：阿里云 DataV.GeoAtlas（https://geo.datav.aliyun.com/areas_v3/bound/430100_full.json）
  *  - 路网 / 湘江水系 / 橘子洲 / 公园山体：OpenStreetMap（Overpass API，© OpenStreetMap contributors，ODbL）

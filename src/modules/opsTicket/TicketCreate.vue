@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 运维工单 · 创建工单
+  力唯中天数智照明 · 运维工单 · 创建工单
   业务域：opsTicket
   功能：运维工单的新建编排，支持草稿留存与附件挂载
 -->
@@ -142,11 +142,11 @@
 
 <script setup>
 /**
- * 智光云枢 · 运维工单 · 创建工单
+ * 力唯中天数智照明 · 运维工单 · 创建工单
  * 业务域：opsTicket
  * 功能：运维工单的新建编排，支持草稿留存与附件挂载
  * @module opsTicket/TicketCreate
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'

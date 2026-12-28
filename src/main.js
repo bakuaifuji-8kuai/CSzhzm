@@ -1,5 +1,5 @@
 /**
- * 智光云枢-前端应用入口
+ * 力唯中天数智照明-前端应用入口
  * 注册 Element Plus 组件库与 Vue Router 路由
  */
 import { createApp } from 'vue'

@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  * <p>
  * 业务逻辑集中在此类，Controller 层只做参数接收 / 返回体包装。
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Service

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- [软著核心代码] pom.xml - 智光云枢管廊照明管理系统 Maven 依赖管理文件 -->
+<!-- [软著核心代码] pom.xml - 力唯中天数智照明管廊照明管理系统 Maven 依赖管理文件 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -10,8 +10,8 @@
     <artifactId>zgsq-illumination</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
-    <name>智光云枢管廊照明管理系统</name>
-    <description>智光云枢 - 城市地下综合管廊照明智能管控平台后端服务</description>
+    <name>力唯中天数智照明管廊照明管理系统</name>
+    <description>力唯中天数智照明 - 城市地下综合管廊照明智能管控平台后端服务</description>
 
     <!-- 父项目：SpringBoot 2.7.18 -->
     <parent>

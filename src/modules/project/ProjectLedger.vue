@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 工程项目管理 · 工程项目台账
+  力唯中天数智照明 · 工程项目管理 · 工程项目台账
   KPI 四卡 + Tab 状态分类 + 筛选条 + 表格
   供应商编号 SUP-001~SUP-006 与 supplier/SupplierLedger.vue 保持一致
   合同编号 HT-2026-xxx 与 contract/ContractLedger.vue 格式匹配
@@ -167,7 +167,7 @@
 
 <script setup lang="ts">
 /**
- * 智光云枢 · 工程项目管理 · 工程项目台账
+ * 力唯中天数智照明 · 工程项目管理 · 工程项目台账
  */
 import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'

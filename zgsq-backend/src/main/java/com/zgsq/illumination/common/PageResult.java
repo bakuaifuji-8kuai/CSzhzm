@@ -1,4 +1,4 @@
-/* [软著核心代码] PageResult.java - 智光云枢分页查询返回体 */
+/* [软著核心代码] PageResult.java - 力唯中天数智照明分页查询返回体 */
 package com.zgsq.illumination.common;
 
 
@@ -12,7 +12,7 @@ import java.util.List;
  * 与 {@link Result} 搭配使用：{@code Result.ok(PageResult.of(list, total, pageNum, pageSize))}。
  *
  * @param <T> 列表项的类型（通常为 VO）
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 public class PageResult<T> implements Serializable {

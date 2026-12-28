@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 仓储库存盘点 · 采购申请（真审批流）
+  力唯中天数智照明 · 仓储库存盘点 · 采购申请（真审批流）
   业务域：warehouse
   功能：suggestPurchase 真计算 → 勾选 → generate PO → 审批 timeline → approved 后自动入库
 -->

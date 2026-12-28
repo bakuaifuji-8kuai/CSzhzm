@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 杆桩运营 · 共享用电 · 实时监控中心
+  力唯中天数智照明 · 杆桩运营 · 共享用电 · 实时监控中心
   业务域：poleBiz
   功能：三相 380V 实时监控 + 五重安全告警中心 + 远程断电
 -->
@@ -636,7 +636,7 @@
 
 <script setup>
 /**
- * 智光云枢 · 共享用电 · 实时监控中心
+ * 力唯中天数智照明 · 共享用电 · 实时监控中心
  * 业务域：poleBiz
  */
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'

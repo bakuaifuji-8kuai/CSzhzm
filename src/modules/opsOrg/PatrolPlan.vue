@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 运维组织 · 巡检计划配置（路线 slider 真生效 + 调整后保存）
+  力唯中天数智照明 · 运维组织 · 巡检计划配置（路线 slider 真生效 + 调整后保存）
 -->
 <template>
   <section class="zg-ops-patrolplan">

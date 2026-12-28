@@ -1,4 +1,4 @@
-/* [软著核心代码] GlobalExceptionHandler.java - 智光云枢全局异常处理器 */
+/* [软著核心代码] GlobalExceptionHandler.java - 力唯中天数智照明全局异常处理器 */
 package com.zgsq.illumination.exception;
 
 import com.zgsq.illumination.common.ErrorCode;
@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
  *   <li>其它未知异常                 —— 兜底 500，打 ERROR 日志</li>
  * </ol>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @RestControllerAdvice(basePackages = "com.zgsq.illumination")

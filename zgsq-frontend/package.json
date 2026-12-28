@@ -2,7 +2,7 @@
   "name": "zgsq-frontend",
   "private": true,
   "version": "1.0.0",
-  "description": "智光云枢 - 城市照明物联管控平台前端",
+  "description": "力唯中天数智照明 - 城市照明物联管控平台前端",
   "type": "module",
   "scripts": {
     "dev": "vite",

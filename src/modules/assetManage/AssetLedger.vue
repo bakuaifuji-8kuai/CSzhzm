@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 资产管控 · 资产总台账 (Phase 1)
+  力唯中天数智照明 · 资产管控 · 资产总台账 (Phase 1)
   编码→QR→折旧→盘点→报废 全链路入口
   - 每 10s setInterval 实时更新累计折旧
   - 点击行 → Drawer 打开 AssetDetail
@@ -260,7 +260,7 @@
 
 <script setup lang="ts">
 /**
- * 智光云枢 · 资产管控 · 资产总台账 (Phase 1)
+ * 力唯中天数智照明 · 资产管控 · 资产总台账 (Phase 1)
  */
 import { ref, reactive, computed, onMounted, onUnmounted, h } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

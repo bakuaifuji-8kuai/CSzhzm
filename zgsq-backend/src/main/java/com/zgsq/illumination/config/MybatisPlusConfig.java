@@ -1,4 +1,4 @@
-/* [软著核心代码] MybatisPlusConfig.java - 智光云枢 MyBatis-Plus 全局配置 */
+/* [软著核心代码] MybatisPlusConfig.java - 力唯中天数智照明 MyBatis-Plus 全局配置 */
 package com.zgsq.illumination.config;
 
 import com.baomidou.mybatisplus.annotation.DbType;
@@ -18,7 +18,7 @@ import org.springframework.context.annotation.Configuration;
  *   <li>本类不写 @MapperScan，已由 {@link com.zgsq.illumination.ZhiGuangApplication} 统一扫描</li>
  * </ul>
  *
- * @author 智光云枢研发部
+ * @author 力唯中天数智照明研发部
  * @since 1.0.0
  */
 @Configuration

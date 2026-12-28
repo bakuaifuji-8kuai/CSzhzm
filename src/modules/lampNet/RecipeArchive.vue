@@ -1,5 +1,5 @@
 <!--
-  智光云枢 · 灯网监控 · 历史策略
+  力唯中天数智照明 · 灯网监控 · 历史策略
   业务域：lampNet
   功能：灯网监控策略库中已废止策略的历史台账与还原处置
         支持卡片/列表双视图、抽屉式详情、还原与批量清理
@@ -305,12 +305,12 @@
 
 <script setup>
 /**
- * 智光云枢 · 灯网监控 · 历史策略
+ * 力唯中天数智照明 · 灯网监控 · 历史策略
  * 业务域：lampNet
  * 功能：灯网监控策略库中已废止策略的历史台账与还原处置
  *        支持卡片/列表双视图、抽屉式详情、还原与批量清理
  * @module lampNet/RecipeArchive
- * @author 智光云枢研发团队
+ * @author 力唯中天数智照明研发团队
  */
 import { ref, computed, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
