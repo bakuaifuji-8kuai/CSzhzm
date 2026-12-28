@@ -175,4 +175,7 @@ export default {
   'energyPulse/StrongSceneArchive.vue': () => import('@/modules/energyPulse/StrongSceneArchive.vue'),
   'energyPulse/LoopCluster.vue': () => import('@/modules/energyPulse/LoopCluster.vue'),
   'energyPulse/LampBinding.vue': () => import('@/modules/energyPulse/LampBinding.vue'),
+  'plate/PlateSplit.vue': () => import('@/modules/plate/PlateSplit.vue'),
+  'plate/PlateLedger.vue': () => import('@/modules/plate/PlateLedger.vue'),
+  'plate/PlateAccept.vue': () => import('@/modules/plate/PlateAccept.vue')
 }

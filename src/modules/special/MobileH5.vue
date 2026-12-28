@@ -199,6 +199,151 @@
           </div>
         </template>
 
+        <!-- 施工端（二维板实施） -->
+        <template v-else-if="role === 'construct'">
+          <div class="zg-phone__appbar zg-phone__appbar--grad">
+            <div class="zg-phone__apptitle">二维板施工</div>
+            <div class="zg-phone__appsub">{{ cWorker?.name || '工人' }} · {{ cTeam?.name || '施工队' }}</div>
+          </div>
+          <div class="zg-phone__body">
+            <div class="zg-mcard" style="padding: 8px 10px">
+              <el-select v-model="cWorkerId" size="small" style="width: 100%" placeholder="切换工人">
+                <el-option v-for="w in plateState.workers" :key="w.id" :label="`${w.name} · ${getTeam(w.teamId)?.name || ''}`" :value="w.id" />
+              </el-select>
+            </div>
+
+            <!-- 作业流程面板 -->
+            <template v-if="cFlow.open">
+              <div class="zg-mcard">
+                <div class="zg-mcard__top">
+                  <span class="zg-mcard__title">{{ cFlowTitle }}</span>
+                  <el-button link size="small" @click="cCloseFlow">返回</el-button>
+                </div>
+                <div class="zg-mflow">
+                  <template v-if="cFlow.type === 'rectify'">
+                    <div class="zg-mflow__obj">整改对象：{{ cFlow.targetNo }}（{{ cFlow.rectType }}）</div>
+                    <div class="zg-mflow__obj">驳回原因：{{ cFlow.reason }}</div>
+                  </template>
+
+                  <template v-if="cFlow.type === 'weld' || cFlow.type === 'collect'">
+                    <label>① 扫二维板二维码（模拟扫码）</label>
+                    <div class="zg-mplates">
+                      <button v-for="p in cFlowPlates" :key="p.plateNo" class="zg-mplate" :class="{ 'is-on': cFlow.plateNo === p.plateNo }" @click="cPickPlate(p.plateNo)">
+                        <b>{{ p.plateNo }}</b>
+                        <span>{{ p.poleNo || '待绑定' }} · {{ p.status }}</span>
+                      </button>
+                      <div v-if="!cFlowPlates.length" class="zg-mempty">当前号段内没有可作业的二维板</div>
+                    </div>
+                  </template>
+
+                  <template v-if="cFlow.type === 'install' || cFlow.type === 'weld' || cFlow.type === 'collect' || cFlow.rectType === '坐标采集'">
+                    <label>② 定位（不可手工输入经纬度）</label>
+                    <div v-if="cFlow.lng" class="zg-mloc">
+                      <div>经度 {{ cFlow.lng.toFixed(6) }} · 纬度 {{ cFlow.lat.toFixed(6) }}</div>
+                      <div>精度 {{ cFlow.accuracy }}m<span v-if="cFlow.deviation !== null"> · 线路偏差 {{ cFlow.deviation }}m</span></div>
+                      <el-tag v-if="cFlow.qualified === false" size="small" type="danger">偏离线路，请走到灯杆下重新定位</el-tag>
+                    </div>
+                    <el-button size="small" @click="cLocate"><el-icon><Location /></el-icon>获取当前定位（模拟 GPS）</el-button>
+
+                    <label>③ 拍照留证（模拟）</label>
+                    <div class="zg-mphoto" :class="{ 'is-on': cFlow.photo }" @click="cPhoto">{{ cFlow.photo ? '已拍照：' + cFlow.photo : '点击拍照（带时间 / 坐标 / 板号水印）' }}</div>
+
+                    <el-checkbox v-if="cAlsoCollectTask" v-model="cFlow.alsoCollect" size="small">同时完成坐标采集（本队有该号段坐标采集任务）</el-checkbox>
+                  </template>
+
+                  <el-button type="primary" size="small" style="width: 100%" @click="cSubmit">提交上报</el-button>
+                </div>
+              </div>
+            </template>
+
+            <!-- 任务列表 -->
+            <template v-else>
+              <div class="zg-mstats zg-mstats--4">
+                <div class="zg-mstat"><b>{{ cStats.install }}</b><span>立杆任务</span></div>
+                <div class="zg-mstat"><b>{{ cStats.weld }}</b><span>装板任务</span></div>
+                <div class="zg-mstat"><b>{{ cStats.collect }}</b><span>坐标采集</span></div>
+                <div class="zg-mstat"><b>{{ cStats.rect }}</b><span>整改任务</span></div>
+              </div>
+              <div class="zg-mtabs">
+                <button v-for="t in cTabs" :key="t" :class="{ 'is-active': cTab === t }" @click="cTab = t">{{ t }}</button>
+              </div>
+
+              <!-- 立杆任务 -->
+              <template v-if="cTab === '立杆任务'">
+                <div v-if="!cInstallTasks.length" class="zg-mempty">暂无立杆任务</div>
+                <div v-for="t in cInstallTasks" :key="t.id" class="zg-mcard">
+                  <div class="zg-mcard__top">
+                    <span class="zg-mcard__title">{{ getSection(t.sectionId)?.name }} · 立杆</span>
+                    <el-tag size="small" :type="t.status === '已通过' ? 'success' : 'warning'" effect="light">{{ t.status }}</el-tag>
+                  </div>
+                  <div class="zg-mcard__meta">
+                    <div><el-icon :size="12"><Tickets /></el-icon>{{ t.taskNo }} · 计划 {{ t.planQty }} 根 · 已完成 {{ t.doneQty }}</div>
+                    <div><el-icon :size="12"><Location /></el-icon>{{ getSection(t.sectionId)?.startDesc }} → {{ getSection(t.sectionId)?.endDesc }}</div>
+                    <div>每立一根：定位 → 拍照 → 提交，生成一根灯杆档案</div>
+                  </div>
+                  <div class="zg-mcard__actions">
+                    <el-button type="primary" size="small" :disabled="t.doneQty >= t.planQty || t.status === '已通过'" @click="openInstallFlow(t)">开始立杆</el-button>
+                  </div>
+                </div>
+              </template>
+
+              <!-- 装板任务 -->
+              <template v-else-if="cTab === '装板任务'">
+                <div v-if="!cWeldTasks.length" class="zg-mempty">暂无装板任务</div>
+                <div v-for="t in cWeldTasks" :key="t.id" class="zg-mcard">
+                  <div class="zg-mcard__top">
+                    <span class="zg-mcard__title">{{ getSection(t.sectionId)?.name }} · 装板</span>
+                    <el-tag size="small" :type="t.status === '已通过' ? 'success' : 'warning'" effect="light">{{ t.status }}</el-tag>
+                  </div>
+                  <div class="zg-mcard__meta">
+                    <div><el-icon :size="12"><Tickets /></el-icon>{{ t.taskNo }} · 号段 {{ rangeText(t) }} · 进度 {{ t.doneQty }}/{{ t.planQty }}</div>
+                    <div><el-icon :size="12"><Location /></el-icon>{{ getSection(t.sectionId)?.scene }} · {{ getSection(t.sectionId)?.startDesc }} → {{ getSection(t.sectionId)?.endDesc }}</div>
+                  </div>
+                  <div class="zg-mcard__actions">
+                    <el-button type="primary" size="small" :disabled="!pendingWeldCount(t)" @click="openWeldFlow(t)">扫码装板（剩 {{ pendingWeldCount(t) }} 块）</el-button>
+                  </div>
+                </div>
+              </template>
+
+              <!-- 坐标采集任务 -->
+              <template v-else-if="cTab === '坐标采集'">
+                <div v-if="!cCollectTasks.length" class="zg-mempty">暂无坐标采集任务</div>
+                <div v-for="t in cCollectTasks" :key="t.id" class="zg-mcard">
+                  <div class="zg-mcard__top">
+                    <span class="zg-mcard__title">{{ getSection(t.sectionId)?.name }} · 坐标采集</span>
+                    <el-tag size="small" :type="t.status === '已通过' ? 'success' : 'warning'" effect="light">{{ t.status }}</el-tag>
+                  </div>
+                  <div class="zg-mcard__meta">
+                    <div><el-icon :size="12"><Tickets /></el-icon>{{ t.taskNo }} · 号段 {{ rangeText(t) }} · 进度 {{ t.doneQty }}/{{ t.planQty }}</div>
+                    <div>按线路顺序扫码 → 定位 → 拍照 → 提交，形成「二维板线路」</div>
+                  </div>
+                  <div class="zg-mcard__actions">
+                    <el-button type="primary" size="small" :disabled="!pendingCollectCount(t)" @click="openCollectFlow(t)">扫码采集（剩 {{ pendingCollectCount(t) }} 块）</el-button>
+                  </div>
+                </div>
+              </template>
+
+              <!-- 整改任务 -->
+              <template v-else>
+                <div v-if="!cRectList.length" class="zg-mempty">暂无整改任务</div>
+                <div v-for="r in cRectList" :key="r.id" class="zg-mcard">
+                  <div class="zg-mcard__top">
+                    <span class="zg-mcard__title">整改单 {{ r.id }} · {{ r.type }}</span>
+                    <el-tag size="small" type="danger" effect="light">待整改</el-tag>
+                  </div>
+                  <div class="zg-mcard__meta">
+                    <div>对象：{{ r.targetNo }}（{{ getSection(r.sectionId)?.name }}）</div>
+                    <div>原因：{{ r.reason }}</div>
+                  </div>
+                  <div class="zg-mcard__actions">
+                    <el-button type="primary" size="small" @click="openRectifyFlow(r)">去整改</el-button>
+                  </div>
+                </div>
+              </template>
+            </template>
+          </div>
+        </template>
+
         <!-- 管理端 -->
         <template v-else>
           <div class="zg-phone__appbar zg-phone__appbar--dark">
@@ -247,7 +392,7 @@
       <!-- 右侧：三端入口说明 -->
       <div class="zg-mobile__side">
         <div class="zg-sidecard">
-          <h3>三类移动端入口</h3>
+          <h3>四类移动端入口</h3>
           <div class="zg-endrow" :class="{ 'is-active': role === 'ops' }" @click="role = 'ops'">
             <div class="zg-endrow__name">运维端</div>
             <div class="zg-endrow__desc">接单处置、告警提醒、巡检打卡、离线补传</div>
@@ -260,12 +405,17 @@
             <div class="zg-endrow__name">管理端</div>
             <div class="zg-endrow__desc">移动审批、核心指标查看、告警与工单速览</div>
           </div>
+          <div class="zg-endrow" :class="{ 'is-active': role === 'construct' }" @click="role = 'construct'">
+            <div class="zg-endrow__name">施工端（二维板实施）</div>
+            <div class="zg-endrow__desc">立杆上报、扫码装板、坐标采集、整改重报</div>
+          </div>
         </div>
         <div class="zg-sidecard">
           <h3>与 PC 端同源</h3>
+          <div class="zg-linkrow" @click="go('/ops/plate/accept')">二维板验收（PC）<el-icon :size="12"><ArrowRight /></el-icon></div>
+          <div class="zg-linkrow" @click="go('/ops/plate/split')">二维板实施分包（PC）<el-icon :size="12"><ArrowRight /></el-icon></div>
+          <div class="zg-linkrow" @click="go('/ops/plate/ledger')">二维板管理（PC）<el-icon :size="12"><ArrowRight /></el-icon></div>
           <div class="zg-linkrow" @click="go('/ops/service/workorders')">工单概览（PC）<el-icon :size="12"><ArrowRight /></el-icon></div>
-          <div class="zg-linkrow" @click="go('/public/power/new-apply')">线上报装（PC）<el-icon :size="12"><ArrowRight /></el-icon></div>
-          <div class="zg-linkrow" @click="go('/ops/service/ticket-types')">工单类型配置（PC）<el-icon :size="12"><ArrowRight /></el-icon></div>
           <div class="zg-linkrow" @click="go('/twin/screen/overview')">统计决策大屏（PC）<el-icon :size="12"><ArrowRight /></el-icon></div>
         </div>
       </div>
@@ -275,23 +425,40 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   Iphone, InfoFilled, Connection, Location, Clock, Tickets, House, Bell, User, ArrowRight,
   Monitor, Warning, DocumentChecked, UserFilled, DataBoard
 } from '@element-plus/icons-vue'
+import {
+  plateState,
+  getTeam,
+  getSection,
+  getTask,
+  getPlate,
+  platesOfSection,
+  rangeText,
+  interpolatePolyline,
+  pointToPolylineM,
+  submitPoleInstall,
+  submitPlateWeld,
+  submitCoordCollect,
+  submitRectify
+} from '@/shared/stores/plateStore.js'
 
 const router = useRouter()
+const route = useRoute()
 const Toast = ElMessage
 const user = { name: '张伟' }
 
 const roles = [
   { key: 'ops', name: '运维端', icon: Monitor, desc: '面向片区运维人员的移动工作台：接收派单、现场处置、提交完成并回传结果。', features: ['待接单 / 处理中 / 已完成 工单列表', '工单接单、查看详情、提交完成', '处理时长与工单编号追溯（与 PC 工单同源）', '弱网离线补传以说明形式体现'] },
   { key: 'service', name: '服务端', icon: User, desc: '面向市民与用电单位的对外服务入口：报装进度查询、故障上报、账单查询与缴纳。', features: ['我的报装进度与历史记录', '故障上报（路段 + 类型 + 描述）与办理状态跟踪', '电费账单明细与在线缴费模拟', '上报记录自动进入 PC 公众服务台账'] },
-  { key: 'admin', name: '管理端', icon: DataBoard, desc: '面向管理人员的移动看数与审批入口：关键指标速览、待办审批、快捷跳转。', features: ['亮灯率 / 在线率 / 待审批 / 告警 四项核心指标', '待审批事项列表，支持通过、驳回', '快捷跳转控制中心大屏、工单、告警页面', '审批结果实时更新列表状态'] }
+  { key: 'admin', name: '管理端', icon: DataBoard, desc: '面向管理人员的移动看数与审批入口：关键指标速览、待办审批、快捷跳转。', features: ['亮灯率 / 在线率 / 待审批 / 告警 四项核心指标', '待审批事项列表，支持通过、驳回', '快捷跳转控制中心大屏、工单、告警页面', '审批结果实时更新列表状态'] },
+  { key: 'construct', name: '施工端', icon: Location, desc: '面向二维板施工队工人的移动端：立杆上报、扫码装板、坐标采集、整改重报（数据与 PC 端二维板模块同源）。', features: ['立杆任务：定位 → 拍照 → 提交，每立一根生成一根灯杆档案（系统杆号）', '装板任务：扫二维板二维码 → 定位 → 拍照 → 提交；新规划路自动匹配已立杆灯杆', '坐标采集任务：扫码 → 定位 → 拍照 → 提交，实时显示与线下实际线路的偏差', '整改任务：查看驳回原因 → 重新定位/拍照 → 重报 → 待复验', '经纬度只能通过定位/地图选点获得，禁止手工输入'] }
 ]
-const role = ref('ops')
+const role = ref(['ops', 'service', 'admin', 'construct'].includes(route.query.role) ? route.query.role : 'ops')
 const currentRole = computed(() => roles.find((r) => r.key === role.value))
 
 // ---------- 运维端 ----------
@@ -368,6 +535,162 @@ const quickEntries = [
   { label: '固件升级审批', icon: DocumentChecked, act: () => go('/control/base/firmware-approval') },
   { label: '人员档案', icon: User, act: () => go('/ops/service/org-chart') }
 ]
+
+// ---------- 施工端（二维板实施） ----------
+const cWorkerId = ref('W1')
+const cWorker = computed(() => plateState.workers.find((w) => w.id === cWorkerId.value))
+const cTeam = computed(() => getTeam(cWorker.value?.teamId) || {})
+const cTabs = ['立杆任务', '装板任务', '坐标采集', '整改任务']
+const cTab = ref('立杆任务')
+
+const cFlow = reactive({
+  open: false, type: '', taskId: '', plateNo: '', rectId: '', rectType: '', targetNo: '', reason: '', sectionId: '',
+  lng: null, lat: null, accuracy: null, photo: '', alsoCollect: false, deviation: null, qualified: null
+})
+const cFlowTitle = computed(() => ({ install: '立杆上报', weld: '扫码装板', collect: '坐标采集', rectify: '整改重报' }[cFlow.type] || ''))
+
+const cTeamTasks = computed(() => plateState.tasks.filter((t) => t.teamId === cWorker.value?.teamId))
+const cInstallTasks = computed(() => cTeamTasks.value.filter((t) => t.type === '立杆' && t.status !== '已通过' && t.doneQty < t.planQty))
+const cWeldTasks = computed(() => cTeamTasks.value.filter((t) => t.type === '装板' && t.status !== '已通过' && pendingWeldCount(t) > 0))
+const cCollectTasks = computed(() => cTeamTasks.value.filter((t) => t.type === '坐标采集' && t.status !== '已通过' && pendingCollectCount(t) > 0))
+const cRectList = computed(() => {
+  const secIds = new Set(cTeamTasks.value.map((t) => t.sectionId))
+  return plateState.rectifications.filter((r) => r.status === '待整改' && secIds.has(r.sectionId))
+})
+const cStats = computed(() => ({
+  install: cInstallTasks.value.length,
+  weld: cWeldTasks.value.length,
+  collect: cCollectTasks.value.length,
+  rect: cRectList.value.length
+}))
+
+function pendingWeldCount(t) {
+  return platesOfSection(t.sectionId).filter((p) => p.seq >= t.fromSeq && p.seq <= t.toSeq && p.status === '已发放').length
+}
+function pendingCollectCount(t) {
+  return platesOfSection(t.sectionId).filter((p) => p.seq >= t.fromSeq && p.seq <= t.toSeq && ['已装板', '待整改'].includes(p.status)).length
+}
+
+const cFlowPlates = computed(() => {
+  const f = cFlow
+  if (f.type !== 'weld' && f.type !== 'collect') return []
+  const task = getTask(f.taskId)
+  if (!task) return []
+  return platesOfSection(task.sectionId).filter(
+    (p) => p.seq >= task.fromSeq && p.seq <= task.toSeq && (f.type === 'weld' ? p.status === '已发放' : ['已装板', '待整改'].includes(p.status))
+  )
+})
+
+const cAlsoCollectTask = computed(() => {
+  if (cFlow.type !== 'weld' || !cFlow.plateNo) return null
+  const plate = getPlate(cFlow.plateNo)
+  if (!plate) return null
+  return (
+    plateState.tasks.find(
+      (t) => t.type === '坐标采集' && t.sectionId === plate.sectionId && t.teamId === cWorker.value?.teamId && plate.seq >= t.fromSeq && plate.seq <= t.toSeq
+    ) || null
+  )
+})
+
+function resetFlow() {
+  Object.assign(cFlow, {
+    open: false, type: '', taskId: '', plateNo: '', rectId: '', rectType: '', targetNo: '', reason: '', sectionId: '',
+    lng: null, lat: null, accuracy: null, photo: '', alsoCollect: false, deviation: null, qualified: null
+  })
+}
+function cCloseFlow() {
+  resetFlow()
+}
+function openInstallFlow(t) {
+  resetFlow()
+  Object.assign(cFlow, { open: true, type: 'install', taskId: t.id, sectionId: t.sectionId })
+}
+function openWeldFlow(t) {
+  resetFlow()
+  Object.assign(cFlow, { open: true, type: 'weld', taskId: t.id, sectionId: t.sectionId })
+}
+function openCollectFlow(t) {
+  resetFlow()
+  Object.assign(cFlow, { open: true, type: 'collect', taskId: t.id, sectionId: t.sectionId })
+}
+function openRectifyFlow(r) {
+  resetFlow()
+  Object.assign(cFlow, { open: true, type: 'rectify', rectId: r.id, rectType: r.type, targetNo: r.targetNo, reason: r.reason, sectionId: r.sectionId, taskId: r.taskId, plateNo: r.type === '坐标采集' ? r.targetNo : '' })
+}
+function cPickPlate(plateNo) {
+  cFlow.plateNo = plateNo
+  cFlow.lng = null
+  cFlow.deviation = null
+  cFlow.qualified = null
+}
+function cLocate() {
+  const f = cFlow
+  const sec = getSection(f.sectionId)
+  if (!sec) return
+  let t = 0.5
+  if (f.type === 'install') {
+    const task = getTask(f.taskId)
+    t = ((task?.doneQty || 0) + 0.5) / Math.max(1, task?.planQty || 1)
+  } else {
+    const plate = getPlate(f.plateNo)
+    const total = sec.planPlateCount || Math.max(1, ...platesOfSection(sec.id).map((p) => p.seq), 1)
+    t = ((plate?.seq || 1) - 0.5) / total
+  }
+  const [blng, blat] = interpolatePolyline(sec.baseline, t)
+  const jlng = (Math.random() - 0.5) * 0.00003
+  const jlat = (Math.random() - 0.5) * 0.00003
+  f.lng = Number((blng + jlng).toFixed(6))
+  f.lat = Number((blat + jlat).toFixed(6))
+  f.accuracy = 8 + Math.floor(Math.random() * 8)
+  if (f.type === 'collect' || (f.type === 'rectify' && f.rectType === '坐标采集')) {
+    f.deviation = Number(pointToPolylineM(f.lng, f.lat, sec.baseline).toFixed(1))
+    f.qualified = f.deviation <= plateState.config.maxDeviation
+  } else {
+    f.deviation = null
+    f.qualified = null
+  }
+}
+function cPhoto() {
+  cFlow.photo = 'IMG_' + new Date().toISOString().slice(11, 19).replace(/:/g, '') + '.jpg'
+}
+function cSubmit() {
+  const f = cFlow
+  const w = cWorkerId.value
+  if (f.type === 'install') {
+    if (!f.lng) return Toast.warning('请先获取定位')
+    if (!f.photo) return Toast.warning('请先拍照留证')
+    const res = submitPoleInstall({ taskId: f.taskId, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
+    if (!res.ok) return Toast.warning(res.msg)
+    Toast.success(`立杆上报成功，已生成灯杆档案 ${res.pole.poleNo}`)
+    cCloseFlow()
+  } else if (f.type === 'weld') {
+    if (!f.plateNo) return Toast.warning('请先扫码选择二维板')
+    if (!f.lng) return Toast.warning('请先获取定位')
+    if (!f.photo) return Toast.warning('请先拍照留证')
+    const res = submitPlateWeld({ taskId: f.taskId, plateNo: f.plateNo, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
+    if (!res.ok) return Toast.warning(res.msg)
+    let msg = `装板成功：${res.plate.plateNo} → 灯杆 ${res.pole.poleNo}`
+    if (f.alsoCollect && cAlsoCollectTask.value) {
+      const r2 = submitCoordCollect({ taskId: cAlsoCollectTask.value.id, plateNo: f.plateNo, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
+      msg += r2.ok ? `；已联动完成坐标采集（偏差 ${r2.record.deviation}m）` : `；坐标采集失败：${r2.msg}`
+    }
+    Toast.success(msg)
+    cCloseFlow()
+  } else if (f.type === 'collect') {
+    if (!f.plateNo) return Toast.warning('请先扫码选择二维板')
+    if (!f.lng) return Toast.warning('请先获取定位')
+    if (!f.photo) return Toast.warning('请先拍照留证')
+    const res = submitCoordCollect({ taskId: f.taskId, plateNo: f.plateNo, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
+    if (!res.ok) return Toast.warning(res.msg)
+    Toast.success(res.qualified ? `坐标采集成功，线路偏差 ${res.record.deviation}m（合格）` : `已上报，但偏差 ${res.record.deviation}m 超过阈值，验收可能驳回`)
+    cCloseFlow()
+  } else if (f.type === 'rectify') {
+    const res = submitRectify({ rectificationId: f.rectId, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
+    if (!res.ok) return Toast.warning(res.msg)
+    Toast.success('整改重报成功，已进入「待复验」')
+    cCloseFlow()
+  }
+}
 
 function onProfile() {
   ElMessageBoxAlert(`姓名：${user.name}\n角色：控制中心值班调度员\n所属：长沙市城市照明运营中心\n移动端：已开启工单提醒（演示）`)
@@ -549,6 +872,25 @@ function go(path) {
   font-size: 11px; color: #475569; transition: all 0.18s ease;
   .el-icon { color: #6366f1; }
   &:hover { background: #eef2ff; border-color: #a5b4fc; color: #4338ca; }
+}
+
+.zg-mflow {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 8px;
+  label { font-size: 11.5px; color: #64748b; }
+  &__obj { font-size: 12px; color: #334155; background: #f8fafc; border-radius: 8px; padding: 6px 8px; }
+}
+.zg-mplates { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
+.zg-mplate {
+  display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 7px 9px; border-radius: 8px;
+  border: 1px solid #e2e8f0; background: #fff; cursor: pointer; transition: all 0.18s ease;
+  b { font-size: 12px; color: #1e293b; font-family: ui-monospace, monospace; }
+  span { font-size: 10.5px; color: #64748b; }
+  &.is-on { border-color: #6366f1; background: #eef2ff; }
+}
+.zg-mloc { background: #f8fafc; border-radius: 8px; padding: 8px 9px; font-size: 11.5px; color: #334155; display: flex; flex-direction: column; gap: 4px; }
+.zg-mphoto {
+  border: 1px dashed #cbd5e1; border-radius: 8px; padding: 14px 8px; text-align: center; font-size: 11.5px; color: #94a3b8; cursor: pointer;
+  &.is-on { border-color: #10b981; background: #ecfdf5; color: #047857; }
 }
 
 @media (max-width: 1180px) {

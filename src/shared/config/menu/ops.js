@@ -353,6 +353,13 @@ export default {
       })
     ], 'Folder'),
 
+    // ───────────────────────── 二维板实施与验收组 ─────────────────────────
+    group('二维板实施与验收组', [
+      legacyLeaf('二维板实施分包', '/ops/plate/split', 'plate/PlateSplit.vue'),
+      legacyLeaf('二维板管理', '/ops/plate/ledger', 'plate/PlateLedger.vue'),
+      legacyLeaf('二维板验收', '/ops/plate/accept', 'plate/PlateAccept.vue')
+    ], 'Postcard'),
+
     // ───────────────────────── 设备设施与资产管理组 ─────────────────────────
     group('设备设施与资产管理组', [
       legacyLeaf('资产清单', '/ops/asset/ledger', 'assetManage/AssetLedger.vue'),
