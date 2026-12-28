@@ -203,13 +203,21 @@
         <template v-else-if="role === 'construct'">
           <div class="zg-phone__appbar zg-phone__appbar--grad">
             <div class="zg-phone__apptitle">二维板施工</div>
-            <div class="zg-phone__appsub">{{ cWorker?.name || '工人' }} · {{ cTeam?.name || '施工队' }}</div>
+            <div class="zg-phone__appsub">{{ cWorker?.name || '工人' }} · {{ cTeam?.name || '施工队' }} · 账号 {{ cWorker?.account || '-' }}</div>
           </div>
           <div class="zg-phone__body">
             <div class="zg-mcard" style="padding: 8px 10px">
-              <el-select v-model="cWorkerId" size="small" style="width: 100%" placeholder="切换工人">
-                <el-option v-for="w in plateState.workers" :key="w.id" :label="`${w.name} · ${getTeam(w.teamId)?.name || ''}`" :value="w.id" />
+              <div class="zg-mloginlbl">当前登录账号（外部施工人员 · 一人一号）</div>
+              <el-select v-model="cWorkerId" size="small" style="width: 100%" placeholder="选择登录账号">
+                <el-option
+                  v-for="w in plateState.workers"
+                  :key="w.id"
+                  :label="`${w.name} · ${getTeam(w.teamId)?.name || ''}${isWorkerActive(w) ? '' : '（' + (w.status === '停用' ? '已停用' : '已过期') + '）'}`"
+                  :value="w.id"
+                  :disabled="!isWorkerActive(w)"
+                />
               </el-select>
+              <div v-if="!cWorkerActive" class="zg-mbanned">该账号已停用或不在有效期内，无法作业，请联系照明公司管理员</div>
             </div>
 
             <!-- 作业流程面板 -->
@@ -282,7 +290,7 @@
                     <div>每立一根：定位 → 拍照 → 提交，生成一根灯杆档案</div>
                   </div>
                   <div class="zg-mcard__actions">
-                    <el-button type="primary" size="small" :disabled="t.doneQty >= t.planQty || t.status === '已通过'" @click="openInstallFlow(t)">开始立杆</el-button>
+                    <el-button type="primary" size="small" :disabled="t.doneQty >= t.planQty || t.status === '已通过' || !cWorkerActive" @click="openInstallFlow(t)">开始立杆</el-button>
                   </div>
                 </div>
               </template>
@@ -300,7 +308,7 @@
                     <div><el-icon :size="12"><Location /></el-icon>{{ getSection(t.sectionId)?.scene }} · {{ getSection(t.sectionId)?.startDesc }} → {{ getSection(t.sectionId)?.endDesc }}</div>
                   </div>
                   <div class="zg-mcard__actions">
-                    <el-button type="primary" size="small" :disabled="!pendingWeldCount(t)" @click="openWeldFlow(t)">扫码装板（剩 {{ pendingWeldCount(t) }} 块）</el-button>
+                    <el-button type="primary" size="small" :disabled="!pendingWeldCount(t) || !cWorkerActive" @click="openWeldFlow(t)">扫码装板（剩 {{ pendingWeldCount(t) }} 块）</el-button>
                   </div>
                 </div>
               </template>
@@ -318,7 +326,7 @@
                     <div>按线路顺序扫码 → 定位 → 拍照 → 提交，形成「二维板线路」</div>
                   </div>
                   <div class="zg-mcard__actions">
-                    <el-button type="primary" size="small" :disabled="!pendingCollectCount(t)" @click="openCollectFlow(t)">扫码采集（剩 {{ pendingCollectCount(t) }} 块）</el-button>
+                    <el-button type="primary" size="small" :disabled="!pendingCollectCount(t) || !cWorkerActive" @click="openCollectFlow(t)">扫码采集（剩 {{ pendingCollectCount(t) }} 块）</el-button>
                   </div>
                 </div>
               </template>
@@ -336,7 +344,7 @@
                     <div>原因：{{ r.reason }}</div>
                   </div>
                   <div class="zg-mcard__actions">
-                    <el-button type="primary" size="small" @click="openRectifyFlow(r)">去整改</el-button>
+                    <el-button type="primary" size="small" :disabled="!cWorkerActive" @click="openRectifyFlow(r)">去整改</el-button>
                   </div>
                 </div>
               </template>
@@ -424,7 +432,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
@@ -444,7 +452,9 @@ import {
   submitPoleInstall,
   submitPlateWeld,
   submitCoordCollect,
-  submitRectify
+  submitRectify,
+  isWorkerActive,
+  markWorkerLogin
 } from '@/shared/stores/plateStore.js'
 
 const router = useRouter()
@@ -537,9 +547,14 @@ const quickEntries = [
 ]
 
 // ---------- 施工端（二维板实施） ----------
-const cWorkerId = ref('W1')
+// 外部施工人员账号：一人一号；只有「启用且在有效期内」的账号可选/可作业
+const cWorkerId = ref((plateState.workers.find((w) => isWorkerActive(w)) || plateState.workers[0] || {}).id || '')
 const cWorker = computed(() => plateState.workers.find((w) => w.id === cWorkerId.value))
+const cWorkerActive = computed(() => isWorkerActive(cWorker.value))
 const cTeam = computed(() => getTeam(cWorker.value?.teamId) || {})
+watch(cWorkerId, (id) => {
+  if (id && isWorkerActive(plateState.workers.find((w) => w.id === id))) markWorkerLogin(id)
+})
 const cTabs = ['立杆任务', '装板任务', '坐标采集', '整改任务']
 const cTab = ref('立杆任务')
 
@@ -892,6 +907,9 @@ function go(path) {
   border: 1px dashed #cbd5e1; border-radius: 8px; padding: 14px 8px; text-align: center; font-size: 11.5px; color: #94a3b8; cursor: pointer;
   &.is-on { border-color: #10b981; background: #ecfdf5; color: #047857; }
 }
+
+.zg-mloginlbl { font-size: 10.5px; color: #94a3b8; margin-bottom: 5px; }
+.zg-mbanned { margin-top: 6px; font-size: 11px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 5px 8px; }
 
 @media (max-width: 1180px) {
   .zg-mobile__stage { grid-template-columns: 1fr; justify-items: center; }

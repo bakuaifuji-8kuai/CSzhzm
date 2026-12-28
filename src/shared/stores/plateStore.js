@@ -7,7 +7,7 @@
 import { reactive, watch } from 'vue'
 
 export const PLATE_STORAGE_KEY = 'zg_plate_store_v1'
-export const STORE_VERSION = 1
+export const STORE_VERSION = 2
 
 /** 可配置校验阈值 */
 export const DEFAULT_CONFIG = {
@@ -142,19 +142,20 @@ function buildSeed() {
     { id: 'S3', lineId: 'L2', code: 'LD-02-01', name: '芙蓉路南段', scene: '已有灯杆', startDesc: '五一大道口', endDesc: '侯家塘', lengthKm: 0.75, planPlateCount: 10, baseline: BASELINES.S3 }
   ]
   const teams = [
-    { id: 'TM1', name: '湘江电力施工队', leader: '张强', phone: '138****1001', credit: 96 },
-    { id: 'TM2', name: '麓山照明施工队', leader: '李伟', phone: '138****1002', credit: 92 },
-    { id: 'TM3', name: '星城安装施工队', leader: '王勇', phone: '138****1003', credit: 88 }
+    { id: 'TM1', name: '湘江电力施工队', leader: '张强', phone: '13800001001', credit: 96, qualification: '电力设施承装（修、试）五级', status: '启用', joinedAt: '2026-11-01' },
+    { id: 'TM2', name: '麓山照明施工队', leader: '李伟', phone: '13800001002', credit: 92, qualification: '城市及道路照明工程专业承包三级', status: '启用', joinedAt: '2026-11-01' },
+    { id: 'TM3', name: '星城安装施工队', leader: '王勇', phone: '13800001003', credit: 88, qualification: '施工劳务资质', status: '启用', joinedAt: '2026-11-05' }
   ]
+  // 外部施工人员账号：一人一号（手机号=登录账号），由照明公司统一开通/停用，设有效期与绑定设备
   const workers = [
-    { id: 'W1', teamId: 'TM1', name: '张强', phone: '138****1001', role: '队长' },
-    { id: 'W2', teamId: 'TM1', name: '刘洋', phone: '138****1011', role: '工人' },
-    { id: 'W3', teamId: 'TM1', name: '陈军', phone: '138****1012', role: '工人' },
-    { id: 'W4', teamId: 'TM2', name: '李伟', phone: '138****1002', role: '队长' },
-    { id: 'W5', teamId: 'TM2', name: '赵磊', phone: '138****1021', role: '工人' },
-    { id: 'W6', teamId: 'TM2', name: '周涛', phone: '138****1022', role: '工人' },
-    { id: 'W7', teamId: 'TM3', name: '王勇', phone: '138****1003', role: '队长' },
-    { id: 'W8', teamId: 'TM3', name: '孙浩', phone: '138****1031', role: '工人' }
+    { id: 'W1', teamId: 'TM1', name: '张强', phone: '13800001001', account: '13800001001', role: '队长', status: '启用', validFrom: '2026-11-01', validTo: '2027-03-31', lastLogin: '2026-12-28 08:12:00', device: 'HUAWEI P60' },
+    { id: 'W2', teamId: 'TM1', name: '刘洋', phone: '13800001011', account: '13800001011', role: '工人', status: '启用', validFrom: '2026-11-01', validTo: '2027-03-31', lastLogin: '2026-12-27 09:05:00', device: 'XIAOMI 14' },
+    { id: 'W3', teamId: 'TM1', name: '陈军', phone: '13800001012', account: '13800001012', role: '工人', status: '启用', validFrom: '2026-11-01', validTo: '2027-03-31', lastLogin: '2026-12-26 16:30:00', device: 'vivo X100' },
+    { id: 'W4', teamId: 'TM2', name: '李伟', phone: '13800001002', account: '13800001002', role: '队长', status: '启用', validFrom: '2026-11-01', validTo: '2027-03-31', lastLogin: '2026-12-28 08:20:00', device: 'HONOR Magic6' },
+    { id: 'W5', teamId: 'TM2', name: '赵磊', phone: '13800001021', account: '13800001021', role: '工人', status: '启用', validFrom: '2026-11-01', validTo: '2027-03-31', lastLogin: '2026-12-25 10:40:00', device: 'HUAWEI Mate60' },
+    { id: 'W6', teamId: 'TM2', name: '周涛', phone: '13800001022', account: '13800001022', role: '工人', status: '停用', validFrom: '2026-11-01', validTo: '2026-12-20', lastLogin: '2026-12-19 17:40:00', device: 'OPPO Find X7' },
+    { id: 'W7', teamId: 'TM3', name: '王勇', phone: '13800001003', account: '13800001003', role: '队长', status: '启用', validFrom: '2026-11-05', validTo: '2027-03-31', lastLogin: '2026-12-28 08:30:00', device: 'HUAWEI Pura70' },
+    { id: 'W8', teamId: 'TM3', name: '孙浩', phone: '13800001031', account: '13800001031', role: '工人', status: '启用', validFrom: '2026-11-05', validTo: '2027-03-31', lastLogin: '2026-12-27 14:10:00', device: 'XIAOMI 15' }
   ]
 
   const tasks = []
@@ -396,7 +397,7 @@ function buildSeed() {
     verifyRecords,
     rectifications,
     config: { ...DEFAULT_CONFIG },
-    seq: { task: 9, section: 4, line: 3, project: 2, plate: 0, pole: 0, rect: 1, verify: 1 },
+    seq: { task: 9, section: 4, line: 3, project: 2, plate: 0, pole: 0, rect: 1, verify: 1, team: 4, worker: 9 },
     plateSeqMap
   }
 }
@@ -546,6 +547,158 @@ export function addSection({ lineId, code, name, scene, startDesc, endDesc, leng
   }
   plateState.sections.push(sec)
   return sec
+}
+
+export function updateProject(id, patch) {
+  const p = getProject(id)
+  if (!p) return { ok: false, msg: '项目不存在' }
+  Object.assign(p, { name: patch.name ?? p.name, code: patch.code ?? p.code, owner: patch.owner ?? p.owner, contractor: patch.contractor ?? p.contractor, startDate: patch.startDate ?? p.startDate, endDate: patch.endDate ?? p.endDate })
+  return { ok: true, project: p }
+}
+
+export function removeProject(id) {
+  if (plateState.lines.some((l) => l.projectId === id)) return { ok: false, msg: '该项目下仍有线路，请先删除线路' }
+  const i = plateState.projects.findIndex((p) => p.id === id)
+  if (i < 0) return { ok: false, msg: '项目不存在' }
+  plateState.projects.splice(i, 1)
+  return { ok: true }
+}
+
+export function updateLine(id, patch) {
+  const l = getLine(id)
+  if (!l) return { ok: false, msg: '线路不存在' }
+  Object.assign(l, { name: patch.name ?? l.name, code: patch.code ?? l.code, startDesc: patch.startDesc ?? l.startDesc, endDesc: patch.endDesc ?? l.endDesc, projectId: patch.projectId ?? l.projectId })
+  return { ok: true, line: l }
+}
+
+export function removeLine(id) {
+  if (plateState.sections.some((s) => s.lineId === id)) return { ok: false, msg: '该线路下仍有路段，请先删除路段' }
+  const i = plateState.lines.findIndex((l) => l.id === id)
+  if (i < 0) return { ok: false, msg: '线路不存在' }
+  plateState.lines.splice(i, 1)
+  return { ok: true }
+}
+
+export function updateSection(id, patch) {
+  const s = getSection(id)
+  if (!s) return { ok: false, msg: '路段不存在' }
+  Object.assign(s, {
+    name: patch.name ?? s.name,
+    code: patch.code ?? s.code,
+    scene: patch.scene ?? s.scene,
+    startDesc: patch.startDesc ?? s.startDesc,
+    endDesc: patch.endDesc ?? s.endDesc,
+    lengthKm: patch.lengthKm !== undefined ? Number(patch.lengthKm) || s.lengthKm : s.lengthKm,
+    planPlateCount: patch.planPlateCount !== undefined ? Number(patch.planPlateCount) || s.planPlateCount : s.planPlateCount,
+    planPoleCount: patch.planPoleCount !== undefined ? Number(patch.planPoleCount) || s.planPoleCount : s.planPoleCount
+  })
+  return { ok: true, section: s }
+}
+
+export function removeSection(id) {
+  if (plateState.tasks.some((t) => t.sectionId === id)) return { ok: false, msg: '该路段已有分包任务，不能删除' }
+  if (plateState.plates.some((p) => p.sectionId === id)) return { ok: false, msg: '该路段已生成二维板，不能删除' }
+  const i = plateState.sections.findIndex((s) => s.id === id)
+  if (i < 0) return { ok: false, msg: '路段不存在' }
+  plateState.sections.splice(i, 1)
+  return { ok: true }
+}
+
+// ───────────────────────── 施工队与外部人员账号管理 ─────────────────────────
+/** 判断外部施工人员账号是否可作业：启用 且 在有效期内 */
+export function isWorkerActive(worker) {
+  if (!worker) return false
+  if (worker.status !== '启用') return false
+  const today = new Date().toISOString().slice(0, 10)
+  if (worker.validTo && worker.validTo < today) return false
+  if (worker.validFrom && worker.validFrom > today) return false
+  return true
+}
+
+/** 记录账号最近登录（施工端切换登录账号时调用） */
+export function markWorkerLogin(id) {
+  const w = getWorker(id)
+  if (w) w.lastLogin = nowStr()
+}
+
+export function addTeam({ name, leader, phone, credit, qualification }) {
+  if (!name || !name.trim()) return { ok: false, msg: '请输入施工队名称' }
+  const id = 'TM' + plateState.seq.team++
+  const team = { id, name: name.trim(), leader: leader || '', phone: phone || '', credit: Number(credit) || 80, qualification: qualification || '', status: '启用', joinedAt: new Date().toISOString().slice(0, 10) }
+  plateState.teams.push(team)
+  return { ok: true, team }
+}
+
+export function updateTeam(id, patch) {
+  const t = getTeam(id)
+  if (!t) return { ok: false, msg: '施工队不存在' }
+  Object.assign(t, { name: patch.name ?? t.name, leader: patch.leader ?? t.leader, phone: patch.phone ?? t.phone, credit: patch.credit !== undefined ? Number(patch.credit) || t.credit : t.credit, qualification: patch.qualification ?? t.qualification, status: patch.status ?? t.status })
+  return { ok: true, team: t }
+}
+
+export function removeTeam(id) {
+  if (plateState.tasks.some((t) => t.teamId === id)) return { ok: false, msg: '该施工队已有分包任务，不能删除（可停用）' }
+  if (plateState.workers.some((w) => w.teamId === id)) return { ok: false, msg: '该施工队下仍有工人账号，请先移除或调整' }
+  const i = plateState.teams.findIndex((t) => t.id === id)
+  if (i < 0) return { ok: false, msg: '施工队不存在' }
+  plateState.teams.splice(i, 1)
+  return { ok: true }
+}
+
+export function addWorker({ teamId, name, phone, account, role, validFrom, validTo }) {
+  if (!teamId) return { ok: false, msg: '请选择所属施工队' }
+  if (!name || !name.trim()) return { ok: false, msg: '请输入姓名' }
+  const acc = (account || phone || '').trim()
+  if (!acc) return { ok: false, msg: '请填写登录账号（手机号）' }
+  if (plateState.workers.some((w) => w.account === acc)) return { ok: false, msg: `登录账号 ${acc} 已存在（一人一号）` }
+  const id = 'W' + plateState.seq.worker++
+  const w = {
+    id,
+    teamId,
+    name: name.trim(),
+    phone: phone || acc,
+    account: acc,
+    role: role || '工人',
+    status: '启用',
+    validFrom: validFrom || new Date().toISOString().slice(0, 10),
+    validTo: validTo || '2027-03-31',
+    lastLogin: '',
+    device: ''
+  }
+  plateState.workers.push(w)
+  return { ok: true, worker: w }
+}
+
+export function updateWorker(id, patch) {
+  const w = getWorker(id)
+  if (!w) return { ok: false, msg: '工人账号不存在' }
+  if (patch.account && patch.account !== w.account && plateState.workers.some((x) => x.account === patch.account)) {
+    return { ok: false, msg: `登录账号 ${patch.account} 已存在（一人一号）` }
+  }
+  Object.assign(w, {
+    teamId: patch.teamId ?? w.teamId,
+    name: patch.name ?? w.name,
+    phone: patch.phone ?? w.phone,
+    account: patch.account ?? w.account,
+    role: patch.role ?? w.role,
+    validFrom: patch.validFrom ?? w.validFrom,
+    validTo: patch.validTo ?? w.validTo
+  })
+  return { ok: true, worker: w }
+}
+
+export function setWorkerStatus(id, status) {
+  const w = getWorker(id)
+  if (!w) return { ok: false, msg: '工人账号不存在' }
+  w.status = status === '停用' ? '停用' : '启用'
+  return { ok: true, worker: w }
+}
+
+export function removeWorker(id) {
+  const i = plateState.workers.findIndex((w) => w.id === id)
+  if (i < 0) return { ok: false, msg: '工人账号不存在' }
+  plateState.workers.splice(i, 1)
+  return { ok: true }
 }
 
 // ───────────────────────── 分包（派任务） ─────────────────────────
@@ -711,6 +864,7 @@ export function submitPoleInstall({ taskId, workerId, lng, lat, accuracy, photo 
   if (task.doneQty >= task.planQty) return { ok: false, msg: '该立杆任务计划数量已全部完成' }
   const sec = getSection(task.sectionId)
   const worker = getWorker(workerId)
+  if (!isWorkerActive(worker)) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
   const dev = pointToPolylineM(lng, lat, sec.baseline)
   if (dev > state().config.corridorBuffer) return { ok: false, msg: `定位点偏离规划道路 ${dev.toFixed(0)}m，超出允许范围（${state().config.corridorBuffer}m）` }
   // 同点防重：3m 内已有灯杆
@@ -752,6 +906,7 @@ export function submitPlateWeld({ taskId, plateNo, workerId, lng, lat, accuracy,
   if (task.doneQty >= task.planQty) return { ok: false, msg: '该装板任务计划数量已全部完成' }
   const sec = getSection(task.sectionId)
   const worker = getWorker(workerId)
+  if (!isWorkerActive(worker)) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
   const cfg = state().config
   const dev = pointToPolylineM(lng, lat, sec.baseline)
   if (dev > cfg.corridorBuffer) return { ok: false, msg: `定位点偏离路段 ${dev.toFixed(0)}m，超出允许范围（${cfg.corridorBuffer}m）` }
@@ -834,6 +989,7 @@ export function submitCoordCollect({ taskId, plateNo, workerId, lng, lat, accura
   if ((accuracy ?? 0) > cfg.accuracyLimit) return { ok: false, msg: `定位精度 ${accuracy}m 超过允许值 ${cfg.accuracyLimit}m，请重新定位` }
   const sec = getSection(task.sectionId)
   const worker = getWorker(workerId)
+  if (!isWorkerActive(worker)) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
   const pole = getPole(plate.poleId)
   const deviation = pointToPolylineM(lng, lat, sec.baseline)
   const qualified = deviation <= cfg.maxDeviation
@@ -983,6 +1139,7 @@ function refreshTaskStatusBySection() {
 
 /** 整改重报：工人重新定位/拍照上报（按整改单） */
 export function submitRectify({ rectificationId, workerId, lng, lat, accuracy, photo }) {
+  if (!isWorkerActive(getWorker(workerId))) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
   const rect = plateState.rectifications.find((r) => r.id === rectificationId)
   if (!rect) return { ok: false, msg: '整改单不存在' }
   if (rect.status !== '待整改') return { ok: false, msg: '该整改单已处理' }

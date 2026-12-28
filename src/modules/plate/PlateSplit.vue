@@ -1,7 +1,8 @@
 <!--
-  智光云枢 · 二维板实施与验收 · 实施项目分包
+  智光云枢 · 二维板实施与验收 · 实施项目分包（派发任务）
   业务域：plate
-  功能：项目 → 线路 → 路段 三级分解；按「路段 + 计划数量 / 二维板号段」把三类任务（立杆/装板/坐标采集）分包给施工队
+  功能：选择 项目 → 线路 → 路段，按「计划数量 / 二维板号段」把三类任务（立杆 / 装板 / 坐标采集）分包给施工队
+  说明：项目/线路/路段的新增维护在「实施范围管理」；施工队与工人账号在「施工队与账号」
 -->
 <template>
   <section class="zg-psplit">
@@ -10,13 +11,12 @@
         <div class="zg-psplit__sigil"><el-icon :size="22"><Connection /></el-icon></div>
         <div class="zg-psplit__copy">
           <h1 class="zg-psplit__title">二维板实施分包</h1>
-          <p class="zg-psplit__sub">项目 → 线路 → 路段 → 三类任务（立杆 / 装板 / 坐标采集）→ 施工队 → 工人 · 不依赖灯杆编号</p>
+          <p class="zg-psplit__sub">选择路段 → 派三类任务（立杆 / 装板 / 坐标采集）→ 施工队 → 工人 · 不依赖灯杆编号</p>
         </div>
       </div>
       <div class="zg-psplit__cta">
-        <el-button @click="openProjectDlg"><el-icon><Plus /></el-icon>新增项目</el-button>
-        <el-button @click="openLineDlg"><el-icon><Plus /></el-icon>新增线路</el-button>
-        <el-button type="primary" @click="openSectionDlg"><el-icon><Plus /></el-icon>新增路段</el-button>
+        <el-button @click="go('/ops/plate/scope')"><el-icon><Folder /></el-icon>维护实施范围</el-button>
+        <el-button @click="go('/ops/plate/teams')"><el-icon><UserFilled /></el-icon>施工队与账号</el-button>
       </div>
     </header>
 
@@ -33,7 +33,7 @@
       <!-- 左：项目-线路-路段 树 -->
       <aside class="zg-panel zg-psplit__tree">
         <div class="zg-panel__title">
-          <span>项目 / 线路 / 路段</span>
+          <span>选择路段</span>
           <el-tag size="small" effect="plain">{{ plateState.sections.length }} 个路段</el-tag>
         </div>
         <el-tree
@@ -60,6 +60,10 @@
             </div>
           </template>
         </el-tree>
+        <div class="zg-treehint">
+          项目 / 线路 / 路段的新增与编辑，请到
+          <el-button link type="primary" size="small" @click="go('/ops/plate/scope')">实施范围管理</el-button>
+        </div>
       </aside>
 
       <!-- 右：路段详情 + 三类任务 -->
@@ -105,6 +109,7 @@
                 </div>
               </template>
               <span v-else class="zg-teambar__empty">尚未分包，请点击右侧「派任务」</span>
+              <el-button link type="primary" size="small" style="margin-left: auto" @click="go('/ops/plate/teams')">管理施工队与账号 →</el-button>
             </div>
           </div>
 
@@ -153,80 +158,13 @@
             <div v-if="!tasks.length" class="zg-empty">该路段暂无分包任务，点击上方按钮派单</div>
           </div>
         </template>
-        <div v-else class="zg-panel zg-empty">请选择左侧「路段」查看分包任务</div>
+        <div v-else class="zg-panel zg-empty">
+          暂无路段，请先到
+          <el-button link type="primary" @click="go('/ops/plate/scope')">实施范围管理</el-button>
+          新增项目 / 线路 / 路段
+        </div>
       </div>
     </div>
-
-    <!-- 新增项目 -->
-    <el-dialog v-model="projectDlg.open" title="新增实施项目" width="520px" destroy-on-close>
-      <el-form :model="projectDlg.model" label-width="92px" label-position="left">
-        <el-form-item label="项目名称" required><el-input v-model="projectDlg.model.name" placeholder="请输入项目名称" /></el-form-item>
-        <el-form-item label="项目编号"><el-input v-model="projectDlg.model.code" placeholder="留空自动生成" /></el-form-item>
-        <el-form-item label="业主单位"><el-input v-model="projectDlg.model.owner" /></el-form-item>
-        <el-form-item label="总包单位"><el-input v-model="projectDlg.model.contractor" /></el-form-item>
-        <el-form-item label="起止日期">
-          <el-date-picker v-model="projectDlg.model.startDate" type="date" value-format="YYYY-MM-DD" placeholder="开工日期" style="width: 46%" />
-          <span style="margin: 0 6px">至</span>
-          <el-date-picker v-model="projectDlg.model.endDate" type="date" value-format="YYYY-MM-DD" placeholder="完工日期" style="width: 46%" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="projectDlg.open = false">取消</el-button>
-        <el-button type="primary" @click="submitProject">确定</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 新增线路 -->
-    <el-dialog v-model="lineDlg.open" title="新增照明线路" width="520px" destroy-on-close>
-      <el-form :model="lineDlg.model" label-width="92px" label-position="left">
-        <el-form-item label="所属项目" required>
-          <el-select v-model="lineDlg.model.projectId" style="width: 100%">
-            <el-option v-for="p in plateState.projects" :key="p.id" :label="p.name" :value="p.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="线路名称" required><el-input v-model="lineDlg.model.name" placeholder="如：五一大道照明线路" /></el-form-item>
-        <el-form-item label="线路编号"><el-input v-model="lineDlg.model.code" placeholder="留空自动生成" /></el-form-item>
-        <el-form-item label="起点"><el-input v-model="lineDlg.model.startDesc" /></el-form-item>
-        <el-form-item label="终点"><el-input v-model="lineDlg.model.endDesc" /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="lineDlg.open = false">取消</el-button>
-        <el-button type="primary" @click="submitLine">确定</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 新增路段 -->
-    <el-dialog v-model="sectionDlg.open" title="新增实施路段" width="560px" destroy-on-close>
-      <el-form :model="sectionDlg.model" label-width="108px" label-position="left">
-        <el-form-item label="所属线路" required>
-          <el-select v-model="sectionDlg.model.lineId" style="width: 100%">
-            <el-option v-for="l in plateState.lines" :key="l.id" :label="l.name" :value="l.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="路段名称" required><el-input v-model="sectionDlg.model.name" placeholder="如：五一大道东段" /></el-form-item>
-        <el-form-item label="实施场景" required>
-          <el-radio-group v-model="sectionDlg.model.scene">
-            <el-radio value="已有灯杆">已有灯杆</el-radio>
-            <el-radio value="新规划路">新规划路</el-radio>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item label="起终点描述">
-          <el-input v-model="sectionDlg.model.startDesc" placeholder="起点" style="width: 46%" />
-          <span style="margin: 0 6px">→</span>
-          <el-input v-model="sectionDlg.model.endDesc" placeholder="终点" style="width: 46%" />
-        </el-form-item>
-        <el-form-item label="长度(km)"><el-input-number v-model="sectionDlg.model.lengthKm" :min="0.1" :max="50" :step="0.1" :precision="2" /></el-form-item>
-        <el-form-item label="计划二维板数"><el-input-number v-model="sectionDlg.model.planPlateCount" :min="1" :max="999" /></el-form-item>
-        <el-form-item v-if="sectionDlg.model.scene === '新规划路'" label="计划立杆数"><el-input-number v-model="sectionDlg.model.planPoleCount" :min="1" :max="999" /></el-form-item>
-        <el-form-item label="说明">
-          <span class="zg-tip">路段不填写灯杆编号；系统将按「计划二维板数」生成二维板号段，作为分包与验收的最小单元。基准线路由系统按长度自动生成示意折线。</span>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="sectionDlg.open = false">取消</el-button>
-        <el-button type="primary" @click="submitSection">确定</el-button>
-      </template>
-    </el-dialog>
 
     <!-- 派任务 -->
     <el-dialog v-model="taskDlg.open" :title="`派${taskDlg.type}任务 · ${activeSection?.name || ''}`" width="540px" destroy-on-close>
@@ -237,8 +175,12 @@
         </el-form-item>
         <el-form-item label="施工队" required>
           <el-select v-model="taskDlg.model.teamId" style="width: 100%" placeholder="请选择施工队">
-            <el-option v-for="t in plateState.teams" :key="t.id" :label="`${t.name}（队长 ${t.leader}）`" :value="t.id" />
+            <el-option v-for="t in plateState.teams" :key="t.id" :label="`${t.name}（队长 ${t.leader}）`" :value="t.id" :disabled="t.status === '停用'" />
           </el-select>
+          <div class="zg-tip" style="width: 100%">
+            施工队与工人账号在「施工队与账号」维护；
+            <el-button link type="primary" size="small" @click="go('/ops/plate/teams')">去管理</el-button>
+          </div>
         </el-form-item>
         <template v-if="taskDlg.type === '立杆'">
           <el-form-item label="计划立杆数" required>
@@ -268,8 +210,9 @@
 
 <script setup>
 import { ref, reactive, computed } from 'vue'
+import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Connection, Folder, Flag, Plus } from '@element-plus/icons-vue'
+import { Connection, Folder, Flag, Plus, UserFilled } from '@element-plus/icons-vue'
 import {
   plateState,
   getTeam,
@@ -281,12 +224,13 @@ import {
   workersOfTeam,
   rangeText,
   taskStatusTag,
-  addProject,
-  addLine,
-  addSection,
   assignTask
 } from '@/shared/stores/plateStore.js'
 
+const router = useRouter()
+function go(path) {
+  router.push(path).catch(() => {})
+}
 const pad = (n) => String(n).padStart(4, '0')
 
 // ---------- 树 ----------
@@ -325,7 +269,7 @@ const kpis = computed(() => {
     { label: '实施项目', value: s.projects.length, sub: '照明公司立项', tone: 'primary' },
     { label: '照明线路', value: s.lines.length, sub: '项目下线路', tone: 'info' },
     { label: '实施路段', value: s.sections.length, sub: `新规划路 ${s.sections.filter((x) => x.scene === '新规划路').length} 段`, tone: 'info' },
-    { label: '施工队', value: s.teams.length, sub: `工人 ${s.workers.length} 名`, tone: 'success' },
+    { label: '施工队', value: s.teams.length, sub: `可作业账号 ${s.workers.length} 个`, tone: 'success' },
     { label: '分包任务', value: s.tasks.length, sub: `已通过 ${s.tasks.filter((t) => t.status === '已通过').length}`, tone: 'warning' },
     { label: '二维板', value: s.plates.length, sub: `验收通过 ${s.plates.filter((p) => p.status === '验收通过').length}`, tone: 'primary' }
   ]
@@ -357,46 +301,6 @@ function typeTag(type) {
   return 'success'
 }
 
-// ---------- 新增项目 / 线路 / 路段 ----------
-const projectDlg = reactive({ open: false, model: {} })
-function openProjectDlg() {
-  projectDlg.model = { name: '', code: '', owner: '长沙城发照明有限公司', contractor: '', startDate: '', endDate: '' }
-  projectDlg.open = true
-}
-function submitProject() {
-  if (!projectDlg.model.name.trim()) return ElMessage.warning('请输入项目名称')
-  const p = addProject({ ...projectDlg.model })
-  projectDlg.open = false
-  ElMessage.success(`已新增项目：${p.name}`)
-}
-
-const lineDlg = reactive({ open: false, model: {} })
-function openLineDlg() {
-  if (!plateState.projects.length) return ElMessage.warning('请先新增实施项目')
-  lineDlg.model = { projectId: plateState.projects[0].id, name: '', code: '', startDesc: '', endDesc: '' }
-  lineDlg.open = true
-}
-function submitLine() {
-  if (!lineDlg.model.name.trim()) return ElMessage.warning('请输入线路名称')
-  const l = addLine({ ...lineDlg.model })
-  lineDlg.open = false
-  ElMessage.success(`已新增线路：${l.name}`)
-}
-
-const sectionDlg = reactive({ open: false, model: {} })
-function openSectionDlg() {
-  if (!plateState.lines.length) return ElMessage.warning('请先新增照明线路')
-  sectionDlg.model = { lineId: plateState.lines[0].id, name: '', scene: '已有灯杆', startDesc: '', endDesc: '', lengthKm: 1, planPlateCount: 10, planPoleCount: 10 }
-  sectionDlg.open = true
-}
-function submitSection() {
-  if (!sectionDlg.model.name.trim()) return ElMessage.warning('请输入路段名称')
-  const s = addSection({ ...sectionDlg.model })
-  sectionDlg.open = false
-  activeSectionId.value = s.id
-  ElMessage.success(`已新增路段：${s.name}（请到「二维板管理」生成二维板二维码）`)
-}
-
 // ---------- 派任务 ----------
 const taskDlg = reactive({ open: false, type: '装板', model: {} })
 const maxPlateSeq = computed(() => {
@@ -412,9 +316,11 @@ function openTaskDlg(type) {
   if (!activeSectionId.value) return ElMessage.warning('请先选择路段')
   if (type === '立杆' && activeSection.value.scene !== '新规划路') return ElMessage.warning('仅「新规划路」场景需要派立杆任务')
   if (type !== '立杆' && maxPlateSeq.value === 0) return ElMessage.warning('该路段尚未生成二维板，请先到「二维板管理」生成二维码')
+  const activeTeams = plateState.teams.filter((t) => t.status !== '停用')
+  if (!activeTeams.length) return ElMessage.warning('暂无可用施工队，请先到「施工队与账号」新增施工队')
   taskDlg.type = type
   taskDlg.model = {
-    teamId: plateState.teams[0]?.id || '',
+    teamId: activeTeams[0].id,
     planQty: activeSection.value.planPoleCount || activeSection.value.planPlateCount || 10,
     fromSeq: 1,
     toSeq: Math.max(1, maxPlateSeq.value),
@@ -481,6 +387,7 @@ function removeTask(row) {
   &.is-project { font-weight: 600; color: #1e293b; }
   &.is-section { color: #475569; }
 }
+.zg-treehint { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e2e8f0; font-size: 12px; color: #94a3b8; line-height: 1.6; }
 
 .zg-secinfo {
   &__top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }

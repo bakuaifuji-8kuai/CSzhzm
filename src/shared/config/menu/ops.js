@@ -355,8 +355,10 @@ export default {
 
     // ───────────────────────── 二维板实施与验收组 ─────────────────────────
     group('二维板实施与验收组', [
+      legacyLeaf('实施范围管理', '/ops/plate/scope', 'plate/PlateScope.vue'),
       legacyLeaf('二维板实施分包', '/ops/plate/split', 'plate/PlateSplit.vue'),
       legacyLeaf('二维板管理', '/ops/plate/ledger', 'plate/PlateLedger.vue'),
+      legacyLeaf('施工队与账号', '/ops/plate/teams', 'plate/PlateTeams.vue'),
       legacyLeaf('二维板验收', '/ops/plate/accept', 'plate/PlateAccept.vue')
     ], 'Postcard'),
 
