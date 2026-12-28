@@ -129,9 +129,9 @@
       <div class="zg-rulecard__title"><el-icon><InfoFilled /></el-icon>外部施工人员账号管理规则</div>
       <div class="zg-rulecard__grid">
         <div class="zg-ruleitem"><b>① 一人一号</b><span>实名手机号即登录账号，全局唯一，不允许共用账号；队长可协助管理本队但同样一人一号。</span></div>
-        <div class="zg-ruleitem"><b>② 照明公司统一开通 / 停用</b><span>外部人员不能自行注册；进场由管理员开通，离场或违规可立即停用（停用后施工端无法登录/提交）。</span></div>
+        <div class="zg-ruleitem"><b>② 照明公司统一开通 / 停用</b><span>外部人员不能自行注册；进场由管理员开通，离场或违规可立即停用（停用后施工小程序端无法登录/提交）。</span></div>
         <div class="zg-ruleitem"><b>③ 临时有效期</b><span>账号设起止有效期，随项目/任务周期自动失效，过期不可作业，需续期。</span></div>
-        <div class="zg-ruleitem"><b>④ 权限最小化 + 数据隔离</b><span>施工端只能看到本队任务与号段、只能上报，不能看其它队伍数据、不能修改已提交记录；分包/验收仅照明公司后台账号可用。</span></div>
+        <div class="zg-ruleitem"><b>④ 权限最小化 + 数据隔离</b><span>施工小程序端只能看到本队任务与号段、只能上报，不能看其它队伍数据、不能修改已提交记录；分包/验收仅照明公司后台账号可用。</span></div>
         <div class="zg-ruleitem"><b>⑤ 绑定设备 + 操作留痕</b><span>一个账号绑定一台设备；每次上报记录账号/时间/坐标/照片，可追溯；异常可一键停用。</span></div>
         <div class="zg-ruleitem"><b>⑥ 演示说明</b><span>本系统为纯静态演示，账号与登录为前端模拟（localStorage）；生产环境由后端统一认证与权限控制。</span></div>
       </div>
@@ -176,7 +176,7 @@
           <el-date-picker v-model="workerDlg.model.validTo" type="date" value-format="YYYY-MM-DD" placeholder="失效日期" style="width: 46%" />
         </el-form-item>
         <el-form-item label="说明">
-          <span class="zg-tip">新账号默认「启用」，初始密码 123456（演示）；过期或停用后施工端无法登录/提交。</span>
+          <span class="zg-tip">新账号默认「启用」，初始密码 123456（演示）；过期或停用后施工小程序端无法登录/提交。</span>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -215,7 +215,7 @@ const kpis = computed(() => {
     { label: '施工队', value: s.teams.length, sub: `启用 ${s.teams.filter((t) => (t.status || '启用') === '启用').length} 支`, tone: 'primary' },
     { label: '工人账号', value: s.workers.length, sub: '一人一号（手机号）', tone: 'info' },
     { label: '可作业账号', value: active, sub: '启用且在有效期内', tone: 'success' },
-    { label: '停用 / 过期', value: s.workers.length - active, sub: '无法登录施工端', tone: 'danger' },
+    { label: '停用 / 过期', value: s.workers.length - active, sub: '无法登录施工小程序端', tone: 'danger' },
     { label: '已绑定设备', value: s.workers.filter((w) => w.device).length, sub: '一账号一设备', tone: 'warning' },
     { label: '分包任务', value: s.tasks.length, sub: '按施工队派单', tone: 'primary' }
   ]
@@ -317,7 +317,7 @@ function submitWorker() {
 function toggleWorker(row) {
   const next = row.status === '停用' ? '启用' : '停用'
   setWorkerStatus(row.id, next)
-  ElMessage.success(next === '停用' ? `账号 ${row.account} 已停用，施工端立即无法提交` : `账号 ${row.account} 已启用`)
+  ElMessage.success(next === '停用' ? `账号 ${row.account} 已停用，施工小程序端立即无法提交` : `账号 ${row.account} 已启用`)
 }
 function resetPwd(row) {
   ElMessage.success(`账号 ${row.account} 密码已重置为初始密码 123456（演示）`)

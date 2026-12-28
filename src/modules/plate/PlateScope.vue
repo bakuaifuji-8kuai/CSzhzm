@@ -179,16 +179,36 @@
             <el-radio value="新规划路">新规划路</el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="起终点描述">
-          <el-input v-model="sectionDlg.model.startDesc" placeholder="起点" style="width: 46%" />
-          <span style="margin: 0 6px">→</span>
-          <el-input v-model="sectionDlg.model.endDesc" placeholder="终点" style="width: 46%" />
+        <el-form-item label="地图选路" required>
+          <div class="zg-picker">
+            <div class="zg-picker__bar">
+              <el-select v-model="picker.roadId" style="width: 140px" @change="onRoadChange">
+                <el-option v-for="r in ROAD_PRESETS" :key="r.id" :label="r.name" :value="r.id" />
+              </el-select>
+              <el-button size="small" :type="picker.mode === 'start' ? 'primary' : ''" @click="picker.mode = 'start'">点选起点</el-button>
+              <el-button size="small" :type="picker.mode === 'end' ? 'primary' : ''" @click="picker.mode = 'end'">点选终点</el-button>
+              <span class="zg-picker__tip">在地图上点击设置{{ picker.mode === 'start' ? '起点' : '终点' }}（自动吸附道路）</span>
+            </div>
+            <svg :viewBox="`0 0 ${MAP_W} ${MAP_H}`" class="zg-picker__map" preserveAspectRatio="none" @click="onMapClick">
+              <rect x="0" y="0" :width="MAP_W" :height="MAP_H" rx="10" fill="#f1f5f9" />
+              <polyline :points="pickerMap.roadPts" fill="none" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
+              <polyline :points="pickerMap.selPts" fill="none" stroke="#6366f1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              <circle :cx="pickerMap.sx" :cy="pickerMap.sy" r="7" fill="#10b981" stroke="#fff" stroke-width="2" />
+              <text :x="pickerMap.sx" :y="pickerMap.sy - 12" text-anchor="middle" font-size="11" fill="#047857">起</text>
+              <circle :cx="pickerMap.ex" :cy="pickerMap.ey" r="7" fill="#ef4444" stroke="#fff" stroke-width="2" />
+              <text :x="pickerMap.ex" :y="pickerMap.ey - 12" text-anchor="middle" font-size="11" fill="#b91c1c">终</text>
+            </svg>
+            <div class="zg-picker__sum">
+              <span>起点：<b>{{ pickerRoad.name }} · {{ pickerStartName }}</b>（{{ pickerStartPt[0].toFixed(4) }}, {{ pickerStartPt[1].toFixed(4) }}）</span>
+              <span>终点：<b>{{ pickerRoad.name }} · {{ pickerEndName }}</b>（{{ pickerEndPt[0].toFixed(4) }}, {{ pickerEndPt[1].toFixed(4) }}）</span>
+              <span>长度：<b>{{ pickerLength }} km</b> · 基准折线 {{ pickerBaseline.length }} 点</span>
+            </div>
+          </div>
         </el-form-item>
-        <el-form-item label="长度(km)"><el-input-number v-model="sectionDlg.model.lengthKm" :min="0.1" :max="50" :step="0.1" :precision="2" /></el-form-item>
         <el-form-item label="计划二维板数"><el-input-number v-model="sectionDlg.model.planPlateCount" :min="1" :max="999" /></el-form-item>
         <el-form-item v-if="sectionDlg.model.scene === '新规划路'" label="计划立杆数"><el-input-number v-model="sectionDlg.model.planPoleCount" :min="1" :max="999" /></el-form-item>
         <el-form-item v-if="!sectionDlg.editId" label="说明">
-          <span class="zg-tip">路段不填写灯杆编号；系统将按「计划二维板数」生成二维板号段，作为分包与验收的最小单元。基准线路由系统按长度自动生成示意折线。</span>
+          <span class="zg-tip">在地图上选择道路并点选起终点即可确定路段范围与基准线路（「线下实际线路」），无需手工填写文本；系统按「计划二维板数」生成二维板号段作为分包与验收的最小单元。</span>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -220,7 +240,14 @@ import {
   updateSection,
   removeProject,
   removeLine,
-  removeSection
+  removeSection,
+  ROAD_PRESETS,
+  interpolatePolyline,
+  projectOnPolyline,
+  subPolyline,
+  polylineLengthKm,
+  landmarkAt,
+  pointToPolylineM
 } from '@/shared/stores/plateStore.js'
 
 // ---------- 树 ----------
@@ -334,6 +361,99 @@ function submitLine() {
   lineDlg.open = false
 }
 
+// ---------- 地图选路 / 标注（新增·编辑路段） ----------
+const MAP_W = 560
+const MAP_H = 230
+const picker = reactive({ roadId: ROAD_PRESETS[0].id, tStart: 0.35, tEnd: 0.65, mode: 'start' })
+const pickerRoad = computed(() => ROAD_PRESETS.find((r) => r.id === picker.roadId) || ROAD_PRESETS[0])
+const pickerBaseline = computed(() => subPolyline(pickerRoad.value.points, picker.tStart, picker.tEnd, 6))
+const pickerLength = computed(() => Number(polylineLengthKm(pickerBaseline.value).toFixed(2)))
+const pickerStartName = computed(() => landmarkAt(pickerRoad.value, picker.tStart))
+const pickerEndName = computed(() => landmarkAt(pickerRoad.value, picker.tEnd))
+const pickerStartPt = computed(() => interpolatePolyline(pickerRoad.value.points, picker.tStart))
+const pickerEndPt = computed(() => interpolatePolyline(pickerRoad.value.points, picker.tEnd))
+const pickerMap = computed(() => {
+  const road = pickerRoad.value
+  const pts = road.points
+  const lngs = pts.map((p) => p[0])
+  const lats = pts.map((p) => p[1])
+  const minLng = Math.min(...lngs)
+  const maxLng = Math.max(...lngs)
+  const minLat = Math.min(...lats)
+  const maxLat = Math.max(...lats)
+  const midLat = (minLat + maxLat) / 2
+  const kx = Math.cos((midLat * Math.PI) / 180)
+  const dx = Math.max(1e-6, (maxLng - minLng) * kx)
+  const dy = Math.max(1e-6, maxLat - minLat)
+  const PAD = 22
+  const scale = Math.min((MAP_W - PAD * 2) / dx, (MAP_H - PAD * 2) / dy)
+  const ox = (MAP_W - dx * scale) / 2
+  const oy = (MAP_H - dy * scale) / 2
+  const x = (lng) => ox + (lng - minLng) * kx * scale
+  const y = (lat) => MAP_H - oy - (lat - minLat) * scale
+  const s = pickerStartPt.value
+  const e = pickerEndPt.value
+  return {
+    x,
+    y,
+    minLng,
+    minLat,
+    kx,
+    scale,
+    ox,
+    oy,
+    roadPts: pts.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' '),
+    selPts: pickerBaseline.value.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' '),
+    sx: x(s[0]),
+    sy: y(s[1]),
+    ex: x(e[0]),
+    ey: y(e[1])
+  }
+})
+function onMapClick(e) {
+  const rect = e.currentTarget.getBoundingClientRect()
+  const px = ((e.clientX - rect.left) / rect.width) * MAP_W
+  const py = ((e.clientY - rect.top) / rect.height) * MAP_H
+  const m = pickerMap.value
+  const lng = m.minLng + (px - m.ox) / (m.kx * m.scale)
+  const lat = m.minLat + (MAP_H - m.oy - py) / m.scale
+  const { t } = projectOnPolyline(lng, lat, pickerRoad.value.points)
+  if (picker.mode === 'start') picker.tStart = Number(t.toFixed(3))
+  else picker.tEnd = Number(t.toFixed(3))
+}
+function onRoadChange() {
+  picker.tStart = 0.3
+  picker.tEnd = 0.7
+}
+function initPickerForSection(sec) {
+  let road = ROAD_PRESETS.find((r) => r.name === sec.road)
+  if (!road && sec.baseline && sec.baseline.length) {
+    let best = ROAD_PRESETS[0]
+    let bestD = Infinity
+    ROAD_PRESETS.forEach((r) => {
+      const d = pointToPolylineM(sec.baseline[0][0], sec.baseline[0][1], r.points)
+      if (d < bestD) {
+        bestD = d
+        best = r
+      }
+    })
+    road = best
+  }
+  if (!road) road = ROAD_PRESETS[0]
+  picker.roadId = road.id
+  const b = sec.baseline && sec.baseline.length ? sec.baseline : null
+  if (b) {
+    const a = projectOnPolyline(b[0][0], b[0][1], road.points).t
+    const z = projectOnPolyline(b[b.length - 1][0], b[b.length - 1][1], road.points).t
+    picker.tStart = Number(Math.min(a, z).toFixed(3))
+    picker.tEnd = Number(Math.max(a, z).toFixed(3))
+  } else {
+    picker.tStart = 0.3
+    picker.tEnd = 0.7
+  }
+  picker.mode = 'start'
+}
+
 // ---------- 新增 / 编辑路段 ----------
 const sectionDlg = reactive({ open: false, editId: '', model: {} })
 function openSectionDlg(editId) {
@@ -341,20 +461,33 @@ function openSectionDlg(editId) {
   if (editId) {
     const s = getSection(editId)
     sectionDlg.editId = editId
-    sectionDlg.model = { lineId: s.lineId, name: s.name, scene: s.scene, startDesc: s.startDesc, endDesc: s.endDesc, lengthKm: s.lengthKm, planPlateCount: s.planPlateCount, planPoleCount: s.planPoleCount || s.planPlateCount || 1 }
+    sectionDlg.model = { lineId: s.lineId, name: s.name, scene: s.scene, planPlateCount: s.planPlateCount, planPoleCount: s.planPoleCount || s.planPlateCount || 1 }
+    initPickerForSection(s)
   } else {
     sectionDlg.editId = ''
-    sectionDlg.model = { lineId: plateState.lines[0].id, name: '', scene: '已有灯杆', startDesc: '', endDesc: '', lengthKm: 1, planPlateCount: 10, planPoleCount: 10 }
+    sectionDlg.model = { lineId: plateState.lines[0].id, name: '', scene: '已有灯杆', planPlateCount: 10, planPoleCount: 10 }
+    picker.roadId = ROAD_PRESETS[0].id
+    picker.tStart = 0.35
+    picker.tEnd = 0.65
+    picker.mode = 'start'
   }
   sectionDlg.open = true
 }
 function submitSection() {
   if (!sectionDlg.model.name.trim()) return ElMessage.warning('请输入路段名称')
+  const payload = {
+    ...sectionDlg.model,
+    road: pickerRoad.value.name,
+    startDesc: pickerStartName.value || pickerRoad.value.name,
+    endDesc: pickerEndName.value || pickerRoad.value.name,
+    lengthKm: pickerLength.value,
+    baseline: pickerBaseline.value.map((p) => [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))])
+  }
   if (sectionDlg.editId) {
-    updateSection(sectionDlg.editId, { ...sectionDlg.model })
+    updateSection(sectionDlg.editId, payload)
     ElMessage.success('路段已更新')
   } else {
-    const s = addSection({ ...sectionDlg.model })
+    const s = addSection(payload)
     activeNode.value = { type: 'section', id: s.id }
     ElMessage.success(`已新增路段：${s.name}（请到「二维板管理」生成二维板二维码）`)
   }
@@ -441,6 +574,16 @@ function removeActive() {
   &__title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 8px; }
   ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
   li { font-size: 12px; color: #64748b; line-height: 1.6; }
+}
+.zg-picker {
+  width: 100%;
+  &__bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  &__tip { font-size: 11px; color: #94a3b8; }
+  &__map { width: 100%; height: 220px; display: block; border-radius: 10px; cursor: crosshair; border: 1px solid #e2e8f0; }
+  &__sum {
+    margin-top: 8px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #64748b;
+    b { color: #1e293b; font-weight: 600; }
+  }
 }
 .zg-empty { text-align: center; color: #94a3b8; font-size: 13px; padding: 26px 0; }
 .zg-tip { font-size: 12px; color: #94a3b8; line-height: 1.5; }

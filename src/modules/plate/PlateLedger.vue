@@ -137,7 +137,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="说明">
-          <span class="zg-tip">仅「已制板」状态的二维板可发放；发放后工人方可在施工端扫码装板。</span>
+          <span class="zg-tip">仅「已制板」状态的二维板可发放；发放后工人方可在施工小程序端扫码装板。</span>
         </el-form-item>
       </el-form>
       <template #footer>

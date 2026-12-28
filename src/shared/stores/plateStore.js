@@ -7,7 +7,7 @@
 import { reactive, watch } from 'vue'
 
 export const PLATE_STORAGE_KEY = 'zg_plate_store_v1'
-export const STORE_VERSION = 2
+export const STORE_VERSION = 3
 
 /** 可配置校验阈值 */
 export const DEFAULT_CONFIG = {
@@ -82,6 +82,112 @@ export function interpolatePolyline(line, t) {
   }
   return line[line.length - 1]
 }
+
+/** 折线总长（公里） */
+export function polylineLengthKm(line) {
+  if (!line || line.length < 2) return 0
+  let total = 0
+  for (let i = 0; i < line.length - 1; i++) total += haversineM(line[i][0], line[i][1], line[i + 1][0], line[i + 1][1])
+  return total / 1000
+}
+
+/** 把点投影到折线：返回 { t: 0~1 累计长度比例, dist: 米 } */
+export function projectOnPolyline(lng, lat, line) {
+  if (!line || !line.length) return { t: 0, dist: Infinity }
+  if (line.length === 1) return { t: 0, dist: haversineM(lng, lat, line[0][0], line[0][1]) }
+  const lng0 = line[0][0]
+  const lat0 = line[0][1]
+  const p = projectM(lng, lat, lng0, lat0)
+  const segLen = []
+  let total = 0
+  for (let i = 0; i < line.length - 1; i++) {
+    const d = haversineM(line[i][0], line[i][1], line[i + 1][0], line[i + 1][1])
+    segLen.push(d)
+    total += d
+  }
+  let best = Infinity
+  let bestPos = 0
+  let acc = 0
+  for (let i = 0; i < line.length - 1; i++) {
+    const a = projectM(line[i][0], line[i][1], lng0, lat0)
+    const b = projectM(line[i + 1][0], line[i + 1][1], lng0, lat0)
+    const vx = b.x - a.x
+    const vy = b.y - a.y
+    const wx = p.x - a.x
+    const wy = p.y - a.y
+    const len2 = vx * vx + vy * vy
+    let k = len2 ? (wx * vx + wy * vy) / len2 : 0
+    k = Math.max(0, Math.min(1, k))
+    const dist = Math.hypot(p.x - (a.x + vx * k), p.y - (a.y + vy * k))
+    if (dist < best) {
+      best = dist
+      bestPos = acc + segLen[i] * k
+    }
+    acc += segLen[i]
+  }
+  return { t: total ? bestPos / total : 0, dist: best }
+}
+
+/** 取折线 [t1,t2] 子段（按比例，返回点数组） */
+export function subPolyline(line, t1, t2, n = 6) {
+  const a = Math.max(0, Math.min(1, Math.min(t1, t2)))
+  const b = Math.max(0, Math.min(1, Math.max(t1, t2)))
+  const out = []
+  const steps = Math.max(1, n)
+  for (let i = 0; i <= steps; i++) {
+    out.push(interpolatePolyline(line, a + ((b - a) * i) / steps))
+  }
+  return out
+}
+
+/** 取某道路在比例 t 附近最近的地标名 */
+export function landmarkAt(road, t) {
+  if (!road || !road.landmarks || !road.landmarks.length) return ''
+  let best = road.landmarks[0]
+  let bestD = Infinity
+  road.landmarks.forEach((m) => {
+    const d = Math.abs(m.t - t)
+    if (d < bestD) {
+      bestD = d
+      best = m
+    }
+  })
+  return best.name
+}
+
+/** 预设道路（地图选路/标注用）：长沙示意道路折线 + 地标 */
+export const ROAD_PRESETS = [
+  {
+    id: 'R1',
+    name: '五一大道',
+    points: [[112.9588, 28.1948], [112.963, 28.1952], [112.9672, 28.1958], [112.9715, 28.196], [112.976, 28.1955], [112.9805, 28.1962], [112.9852, 28.196], [112.99, 28.1953], [112.9948, 28.1948]],
+    landmarks: [{ name: '湘江一桥', t: 0 }, { name: '五一广场', t: 0.45 }, { name: '芙蓉路口', t: 0.68 }, { name: '长沙火车站', t: 1 }]
+  },
+  {
+    id: 'R2',
+    name: '芙蓉路',
+    points: [[112.986, 28.19], [112.9864, 28.1855], [112.9862, 28.181], [112.9866, 28.1762], [112.9865, 28.1728], [112.9868, 28.168]],
+    landmarks: [{ name: '五一大道口', t: 0 }, { name: '侯家塘', t: 0.62 }, { name: '南二环', t: 1 }]
+  },
+  {
+    id: 'R3',
+    name: '湘江中路',
+    points: [[112.961, 28.201], [112.962, 28.1975], [112.9632, 28.1935], [112.964, 28.189], [112.9646, 28.1845]],
+    landmarks: [{ name: '湘雅路口', t: 0 }, { name: '太平街口', t: 0.5 }, { name: '橘子洲大桥', t: 1 }]
+  },
+  {
+    id: 'R4',
+    name: '麓山南路',
+    points: [[112.947, 28.19], [112.9452, 28.1865], [112.9435, 28.183], [112.9418, 28.1795], [112.94, 28.176]],
+    landmarks: [{ name: '湖南大学', t: 0 }, { name: '岳麓书院', t: 0.5 }, { name: '中南大学', t: 1 }]
+  },
+  {
+    id: 'R5',
+    name: '岳麓大道',
+    points: [[112.938, 28.201], [112.943, 28.2005], [112.948, 28.2], [112.953, 28.1998], [112.958, 28.1995]],
+    landmarks: [{ name: '市政府', t: 0 }, { name: '银盆岭', t: 0.55 }, { name: '湘江一桥', t: 1 }]
+  }
+]
 
 // ───────────────────────── 通用小工具 ─────────────────────────
 function pad(n, len = 4) {
@@ -230,6 +336,7 @@ function buildSeed() {
       lng: null,
       lat: null,
       accuracy: null,
+      photos: [],
       history: [{ at: '2026-12-01 10:00:00', action: '生成二维码', note: `按路段 ${sec.name} 生成` }],
       ...extra
     }
@@ -237,7 +344,7 @@ function buildSeed() {
     plateSeqMap[sec.id] = Math.max(plateSeqMap[sec.id] || 0, seq)
     return p
   }
-  const makePole = (sec, seq, { source, installVerify, status, lng, lat, accuracy, createdBy, taskId, plate }) => {
+  const makePole = (sec, seq, { source, installVerify, status, lng, lat, accuracy, createdBy, taskId, plate, photos }) => {
     const poleNo = poleNoOf(sec, seq)
     const pole = {
       id: 'PO-' + poleNo,
@@ -251,7 +358,7 @@ function buildSeed() {
       status,
       source,
       installVerify,
-      photos: [],
+      photos: photos || [],
       createdBy,
       createdAt: '2026-12-18 10:00:00',
       taskId: taskId || ''
@@ -277,7 +384,7 @@ function buildSeed() {
       workerId,
       workerName: workerName(workerId),
       teamId,
-      photos: [],
+      photos: [`采集现场-${plate.plateNo}.jpg`],
       submittedAt: '2026-12-20 15:30:00',
       status
     }
@@ -293,13 +400,14 @@ function buildSeed() {
       if (seq <= 8) {
         // 已装板 + 已采集（装板 1~5 已验收通过，6~8 待验收；坐标采集 1~8 待验收）
         const plate = makePlate(sec, seq, '已采集', seq <= 5 ? '通过' : '待验收')
+        plate.photos = [`装板现场-${plate.plateNo}.jpg`]
         const rec = makeCoordRecord(sec, plate, { id: 'PO-' + poleNoOf(sec, seq), poleNo: poleNoOf(sec, seq) }, seq, count, {
           taskId: 'TK2',
           workerId: 'W4',
           teamId: 'TM2',
           accuracy: 8 + Math.floor(rnd() * 6)
         })
-        const pole = makePole(sec, seq, { source: '已有灯杆', installVerify: '不适用', status: '已采集', lng: rec.lng, lat: rec.lat, accuracy: rec.accuracy, createdBy: '张强', plate })
+        const pole = makePole(sec, seq, { source: '已有灯杆', installVerify: '不适用', status: '已采集', lng: rec.lng, lat: rec.lat, accuracy: rec.accuracy, createdBy: '张强', plate, photos: [`装板现场-${plate.plateNo}.jpg`] })
         plate.poleId = pole.id
         plate.poleNo = pole.poleNo
         plate.lng = rec.lng
@@ -311,8 +419,9 @@ function buildSeed() {
       } else if (seq <= 10) {
         // 已装板，待采集（装板任务 3 完成 2 块）
         const plate = makePlate(sec, seq, '已装板', '待验收')
+        plate.photos = [`装板现场-${plate.plateNo}.jpg`]
         const [lng, lat] = pointOn(sec, seq, count)
-        const pole = makePole(sec, seq, { source: '已有灯杆', installVerify: '不适用', status: '已装板', lng, lat, accuracy: 12, createdBy: '李伟', plate })
+        const pole = makePole(sec, seq, { source: '已有灯杆', installVerify: '不适用', status: '已装板', lng, lat, accuracy: 12, createdBy: '李伟', plate, photos: [`装板现场-${plate.plateNo}.jpg`] })
         plate.poleId = pole.id
         plate.poleNo = pole.poleNo
         plate.lng = lng
@@ -335,6 +444,7 @@ function buildSeed() {
     for (let seq = 1; seq <= count; seq++) {
       if (seq <= 8) {
         const plate = makePlate(sec, seq, '已采集', '待验收')
+        plate.photos = [`装板现场-${plate.plateNo}.jpg`]
         // 立杆任务 5：1~5 已验收通过，6~8 待验收
         const [plng, plat] = pointOn(sec, seq, count)
         const pole = makePole(sec, seq, {
@@ -346,7 +456,8 @@ function buildSeed() {
           accuracy: 11,
           createdBy: '张强',
           taskId: 'TK5',
-          plate
+          plate,
+          photos: [`立杆现场-${poleNoOf(sec, seq)}.jpg`]
         })
         plate.poleId = pole.id
         plate.poleNo = pole.poleNo
@@ -530,7 +641,7 @@ export function addLine({ projectId, code, name, startDesc, endDesc }) {
   return line
 }
 
-export function addSection({ lineId, code, name, scene, startDesc, endDesc, lengthKm, planPlateCount, planPoleCount }) {
+export function addSection({ lineId, code, name, scene, startDesc, endDesc, lengthKm, planPlateCount, planPoleCount, road, baseline }) {
   const id = 'S' + plateState.seq.section++
   const sec = {
     id,
@@ -538,12 +649,13 @@ export function addSection({ lineId, code, name, scene, startDesc, endDesc, leng
     code: code || `LD-${pad(plateState.seq.section - 1, 2)}`,
     name,
     scene: scene || '已有灯杆',
+    road: road || '',
     startDesc: startDesc || '',
     endDesc: endDesc || '',
     lengthKm: Number(lengthKm) || 1,
     planPlateCount: Number(planPlateCount) || 0,
     planPoleCount: scene === '新规划路' ? Number(planPoleCount) || Number(planPlateCount) || 0 : undefined,
-    baseline: autoBaseline(lengthKm)
+    baseline: Array.isArray(baseline) && baseline.length >= 2 ? baseline : autoBaseline(lengthKm)
   }
   plateState.sections.push(sec)
   return sec
@@ -586,11 +698,13 @@ export function updateSection(id, patch) {
     name: patch.name ?? s.name,
     code: patch.code ?? s.code,
     scene: patch.scene ?? s.scene,
+    road: patch.road ?? s.road,
     startDesc: patch.startDesc ?? s.startDesc,
     endDesc: patch.endDesc ?? s.endDesc,
     lengthKm: patch.lengthKm !== undefined ? Number(patch.lengthKm) || s.lengthKm : s.lengthKm,
     planPlateCount: patch.planPlateCount !== undefined ? Number(patch.planPlateCount) || s.planPlateCount : s.planPlateCount,
-    planPoleCount: patch.planPoleCount !== undefined ? Number(patch.planPoleCount) || s.planPoleCount : s.planPoleCount
+    planPoleCount: patch.planPoleCount !== undefined ? Number(patch.planPoleCount) || s.planPoleCount : s.planPoleCount,
+    baseline: Array.isArray(patch.baseline) && patch.baseline.length >= 2 ? patch.baseline : s.baseline
   })
   return { ok: true, section: s }
 }
@@ -968,6 +1082,7 @@ export function submitPlateWeld({ taskId, plateNo, workerId, lng, lat, accuracy,
   plate.poleNo = pole.poleNo
   plate.installedBy = worker ? worker.name : ''
   plate.installedAt = nowStr()
+  plate.photos = photo ? [photo] : plate.photos || []
   plate.issuedTo = task.teamId
   plate.history.push({ at: nowStr(), action: '装板绑定', note: `工人 ${worker ? worker.name : '-'} 绑定灯杆 ${pole.poleNo}` })
   task.doneQty += 1

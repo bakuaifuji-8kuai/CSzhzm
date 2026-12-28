@@ -428,9 +428,9 @@ export default {
       })
     ], 'ReadingLamp'),
 
-    // ───────────────────────── 手机移动端 ─────────────────────────
-    group('手机移动端', [
-      customLeaf('手机移动端（H5 模拟）', '/public/mobile', 'MobileH5'),
+    // ───────────────────────── 小程序端 ─────────────────────────
+    group('小程序端', [
+      customLeaf('小程序端（H5 模拟）', '/public/mobile', 'MobileH5'),
       legacyLeaf('运维助手首页', '/public/mobile/ops-home', 'mobile/Home.vue'),
       leaf('移动端消息与推送', '/public/mobile/notify', {
         title: '移动端消息与推送',

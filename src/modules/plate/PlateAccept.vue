@@ -14,7 +14,7 @@
         </div>
       </div>
       <div class="zg-paccept__cta">
-        <el-button @click="goMobile"><el-icon><Iphone /></el-icon>施工端 H5 模拟</el-button>
+        <el-button @click="goMobile"><el-icon><Iphone /></el-icon>施工小程序端（H5 模拟）</el-button>
       </div>
     </header>
 
@@ -67,15 +67,22 @@
             <template #default="{ row }">{{ row.accuracy }}m</template>
           </el-table-column>
           <el-table-column label="安装人" width="90" prop="createdBy" />
+          <el-table-column label="现场材料" width="126">
+            <template #default="{ row }">
+              <div class="zg-evcell" @click="openEvidence('install', row)">
+                <el-icon><Picture /></el-icon>
+                <span>{{ (row.photos || []).length ? `现场照片 ${row.photos.length} 张` : '无材料' }}</span>
+              </div>
+            </template>
+          </el-table-column>
           <el-table-column label="验收状态" width="96">
             <template #default="{ row }">
               <el-tag size="small" :type="verifyTag(row.installVerify)">{{ row.installVerify }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="130">
+          <el-table-column label="操作" width="110">
             <template #default="{ row }">
-              <el-button v-if="row.installVerify === '待验收'" link type="success" size="small" @click="verifyOne('install', row)">通过</el-button>
-              <el-button v-if="row.installVerify === '待验收'" link type="danger" size="small" @click="openReject('install', [row])">驳回</el-button>
+              <el-button link type="primary" size="small" @click="openEvidence('install', row)">查看材料</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -112,15 +119,22 @@
           </el-table-column>
           <el-table-column label="装板人" width="90" prop="installedBy" />
           <el-table-column label="装板时间" width="160" prop="installedAt" />
+          <el-table-column label="现场材料" width="126">
+            <template #default="{ row }">
+              <div class="zg-evcell" @click="openEvidence('weld', row)">
+                <el-icon><Picture /></el-icon>
+                <span>{{ weldPhotos(row).length ? `现场照片 ${weldPhotos(row).length} 张` : '无材料' }}</span>
+              </div>
+            </template>
+          </el-table-column>
           <el-table-column label="装板验收" width="96">
             <template #default="{ row }">
               <el-tag size="small" :type="verifyTag(row.weldVerify)">{{ row.weldVerify }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="130">
+          <el-table-column label="操作" width="110">
             <template #default="{ row }">
-              <el-button v-if="row.weldVerify === '待验收'" link type="success" size="small" @click="verifyOne('weld', row)">通过</el-button>
-              <el-button v-if="row.weldVerify === '待验收'" link type="danger" size="small" @click="openReject('weld', [row])">驳回</el-button>
+              <el-button link type="primary" size="small" @click="openEvidence('weld', row)">查看材料</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -214,20 +228,27 @@
               </template>
             </el-table-column>
             <el-table-column label="采集人" width="90" prop="workerName" />
+            <el-table-column label="现场材料" width="126">
+              <template #default="{ row }">
+                <div class="zg-evcell" @click="openEvidence('collect', row)">
+                  <el-icon><Picture /></el-icon>
+                  <span>{{ (row.photos || []).length ? `现场照片 ${row.photos.length} 张` : '无材料' }}</span>
+                </div>
+              </template>
+            </el-table-column>
             <el-table-column label="验收状态" width="96">
               <template #default="{ row }">
                 <el-tag size="small" :type="verifyTag(row.status)">{{ row.status }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="130">
+            <el-table-column label="操作" width="110">
               <template #default="{ row }">
-                <el-button v-if="row.status === '待验收'" link type="success" size="small" @click="verifyOne('collect', row)">通过</el-button>
-                <el-button v-if="row.status === '待验收'" link type="danger" size="small" @click="openReject('collect', [row])">驳回</el-button>
+                <el-button link type="primary" size="small" @click="openEvidence('collect', row)">查看材料</el-button>
               </template>
             </el-table-column>
           </el-table>
         </template>
-        <div v-else class="zg-empty">该路段暂无坐标采集记录，请先在施工端完成「坐标采集任务」</div>
+        <div v-else class="zg-empty">该路段暂无坐标采集记录，请先在施工小程序端完成「坐标采集任务」</div>
       </div>
     </div>
 
@@ -235,7 +256,7 @@
     <div class="zg-panel zg-rectpanel">
       <div class="zg-panel__title">
         <span>整改单（{{ plateState.rectifications.length }}）</span>
-        <span class="zg-panel__hint">驳回后自动生成整改单 → 施工端「整改任务」重报 → 待复验 → 复验通过自动销项</span>
+        <span class="zg-panel__hint">驳回后自动生成整改单 → 施工小程序端「整改任务」重报 → 待复验 → 复验通过自动销项</span>
       </div>
       <el-table :data="plateState.rectifications" stripe size="small" class="zg-table">
         <el-table-column label="整改单号" width="90">
@@ -266,6 +287,39 @@
       <div v-if="!plateState.rectifications.length" class="zg-empty">暂无整改单</div>
     </div>
 
+    <!-- 验收材料（现场照片 + 证据信息） -->
+    <el-dialog v-model="evDlg.open" :title="`验收材料 · ${evDlg.typeLabel} · ${evDlg.no}`" width="760px" destroy-on-close>
+      <div v-if="evDlg.row" class="zg-evidence">
+        <div class="zg-evidence__photo">
+          <div class="zg-evphoto">
+            <el-icon :size="42"><Camera /></el-icon>
+            <div class="zg-evphoto__name">{{ evDlg.photos[0] || '未上传现场照片' }}</div>
+            <div class="zg-evphoto__wm">
+              <div>{{ evDlg.time }}</div>
+              <div>{{ evDlg.lnglat }}</div>
+              <div>{{ evDlg.no }}</div>
+            </div>
+          </div>
+          <div class="zg-evidence__thumbs">
+            <div v-for="(p, i) in evDlg.photos" :key="i" class="zg-evthumb" :class="{ 'is-on': i === 0 }">{{ p }}</div>
+          </div>
+          <div class="zg-evidence__hint">演示环境以占位图模拟现场照片；生产环境为工人小程序端实时拍摄、带水印（时间 / 经纬度 / 板号）的原图。</div>
+        </div>
+        <div class="zg-evidence__info">
+          <div v-for="it in evDlg.items" :key="it.label" class="zg-evirow">
+            <span>{{ it.label }}</span><b :class="it.tone || ''">{{ it.value }}</b>
+          </div>
+        </div>
+      </div>
+      <template #footer>
+        <el-button @click="evDlg.open = false">关闭</el-button>
+        <template v-if="evDlg.canVerify">
+          <el-button type="danger" @click="rejectFromEvidence">驳回</el-button>
+          <el-button type="success" @click="passFromEvidence">通过验收</el-button>
+        </template>
+      </template>
+    </el-dialog>
+
     <!-- 驳回弹窗 -->
     <el-dialog v-model="rejectDlg.open" title="驳回验收" width="480px" destroy-on-close>
       <el-form :model="rejectDlg.model" label-width="88px" label-position="left">
@@ -281,7 +335,7 @@
           <el-input v-model="rejectDlg.model.remark" type="textarea" :rows="2" placeholder="请输入" />
         </el-form-item>
         <el-form-item label="说明">
-          <span class="zg-tip">驳回后将生成整改单，施工队可在施工端「整改任务」中查看原因并重新上报，重报后进入「待复验」。</span>
+          <span class="zg-tip">驳回后将生成整改单，施工队可在施工小程序端「整改任务」中查看原因并重新上报，重报后进入「待复验」。</span>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -296,12 +350,13 @@
 import { ref, reactive, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { CircleCheck, Iphone, Aim, WarningFilled } from '@element-plus/icons-vue'
+import { CircleCheck, Iphone, Aim, WarningFilled, Picture, Camera } from '@element-plus/icons-vue'
 import {
   plateState,
   getSection,
   getTeam,
   getTask,
+  getPole,
   buildRouteCompare,
   verifyInstall,
   verifyWeld,
@@ -328,7 +383,7 @@ const kpis = computed(() => {
   return [
     { label: '待验收', value: installPend + weldPend + collectPend, sub: `立杆 ${installPend} · 装板 ${weldPend} · 采集 ${collectPend}`, tone: 'warning' },
     { label: '已验收通过', value: passed, sub: `通过率 ${total ? Math.round((passed / total) * 100) : 100}%`, tone: 'success' },
-    { label: '待整改', value: rectPending, sub: '施工端整改重报', tone: 'danger' },
+    { label: '待整改', value: rectPending, sub: '施工小程序端整改重报', tone: 'danger' },
     { label: '待复验', value: rectRecheck, sub: '整改完成待复验', tone: 'info' },
     { label: '整改单总数', value: s.rectifications.length, sub: `已销项 ${s.rectifications.filter((r) => r.status === '已通过').length}`, tone: 'primary' }
   ]
@@ -407,6 +462,92 @@ const svg = computed(() => {
   return { W, H, baselinePts, routePts, dots }
 })
 
+// ---------- 验收材料（现场照片 + 证据信息，先看材料再验收） ----------
+const evDlg = reactive({ open: false, type: '', row: null, typeLabel: '', no: '', photos: [], time: '', lnglat: '', items: [], canVerify: false })
+
+function weldPhotos(row) {
+  if (row.photos && row.photos.length) return row.photos
+  const pole = getPole(row.poleId)
+  return (pole && pole.photos) || []
+}
+
+function openEvidence(type, row) {
+  if (!row) return
+  let photos = []
+  let time = ''
+  let lnglat = ''
+  let items = []
+  let no = ''
+  let typeLabel = ''
+  let canVerify = false
+  if (type === 'install') {
+    typeLabel = '立杆'
+    no = row.poleNo
+    photos = row.photos || []
+    time = row.createdAt
+    lnglat = `经度 ${row.lng.toFixed(6)} · 纬度 ${row.lat.toFixed(6)} · 精度 ${row.accuracy}m`
+    items = [
+      { label: '灯杆（系统杆号）', value: row.poleNo },
+      { label: '所属路段', value: getSection(row.sectionId)?.name || '-' },
+      { label: '施工队', value: getTeam(getTask(row.taskId)?.teamId)?.name || '-' },
+      { label: '安装人', value: row.createdBy || '-' },
+      { label: '安装时间', value: row.createdAt || '-' },
+      { label: '安装坐标', value: `${row.lng.toFixed(6)}, ${row.lat.toFixed(6)}` },
+      { label: '定位精度', value: `${row.accuracy}m` },
+      { label: '关联任务', value: getTask(row.taskId)?.taskNo || '-' },
+      { label: '验收状态', value: row.installVerify, tone: row.installVerify === '通过' ? 'ok' : row.installVerify === '驳回' ? 'bad' : '' }
+    ]
+    canVerify = row.installVerify === '待验收'
+  } else if (type === 'weld') {
+    typeLabel = '装板'
+    no = row.plateNo
+    photos = weldPhotos(row)
+    time = row.installedAt
+    lnglat = row.lng ? `经度 ${row.lng.toFixed(6)} · 纬度 ${row.lat.toFixed(6)} · 精度 ${row.accuracy}m` : '—'
+    items = [
+      { label: '二维板编号', value: row.plateNo },
+      { label: '所属路段', value: getSection(row.sectionId)?.name || '-' },
+      { label: '绑定灯杆', value: row.poleNo || '-' },
+      { label: '装板人', value: row.installedBy || '-' },
+      { label: '装板时间', value: row.installedAt || '-' },
+      { label: '版本', value: `v${row.version || 1}` + (row.replacedBy ? `（已替换为 ${row.replacedBy}）` : '') },
+      { label: '装板坐标', value: row.lng ? `${row.lng.toFixed(6)}, ${row.lat.toFixed(6)}` : '-' },
+      { label: '装板验收状态', value: row.weldVerify, tone: row.weldVerify === '通过' ? 'ok' : row.weldVerify === '驳回' ? 'bad' : '' }
+    ]
+    canVerify = row.weldVerify === '待验收'
+  } else {
+    typeLabel = '坐标采集'
+    no = row.plateNo
+    photos = row.photos || []
+    time = row.submittedAt
+    lnglat = `经度 ${row.lng.toFixed(6)} · 纬度 ${row.lat.toFixed(6)} · 精度 ${row.accuracy}m`
+    items = [
+      { label: '二维板编号', value: row.plateNo },
+      { label: '灯杆', value: row.poleNo || '-' },
+      { label: '所属路段', value: getSection(row.sectionId)?.name || '-' },
+      { label: '采集人', value: row.workerName || '-' },
+      { label: '采集时间', value: row.submittedAt || '-' },
+      { label: '采集坐标', value: `${row.lng.toFixed(6)}, ${row.lat.toFixed(6)}` },
+      { label: '定位精度', value: `${row.accuracy}m` },
+      { label: '线路偏差', value: `${row.deviation} m` + (row.over ? '（超过允许值）' : ''), tone: row.over ? 'bad' : 'ok' },
+      { label: '验收状态', value: row.status, tone: row.status === '通过' ? 'ok' : row.status === '驳回' ? 'bad' : '' }
+    ]
+    canVerify = row.status === '待验收'
+  }
+  Object.assign(evDlg, { open: true, type, row, typeLabel, no, photos, time, lnglat, items, canVerify })
+}
+function passFromEvidence() {
+  const { type, row } = evDlg
+  if (!row) return
+  verifyOne(type, row)
+  evDlg.open = false
+}
+function rejectFromEvidence() {
+  const { type, row } = evDlg
+  evDlg.open = false
+  openReject(type, [row])
+}
+
 // ---------- 验收操作 ----------
 function verifyOne(type, row) {
   let res
@@ -456,7 +597,7 @@ function submitReject() {
   else res = verifyCollect(t.map((r) => r.id), false, reason)
   rejectDlg.open = false
   if (res && res.ok) {
-    ElMessage.success(`已驳回 ${res.count} 项，并生成整改单（施工端「整改任务」可见）`)
+    ElMessage.success(`已驳回 ${res.count} 项，并生成整改单（施工小程序端「整改任务」可见）`)
     installSel.value = []
     weldSel.value = []
     collectSel.value = []
@@ -535,4 +676,43 @@ function submitReject() {
   &--rule { grid-column: span 2; }
 }
 .zg-issue { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 5px 8px; }
+
+/* 验收材料 */
+.zg-evcell {
+  display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: #4f46e5; cursor: pointer;
+  padding: 3px 8px; border-radius: 6px; background: #eef2ff; border: 1px solid #c7d2fe; white-space: nowrap;
+  transition: all 0.18s ease;
+  &:hover { background: #e0e7ff; }
+}
+.zg-evidence {
+  display: grid; grid-template-columns: 280px 1fr; gap: 16px; align-items: start;
+  &__photo { display: flex; flex-direction: column; gap: 8px; }
+  &__thumbs { display: flex; flex-wrap: wrap; gap: 6px; }
+  &__hint { font-size: 11px; color: #94a3b8; line-height: 1.5; }
+  &__info { display: flex; flex-direction: column; gap: 2px; }
+}
+.zg-evphoto {
+  position: relative; height: 190px; border-radius: 10px; border: 1px solid #e2e8f0; overflow: hidden;
+  background: linear-gradient(135deg, #e0f2fe 0%, #e0e7ff 55%, #ede9fe 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: #6366f1;
+  &__name { font-size: 12px; font-weight: 600; color: #334155; padding: 0 10px; text-align: center; word-break: break-all; }
+  &__wm {
+    position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 8px;
+    background: rgba(15, 23, 42, 0.55); color: #f8fafc; font-size: 10.5px; line-height: 1.5;
+    display: flex; flex-direction: column; gap: 1px; font-family: ui-monospace, monospace;
+  }
+}
+.zg-evthumb {
+  font-size: 11px; color: #64748b; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px 8px;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  &.is-on { color: #4338ca; border-color: #a5b4fc; background: #eef2ff; }
+}
+.zg-evirow {
+  display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px dashed #eef2f7; font-size: 13px; align-items: center;
+  &:last-child { border-bottom: none; }
+  span { color: #64748b; width: 110px; flex-shrink: 0; }
+  b { color: #1e293b; font-weight: 600; }
+  b.ok { color: #059669; }
+  b.bad { color: #dc2626; }
+}
 </style>

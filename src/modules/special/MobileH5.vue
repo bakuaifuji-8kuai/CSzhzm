@@ -9,8 +9,8 @@
       <div class="zg-mobile__headline">
         <div class="zg-mobile__sigil"><el-icon :size="22"><Iphone /></el-icon></div>
         <div>
-          <h1>手机移动端（H5 模拟）</h1>
-          <p>模拟运维端、对外服务端、管理端三类移动入口 · 演示环境不发布真实微信小程序</p>
+          <h1>小程序端（H5 模拟）</h1>
+          <p>模拟运维、服务、管理、施工四类小程序入口 · 演示环境不发布真实微信小程序</p>
         </div>
       </div>
       <div class="zg-mobile__roles">
@@ -400,21 +400,21 @@
       <!-- 右侧：三端入口说明 -->
       <div class="zg-mobile__side">
         <div class="zg-sidecard">
-          <h3>四类移动端入口</h3>
+          <h3>四类小程序端入口</h3>
           <div class="zg-endrow" :class="{ 'is-active': role === 'ops' }" @click="role = 'ops'">
-            <div class="zg-endrow__name">运维端</div>
+            <div class="zg-endrow__name">运维小程序端</div>
             <div class="zg-endrow__desc">接单处置、告警提醒、巡检打卡、离线补传</div>
           </div>
           <div class="zg-endrow" :class="{ 'is-active': role === 'service' }" @click="role = 'service'">
-            <div class="zg-endrow__name">服务端（对外服务）</div>
+            <div class="zg-endrow__name">服务小程序端（对外服务）</div>
             <div class="zg-endrow__desc">线上报装查询、故障上报与进度、账单查询缴纳</div>
           </div>
           <div class="zg-endrow" :class="{ 'is-active': role === 'admin' }" @click="role = 'admin'">
-            <div class="zg-endrow__name">管理端</div>
+            <div class="zg-endrow__name">管理小程序端</div>
             <div class="zg-endrow__desc">移动审批、核心指标查看、告警与工单速览</div>
           </div>
           <div class="zg-endrow" :class="{ 'is-active': role === 'construct' }" @click="role = 'construct'">
-            <div class="zg-endrow__name">施工端（二维板实施）</div>
+            <div class="zg-endrow__name">施工小程序端（二维板实施）</div>
             <div class="zg-endrow__desc">立杆上报、扫码装板、坐标采集、整改重报</div>
           </div>
         </div>
@@ -463,10 +463,10 @@ const Toast = ElMessage
 const user = { name: '张伟' }
 
 const roles = [
-  { key: 'ops', name: '运维端', icon: Monitor, desc: '面向片区运维人员的移动工作台：接收派单、现场处置、提交完成并回传结果。', features: ['待接单 / 处理中 / 已完成 工单列表', '工单接单、查看详情、提交完成', '处理时长与工单编号追溯（与 PC 工单同源）', '弱网离线补传以说明形式体现'] },
-  { key: 'service', name: '服务端', icon: User, desc: '面向市民与用电单位的对外服务入口：报装进度查询、故障上报、账单查询与缴纳。', features: ['我的报装进度与历史记录', '故障上报（路段 + 类型 + 描述）与办理状态跟踪', '电费账单明细与在线缴费模拟', '上报记录自动进入 PC 公众服务台账'] },
-  { key: 'admin', name: '管理端', icon: DataBoard, desc: '面向管理人员的移动看数与审批入口：关键指标速览、待办审批、快捷跳转。', features: ['亮灯率 / 在线率 / 待审批 / 告警 四项核心指标', '待审批事项列表，支持通过、驳回', '快捷跳转控制中心大屏、工单、告警页面', '审批结果实时更新列表状态'] },
-  { key: 'construct', name: '施工端', icon: Location, desc: '面向二维板施工队工人的移动端：立杆上报、扫码装板、坐标采集、整改重报（数据与 PC 端二维板模块同源）。', features: ['立杆任务：定位 → 拍照 → 提交，每立一根生成一根灯杆档案（系统杆号）', '装板任务：扫二维板二维码 → 定位 → 拍照 → 提交；新规划路自动匹配已立杆灯杆', '坐标采集任务：扫码 → 定位 → 拍照 → 提交，实时显示与线下实际线路的偏差', '整改任务：查看驳回原因 → 重新定位/拍照 → 重报 → 待复验', '经纬度只能通过定位/地图选点获得，禁止手工输入'] }
+  { key: 'ops', name: '运维小程序端', icon: Monitor, desc: '面向片区运维人员的移动工作台：接收派单、现场处置、提交完成并回传结果。', features: ['待接单 / 处理中 / 已完成 工单列表', '工单接单、查看详情、提交完成', '处理时长与工单编号追溯（与 PC 工单同源）', '弱网离线补传以说明形式体现'] },
+  { key: 'service', name: '服务小程序端', icon: User, desc: '面向市民与用电单位的对外服务入口：报装进度查询、故障上报、账单查询与缴纳。', features: ['我的报装进度与历史记录', '故障上报（路段 + 类型 + 描述）与办理状态跟踪', '电费账单明细与在线缴费模拟', '上报记录自动进入 PC 公众服务台账'] },
+  { key: 'admin', name: '管理小程序端', icon: DataBoard, desc: '面向管理人员的移动看数与审批入口：关键指标速览、待办审批、快捷跳转。', features: ['亮灯率 / 在线率 / 待审批 / 告警 四项核心指标', '待审批事项列表，支持通过、驳回', '快捷跳转控制中心大屏、工单、告警页面', '审批结果实时更新列表状态'] },
+  { key: 'construct', name: '施工小程序端', icon: Location, desc: '面向二维板施工队工人的施工小程序端：立杆上报、扫码装板、坐标采集、整改重报（数据与 PC 端二维板模块同源）。', features: ['立杆任务：定位 → 拍照 → 提交，每立一根生成一根灯杆档案（系统杆号）', '装板任务：扫二维板二维码 → 定位 → 拍照 → 提交；新规划路自动匹配已立杆灯杆', '坐标采集任务：扫码 → 定位 → 拍照 → 提交，实时显示与线下实际线路的偏差', '整改任务：查看驳回原因 → 重新定位/拍照 → 重报 → 待复验', '经纬度只能通过定位/地图选点获得，禁止手工输入'] }
 ]
 const role = ref(['ops', 'service', 'admin', 'construct'].includes(route.query.role) ? route.query.role : 'ops')
 const currentRole = computed(() => roles.find((r) => r.key === role.value))
