@@ -7,7 +7,7 @@
 import { reactive, watch } from 'vue'
 
 export const PLATE_STORAGE_KEY = 'zg_plate_store_v1'
-export const STORE_VERSION = 3
+export const STORE_VERSION = 4
 
 /** 可配置校验阈值 */
 export const DEFAULT_CONFIG = {
@@ -494,6 +494,17 @@ function buildSeed() {
     }
   }
 
+  // ===== 施工队入驻申请（外部施工队注册审核） =====
+  const applications = [
+    { id: 'AP1', applyNo: 'RZ-2026-001', teamName: '星城安装施工队', creditCode: '91430100MA4T0001X', qualification: '施工劳务资质', leader: '王勇', phone: '13800001003', projectId: 'P1', remark: '已通过审核并进场施工', status: '已通过', createdAt: '2026-11-05 09:00:00', reviewedAt: '2026-11-05 15:00:00', reviewRemark: '资质齐全，同意入驻（已生成施工队与队长账号）', teamId: 'TM3' },
+    { id: 'AP2', applyNo: 'RZ-2026-002', teamName: '天心市政施工队', creditCode: '91430100MA4T0002X', qualification: '市政公用工程施工总承包三级', leader: '周建国', phone: '13900002001', projectId: 'P1', remark: '申请参与五一大道西段（新规划路）施工', status: '待审核', createdAt: '2026-12-26 10:20:00', reviewedAt: '', reviewRemark: '', teamId: '' }
+  ]
+  // ===== 工人邀请码（队长邀请工人自助注册） =====
+  const invites = [
+    { id: 'INV1', code: 'ZG2026', teamId: 'TM1', createdBy: '张强', remark: '邀请 刘洋 入场（已使用）', status: '已使用', createdAt: '2026-11-01 09:30:00', usedAt: '2026-11-01 10:00:00', workerId: 'W2' },
+    { id: 'INV2', code: 'ZG8899', teamId: 'TM1', createdBy: '张强', remark: '待使用邀请码（演示：施工小程序端注册用）', status: '待使用', createdAt: '2026-12-27 16:00:00', usedAt: '', workerId: '' }
+  ]
+
   return {
     version: STORE_VERSION,
     projects,
@@ -507,8 +518,10 @@ function buildSeed() {
     coordRecords,
     verifyRecords,
     rectifications,
+    applications,
+    invites,
     config: { ...DEFAULT_CONFIG },
-    seq: { task: 9, section: 4, line: 3, project: 2, plate: 0, pole: 0, rect: 1, verify: 1, team: 4, worker: 9 },
+    seq: { task: 9, section: 4, line: 3, project: 2, plate: 0, pole: 0, rect: 1, verify: 1, team: 4, worker: 9, application: 3, invite: 3 },
     plateSeqMap
   }
 }
@@ -814,6 +827,111 @@ export function removeWorker(id) {
   plateState.workers.splice(i, 1)
   return { ok: true }
 }
+
+// ───────────────────────── 施工队入驻申请（外部注册审核） ─────────────────────────
+function todayYmd() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+/** 外部施工队提交入驻申请（未登录也可提交；也可由照明公司代录） */
+export function submitApplication({ teamName, creditCode, qualification, leader, phone, projectId, remark }) {
+  if (!teamName || !teamName.trim()) return { ok: false, msg: '请输入施工队名称' }
+  if (!leader || !leader.trim()) return { ok: false, msg: '请输入队长姓名' }
+  if (!/^1\d{10}$/.test(String(phone || '').trim())) return { ok: false, msg: '请输入正确的队长手机号（作为登录账号）' }
+  if (plateState.applications.some((a) => a.status === '待审核' && a.teamName === teamName.trim())) return { ok: false, msg: '该施工队已有待审核的入驻申请' }
+  const no = plateState.seq.application++
+  const app = {
+    id: 'AP' + no,
+    applyNo: `RZ-2026-${pad(no, 3)}`,
+    teamName: teamName.trim(),
+    creditCode: creditCode || '',
+    qualification: qualification || '',
+    leader: leader.trim(),
+    phone: phone.trim(),
+    projectId: projectId || '',
+    remark: remark || '',
+    status: '待审核',
+    createdAt: nowStr(),
+    reviewedAt: '',
+    reviewRemark: '',
+    teamId: ''
+  }
+  plateState.applications.unshift(app)
+  return { ok: true, application: app }
+}
+
+/** 照明公司审核入驻申请：通过 → 自动生成施工队档案 + 队长账号（账号=手机号）；退回 → 填写原因 */
+export function reviewApplication(id, pass, remark) {
+  const app = plateState.applications.find((a) => a.id === id)
+  if (!app) return { ok: false, msg: '申请不存在' }
+  if (app.status !== '待审核') return { ok: false, msg: '该申请已处理' }
+  if (!pass) {
+    app.status = '已退回'
+    app.reviewedAt = nowStr()
+    app.reviewRemark = remark || '资质材料不完整'
+    return { ok: true, application: app }
+  }
+  if (plateState.teams.some((t) => t.name === app.teamName)) return { ok: false, msg: '已存在同名施工队' }
+  if (plateState.workers.some((w) => w.account === app.phone)) return { ok: false, msg: `登录账号 ${app.phone} 已被占用` }
+  const teamRes = addTeam({ name: app.teamName, leader: app.leader, phone: app.phone, credit: 85, qualification: app.qualification })
+  if (!teamRes.ok) return teamRes
+  const workerRes = addWorker({ teamId: teamRes.team.id, name: app.leader, phone: app.phone, account: app.phone, role: '队长', validFrom: todayYmd(), validTo: '2027-03-31' })
+  if (!workerRes.ok) return workerRes
+  app.status = '已通过'
+  app.reviewedAt = nowStr()
+  app.reviewRemark = remark || '审核通过，已生成施工队与队长账号'
+  app.teamId = teamRes.team.id
+  return { ok: true, application: app, team: teamRes.team, worker: workerRes.worker }
+}
+
+// ───────────────────────── 邀请码（队长邀请工人自助注册） ─────────────────────────
+export function createInvite(teamId, createdBy, remark) {
+  const team = getTeam(teamId)
+  if (!team) return { ok: false, msg: '施工队不存在' }
+  if (team.status === '停用') return { ok: false, msg: '该施工队已停用，不能生成邀请码' }
+  const no = plateState.seq.invite++
+  let code = 'ZG' + String(1000 + ((no * 137) % 9000))
+  while (plateState.invites.some((i) => i.code === code && i.status === '待使用')) {
+    code = 'ZG' + String(1000 + Math.floor(Math.random() * 9000))
+  }
+  const inv = { id: 'INV' + no, code, teamId, createdBy: createdBy || team.leader || '', remark: remark || '', status: '待使用', createdAt: nowStr(), usedAt: '', workerId: '' }
+  plateState.invites.unshift(inv)
+  return { ok: true, invite: inv }
+}
+
+export function revokeInvite(id) {
+  const inv = plateState.invites.find((i) => i.id === id)
+  if (!inv) return { ok: false, msg: '邀请码不存在' }
+  if (inv.status !== '待使用') return { ok: false, msg: '仅「待使用」邀请码可撤销' }
+  inv.status = '已失效'
+  return { ok: true }
+}
+
+/** 工人在施工小程序端输入邀请码自助注册（姓名 + 手机号 → 生成工人账号） */
+export function registerWorkerByInvite({ code, name, phone }) {
+  const inv = plateState.invites.find((i) => i.code === String(code || '').trim().toUpperCase())
+  if (!inv) return { ok: false, msg: '邀请码无效' }
+  if (inv.status !== '待使用') return { ok: false, msg: `邀请码${inv.status === '已使用' ? '已被使用' : '已失效'}` }
+  const team = getTeam(inv.teamId)
+  if (!team) return { ok: false, msg: '施工队不存在' }
+  if (!name || !name.trim()) return { ok: false, msg: '请输入姓名' }
+  const p = String(phone || '').trim()
+  if (!/^1\d{10}$/.test(p)) return { ok: false, msg: '请输入正确的手机号（作为登录账号）' }
+  const r = addWorker({ teamId: inv.teamId, name: name.trim(), phone: p, account: p, role: '工人', validFrom: todayYmd(), validTo: '2027-03-31' })
+  if (!r.ok) return r
+  inv.status = '已使用'
+  inv.usedAt = nowStr()
+  inv.workerId = r.worker.id
+  return { ok: true, worker: r.worker, invite: inv }
+}
+
+/** 角色权限矩阵（用于「施工队与账号」页权限说明） */
+export const ROLE_PERMISSIONS = [
+  { role: '照明公司管理员', owner: '照明公司', allow: '全部权限：实施范围（项目/线路/路段）、分包派单、二维板生成/发放/换板、验收与整改、施工队入驻审核、账号启停', deny: '—' },
+  { role: '照明公司验收员 / 监理', owner: '照明公司', allow: '查看验收材料（含 EXIF）、通过 / 驳回 / 批量通过 / 抽检、整改复验', deny: '不可分包、不可改实施范围、不可管理账号' },
+  { role: '施工队队长', owner: '外部施工队', allow: '查看本队任务与上报记录、生成邀请码邀请本队工人、申请停用本队工人（照明公司备案）', deny: '不可验收、不可看其它队伍、不可改实施范围' },
+  { role: '施工队工人', owner: '外部施工队', allow: '仅本队任务：立杆上报、扫码装板、坐标采集、整改重报（只能上报，不能修改已提交记录）', deny: '不可验收、不可看其它队伍数据、不可导出' }
+]
 
 // ───────────────────────── 分包（派任务） ─────────────────────────
 export function assignTask({ type, sectionId, teamId, fromSeq, toSeq, planQty, deadline }) {

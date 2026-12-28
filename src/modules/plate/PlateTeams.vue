@@ -14,6 +14,7 @@
         </div>
       </div>
       <div class="zg-pteams__cta">
+        <el-button @click="openApplyDlg"><el-icon><Plus /></el-icon>提交入驻申请</el-button>
         <el-button @click="openTeamDlg()"><el-icon><Plus /></el-icon>新增施工队</el-button>
         <el-button type="primary" @click="openWorkerDlg()"><el-icon><Plus /></el-icon>新增工人账号</el-button>
       </div>
@@ -32,6 +33,8 @@
       <el-tabs v-model="tab" class="zg-teamstabs">
         <el-tab-pane label="施工队档案" name="team" />
         <el-tab-pane label="工人账号" name="worker" />
+        <el-tab-pane label="入驻审核" name="apply" />
+        <el-tab-pane label="邀请码" name="invite" />
       </el-tabs>
 
       <!-- 施工队档案 -->
@@ -122,9 +125,93 @@
           </el-table-column>
         </el-table>
       </div>
+
+      <!-- 入驻审核（外部施工队注册审核） -->
+      <div v-show="tab === 'apply'" class="zg-applypane">
+        <el-table :data="plateState.applications" stripe size="small" class="zg-table">
+          <el-table-column label="申请编号" width="120">
+            <template #default="{ row }"><span class="zg-code">{{ row.applyNo }}</span></template>
+          </el-table-column>
+          <el-table-column label="施工队名称" width="150">
+            <template #default="{ row }"><b class="zg-strong">{{ row.teamName }}</b></template>
+          </el-table-column>
+          <el-table-column label="队长" width="80" prop="leader" />
+          <el-table-column label="手机号（登录账号）" width="150">
+            <template #default="{ row }"><span class="zg-code">{{ row.phone }}</span></template>
+          </el-table-column>
+          <el-table-column label="资质" min-width="170" prop="qualification" show-overflow-tooltip />
+          <el-table-column label="提交时间" width="150" prop="createdAt" />
+          <el-table-column label="状态" width="86">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.status === '已通过' ? 'success' : row.status === '已退回' ? 'danger' : 'warning'">{{ row.status }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="审核意见" min-width="150" prop="reviewRemark" show-overflow-tooltip />
+          <el-table-column label="操作" width="130">
+            <template #default="{ row }">
+              <template v-if="row.status === '待审核'">
+                <el-button link type="success" size="small" @click="approveApplication(row)">通过</el-button>
+                <el-button link type="danger" size="small" @click="rejectApplication(row)">退回</el-button>
+              </template>
+              <span v-else class="zg-muted">已处理</span>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div class="zg-tip" style="margin-top: 10px">流程：外部施工队提交入驻申请 → 照明公司审核 → 通过后自动生成施工队档案 + 队长账号（登录账号=手机号，初始密码 123456，有效期随项目周期）；退回可填写原因。</div>
+      </div>
+
+      <!-- 邀请码（队长邀请工人自助注册） -->
+      <div v-show="tab === 'invite'" class="zg-invitepane">
+        <div class="zg-filterband">
+          <el-button type="primary" size="small" @click="openInviteDlg"><el-icon><Plus /></el-icon>生成邀请码</el-button>
+          <span class="zg-tip">队长/管理员生成邀请码 → 工人在施工小程序端输入邀请码 + 姓名 + 手机号自助注册，注册后自动归属该施工队（一人一号）</span>
+        </div>
+        <el-table :data="plateState.invites" stripe size="small" class="zg-table">
+          <el-table-column label="邀请码" width="110">
+            <template #default="{ row }"><span class="zg-code" style="font-size: 14px; letter-spacing: 1px">{{ row.code }}</span></template>
+          </el-table-column>
+          <el-table-column label="所属施工队" width="150">
+            <template #default="{ row }">{{ getTeam(row.teamId)?.name || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="创建人" width="90" prop="createdBy" />
+          <el-table-column label="备注" min-width="190" prop="remark" show-overflow-tooltip />
+          <el-table-column label="状态" width="86">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.status === '待使用' ? 'success' : row.status === '已使用' ? 'info' : 'danger'">{{ row.status }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="创建时间" width="150" prop="createdAt" />
+          <el-table-column label="使用时间" width="150">
+            <template #default="{ row }">{{ row.usedAt || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="注册工人" width="90">
+            <template #default="{ row }">{{ row.workerId ? plateState.workers.find((w) => w.id === row.workerId)?.name || '-' : '—' }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="80">
+            <template #default="{ row }">
+              <el-button v-if="row.status === '待使用'" link type="danger" size="small" @click="revokeInviteRow(row)">撤销</el-button>
+              <span v-else class="zg-muted">—</span>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
     </div>
 
-    <!-- 外部人员账号管理规则 -->
+    <!-- 角色权限矩阵 -->
+    <div class="zg-panel zg-permpanel">
+      <div class="zg-panel__title">
+        <span>角色权限矩阵（RBAC：角色 × 权限 × 数据范围）</span>
+        <span class="zg-panel__hint">数据按施工队隔离（teamId）；验收 / 分包 / 生成二维码 / 换板仅照明公司角色可用；施工小程序端只显示施工任务</span>
+      </div>
+      <el-table :data="ROLE_PERMISSIONS" stripe size="small" class="zg-table">
+        <el-table-column label="角色" width="170">
+          <template #default="{ row }"><b class="zg-strong">{{ row.role }}</b></template>
+        </el-table-column>
+        <el-table-column label="归属" width="100" prop="owner" />
+        <el-table-column label="可以做什么" min-width="300" prop="allow" />
+        <el-table-column label="不能做什么" min-width="200" prop="deny" />
+      </el-table>
+    </div>
     <div class="zg-panel zg-rulecard">
       <div class="zg-rulecard__title"><el-icon><InfoFilled /></el-icon>外部施工人员账号管理规则</div>
       <div class="zg-rulecard__grid">
@@ -184,6 +271,55 @@
         <el-button type="primary" @click="submitWorker">确定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 提交入驻申请（外部施工队注册入口 / 照明公司代录） -->
+    <el-dialog v-model="applyDlg.open" title="提交施工队入驻申请" width="540px" destroy-on-close>
+      <el-form :model="applyDlg.model" label-width="118px" label-position="left">
+        <el-form-item label="施工队名称" required>
+          <el-input v-model="applyDlg.model.teamName" placeholder="如：天心市政施工队" />
+        </el-form-item>
+        <el-form-item label="统一社会信用代码">
+          <el-input v-model="applyDlg.model.creditCode" placeholder="选填，如 91430100MA4Lxxxxxx" />
+        </el-form-item>
+        <el-form-item label="队长姓名" required>
+          <el-input v-model="applyDlg.model.leader" placeholder="如：周建国" />
+        </el-form-item>
+        <el-form-item label="队长手机号" required>
+          <el-input v-model="applyDlg.model.phone" placeholder="11 位手机号，审核通过后作为队长登录账号" />
+        </el-form-item>
+        <el-form-item label="施工资质">
+          <el-input v-model="applyDlg.model.qualification" placeholder="如：施工劳务资质 / 道路照明专业承包三级" />
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="applyDlg.model.remark" type="textarea" :rows="2" placeholder="可填写拟承接路段、施工经验等" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="applyDlg.open = false">取消</el-button>
+        <el-button type="primary" @click="submitApply">提交申请</el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 生成邀请码 -->
+    <el-dialog v-model="inviteDlg.open" title="生成工人邀请码" width="480px" destroy-on-close>
+      <el-form :model="inviteDlg.model" label-width="96px" label-position="left">
+        <el-form-item label="所属施工队" required>
+          <el-select v-model="inviteDlg.model.teamId" style="width: 100%">
+            <el-option v-for="t in plateState.teams" :key="t.id" :label="`${t.name}（队长：${t.leader}）`" :value="t.id" :disabled="t.status === '停用'" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="备注">
+          <el-input v-model="inviteDlg.model.remark" placeholder="如：五一大道东段装板班组" />
+        </el-form-item>
+        <el-form-item label="说明">
+          <span class="zg-tip">邀请码仅可被 1 名工人使用；工人在「施工小程序端 → 施工」输入邀请码 + 姓名 + 手机号即可自助注册并自动归属该施工队（一人一号，有效期随项目周期）。</span>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="inviteDlg.open = false">取消</el-button>
+        <el-button type="primary" @click="submitInvite">生成邀请码</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -202,7 +338,12 @@ import {
   addWorker,
   updateWorker,
   setWorkerStatus,
-  removeWorker
+  removeWorker,
+  submitApplication,
+  reviewApplication,
+  createInvite,
+  revokeInvite,
+  ROLE_PERMISSIONS
 } from '@/shared/stores/plateStore.js'
 
 const tab = ref('worker')
@@ -331,6 +472,66 @@ function removeWorkerRow(row) {
     })
     .catch(() => {})
 }
+
+// ---------- 入驻审核 ----------
+const applyDlg = reactive({ open: false, model: {} })
+function openApplyDlg() {
+  applyDlg.model = { teamName: '', creditCode: '', qualification: '', leader: '', phone: '', remark: '' }
+  applyDlg.open = true
+}
+function submitApply() {
+  const r = submitApplication({ ...applyDlg.model })
+  if (!r.ok) return ElMessage.warning(r.msg)
+  ElMessage.success(`入驻申请已提交：${r.application.applyNo}，待照明公司审核`)
+  applyDlg.open = false
+  tab.value = 'apply'
+}
+function approveApplication(row) {
+  ElMessageBox.confirm(`确认通过「${row.teamName}」的入驻申请？通过后将自动生成施工队档案与队长账号（登录账号 ${row.phone}，初始密码 123456）`, '审核通过', { type: 'success' })
+    .then(() => {
+      const r = reviewApplication(row.id, true, '审核通过，已生成施工队与队长账号')
+      if (!r.ok) return ElMessage.warning(r.msg)
+      ElMessage.success(`已通过：施工队「${r.team.name}」+ 队长账号 ${r.worker.account} 已生成`)
+    })
+    .catch(() => {})
+}
+function rejectApplication(row) {
+  ElMessageBox.prompt(`请填写退回「${row.teamName}」入驻申请的原因`, '退回申请', {
+    inputPlaceholder: '如：资质材料不完整 / 信息有误',
+    inputValidator: (v) => (v && v.trim() ? true : '请填写退回原因'),
+    type: 'warning'
+  })
+    .then(({ value }) => {
+      const r = reviewApplication(row.id, false, value.trim())
+      if (!r.ok) return ElMessage.warning(r.msg)
+      ElMessage.success('已退回申请')
+    })
+    .catch(() => {})
+}
+
+// ---------- 邀请码 ----------
+const inviteDlg = reactive({ open: false, model: {} })
+function openInviteDlg() {
+  if (!plateState.teams.length) return ElMessage.warning('请先新增施工队')
+  inviteDlg.model = { teamId: plateState.teams[0].id, remark: '' }
+  inviteDlg.open = true
+}
+function submitInvite() {
+  const team = getTeam(inviteDlg.model.teamId)
+  const r = createInvite(inviteDlg.model.teamId, team?.leader || '管理员', inviteDlg.model.remark)
+  if (!r.ok) return ElMessage.warning(r.msg)
+  ElMessage.success(`已生成邀请码 ${r.invite.code}（${team?.name || ''}），工人在施工小程序端输入即可注册`)
+  inviteDlg.open = false
+}
+function revokeInviteRow(row) {
+  ElMessageBox.confirm(`确认撤销邀请码 ${row.code}？撤销后工人将无法用它注册`, '撤销邀请码', { type: 'warning' })
+    .then(() => {
+      const r = revokeInvite(row.id)
+      if (!r.ok) return ElMessage.warning(r.msg)
+      ElMessage.success('邀请码已撤销')
+    })
+    .catch(() => {})
+}
 </script>
 
 <style scoped lang="scss">
@@ -374,6 +575,12 @@ function removeWorkerRow(row) {
 .zg-ok { color: #059669; font-weight: 700; }
 .zg-warn { color: #d97706; font-weight: 700; }
 .zg-tip { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+.zg-muted { font-size: 12px; color: #94a3b8; }
+.zg-panel__title {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 10px;
+}
+.zg-panel__hint { font-size: 12px; font-weight: 400; color: #94a3b8; }
 
 .zg-rulecard {
   &__title { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 12px; }

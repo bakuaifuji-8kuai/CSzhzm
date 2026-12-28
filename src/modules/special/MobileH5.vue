@@ -218,6 +218,17 @@
                 />
               </el-select>
               <div v-if="!cWorkerActive" class="zg-mbanned">该账号已停用或不在有效期内，无法作业，请联系照明公司管理员</div>
+              <div class="zg-mregbar">
+                <el-button link type="primary" size="small" @click="cRegOpen = !cRegOpen">{{ cRegOpen ? '收起邀请码注册' : '新工人？用邀请码注册' }}</el-button>
+              </div>
+              <div v-if="cRegOpen" class="zg-mreg">
+                <div class="zg-mloginlbl">邀请码注册（邀请码由队长 / 照明公司提供）</div>
+                <el-input v-model="cReg.code" size="small" placeholder="邀请码，如 ZG8899" />
+                <el-input v-model="cReg.name" size="small" placeholder="姓名" />
+                <el-input v-model="cReg.phone" size="small" placeholder="手机号（作为登录账号）" />
+                <el-button type="primary" size="small" style="width: 100%" @click="cRegister">注册并绑定施工队</el-button>
+                <div class="zg-mloginlbl">注册后自动归属该施工队（一人一号）；有效期随项目周期，停用或到期后无法上报</div>
+              </div>
             </div>
 
             <!-- 作业流程面板 -->
@@ -253,8 +264,21 @@
                     </div>
                     <el-button size="small" @click="cLocate"><el-icon><Location /></el-icon>获取当前定位（模拟 GPS）</el-button>
 
-                    <label>③ 拍照留证（模拟）</label>
-                    <div class="zg-mphoto" :class="{ 'is-on': cFlow.photo }" @click="cPhoto">{{ cFlow.photo ? '已拍照：' + cFlow.photo : '点击拍照（带时间 / 坐标 / 板号水印）' }}</div>
+                    <label>③ 拍照留证（真实上传并读取 EXIF：拍摄时间 / GPS / 设备）</label>
+                    <label class="zg-mphoto" :class="{ 'is-on': !!cFlow.photo }">
+                      <input type="file" accept="image/*" capture="environment" class="zg-mphoto__input" @change="cPhotoFile" />
+                      <template v-if="!cFlow.photo">点击拍照 / 选择现场原图（自动解析 EXIF 拍摄时间、GPS、设备）</template>
+                      <template v-else>已选择：{{ cFlow.photo.name }}</template>
+                    </label>
+                    <div v-if="cFlow.photo" class="zg-mexif" :class="{ 'is-warn': !cFlow.photo.exif || cFlow.exifBad }">
+                      <template v-if="cFlow.photo.exif">
+                        <div>拍摄时间：{{ cFlow.photo.exif.time || '—' }}</div>
+                        <div>EXIF GPS：{{ cFlow.photo.exif.lng != null ? cFlow.photo.exif.lng.toFixed(6) + ', ' + cFlow.photo.exif.lat.toFixed(6) : '—' }}<span v-if="cFlow.photo.exif.accuracy != null"> · 精度 {{ cFlow.photo.exif.accuracy }}m</span></div>
+                        <div>设备：{{ cFlow.photo.exif.device || '—' }}<span v-if="cFlow.photo.exif.width && cFlow.photo.exif.height"> · {{ cFlow.photo.exif.width }}×{{ cFlow.photo.exif.height }}</span></div>
+                        <div v-if="cFlow.exifMsg" class="zg-mexif__chk" :class="{ bad: cFlow.exifBad }">{{ cFlow.exifMsg }}</div>
+                      </template>
+                      <template v-else>无 EXIF 数据（截图 / 相册压缩图 / 微信压缩图常见）；验收时将退回显示上报时的水印（时间 / 经纬度 / 精度）</template>
+                    </div>
 
                     <el-checkbox v-if="cAlsoCollectTask" v-model="cFlow.alsoCollect" size="small">同时完成坐标采集（本队有该号段坐标采集任务）</el-checkbox>
                   </template>
@@ -454,7 +478,9 @@ import {
   submitCoordCollect,
   submitRectify,
   isWorkerActive,
-  markWorkerLogin
+  markWorkerLogin,
+  registerWorkerByInvite,
+  haversineM
 } from '@/shared/stores/plateStore.js'
 
 const router = useRouter()
@@ -466,7 +492,7 @@ const roles = [
   { key: 'ops', name: '运维小程序端', icon: Monitor, desc: '面向片区运维人员的移动工作台：接收派单、现场处置、提交完成并回传结果。', features: ['待接单 / 处理中 / 已完成 工单列表', '工单接单、查看详情、提交完成', '处理时长与工单编号追溯（与 PC 工单同源）', '弱网离线补传以说明形式体现'] },
   { key: 'service', name: '服务小程序端', icon: User, desc: '面向市民与用电单位的对外服务入口：报装进度查询、故障上报、账单查询与缴纳。', features: ['我的报装进度与历史记录', '故障上报（路段 + 类型 + 描述）与办理状态跟踪', '电费账单明细与在线缴费模拟', '上报记录自动进入 PC 公众服务台账'] },
   { key: 'admin', name: '管理小程序端', icon: DataBoard, desc: '面向管理人员的移动看数与审批入口：关键指标速览、待办审批、快捷跳转。', features: ['亮灯率 / 在线率 / 待审批 / 告警 四项核心指标', '待审批事项列表，支持通过、驳回', '快捷跳转控制中心大屏、工单、告警页面', '审批结果实时更新列表状态'] },
-  { key: 'construct', name: '施工小程序端', icon: Location, desc: '面向二维板施工队工人的施工小程序端：立杆上报、扫码装板、坐标采集、整改重报（数据与 PC 端二维板模块同源）。', features: ['立杆任务：定位 → 拍照 → 提交，每立一根生成一根灯杆档案（系统杆号）', '装板任务：扫二维板二维码 → 定位 → 拍照 → 提交；新规划路自动匹配已立杆灯杆', '坐标采集任务：扫码 → 定位 → 拍照 → 提交，实时显示与线下实际线路的偏差', '整改任务：查看驳回原因 → 重新定位/拍照 → 重报 → 待复验', '经纬度只能通过定位/地图选点获得，禁止手工输入'] }
+  { key: 'construct', name: '施工小程序端', icon: Location, desc: '面向二维板施工队工人的施工小程序端：立杆上报、扫码装板、坐标采集、整改重报（数据与 PC 端二维板模块同源）。', features: ['邀请码自助注册：邀请码 + 姓名 + 手机号 → 自动归属施工队（一人一号，队长/管理员生成邀请码）', '立杆任务：定位 → 真实拍照（读取 EXIF 拍摄时间/GPS/设备）→ 提交，每立一根生成一根灯杆档案', '装板任务：扫二维板二维码 → 定位 → 拍照 → 提交；新规划路自动匹配已立杆灯杆', '坐标采集任务：扫码 → 定位 → 拍照 → 提交，实时显示与线下实际线路的偏差', '整改任务：查看驳回原因 → 重新定位/拍照 → 重报 → 待复验', '经纬度只能通过定位/地图选点获得，禁止手工输入；账号停用或过期无法作业'] }
 ]
 const role = ref(['ops', 'service', 'admin', 'construct'].includes(route.query.role) ? route.query.role : 'ops')
 const currentRole = computed(() => roles.find((r) => r.key === role.value))
@@ -555,12 +581,26 @@ const cTeam = computed(() => getTeam(cWorker.value?.teamId) || {})
 watch(cWorkerId, (id) => {
   if (id && isWorkerActive(plateState.workers.find((w) => w.id === id))) markWorkerLogin(id)
 })
+
+// 邀请码自助注册（队长/管理员生成邀请码 → 工人输入邀请码 + 姓名 + 手机号注册 → 自动归属施工队）
+const cRegOpen = ref(false)
+const cReg = reactive({ code: '', name: '', phone: '' })
+function cRegister() {
+  const r = registerWorkerByInvite({ code: cReg.code, name: cReg.name, phone: cReg.phone })
+  if (!r.ok) return Toast.warning(r.msg)
+  cWorkerId.value = r.worker.id
+  Toast.success(`注册成功：${r.worker.name}（${r.worker.account}）已加入 ${getTeam(r.worker.teamId)?.name || '施工队'}`)
+  cReg.code = ''
+  cReg.name = ''
+  cReg.phone = ''
+  cRegOpen.value = false
+}
 const cTabs = ['立杆任务', '装板任务', '坐标采集', '整改任务']
 const cTab = ref('立杆任务')
 
 const cFlow = reactive({
   open: false, type: '', taskId: '', plateNo: '', rectId: '', rectType: '', targetNo: '', reason: '', sectionId: '',
-  lng: null, lat: null, accuracy: null, photo: '', alsoCollect: false, deviation: null, qualified: null
+  lng: null, lat: null, accuracy: null, photo: null, exifMsg: '', exifBad: false, alsoCollect: false, deviation: null, qualified: null
 })
 const cFlowTitle = computed(() => ({ install: '立杆上报', weld: '扫码装板', collect: '坐标采集', rectify: '整改重报' }[cFlow.type] || ''))
 
@@ -610,7 +650,7 @@ const cAlsoCollectTask = computed(() => {
 function resetFlow() {
   Object.assign(cFlow, {
     open: false, type: '', taskId: '', plateNo: '', rectId: '', rectType: '', targetNo: '', reason: '', sectionId: '',
-    lng: null, lat: null, accuracy: null, photo: '', alsoCollect: false, deviation: null, qualified: null
+    lng: null, lat: null, accuracy: null, photo: null, exifMsg: '', exifBad: false, alsoCollect: false, deviation: null, qualified: null
   })
 }
 function cCloseFlow() {
@@ -664,9 +704,82 @@ function cLocate() {
     f.deviation = null
     f.qualified = null
   }
+  cExifCheck()
 }
-function cPhoto() {
-  cFlow.photo = 'IMG_' + new Date().toISOString().slice(11, 19).replace(/:/g, '') + '.jpg'
+
+// ---------- 拍照留证：真实上传图片并用 exifr 读取 EXIF（拍摄时间 / GPS / 精度 / 设备 / 分辨率） ----------
+function formatExifTime(d) {
+  const dt = d instanceof Date ? d : new Date(d)
+  if (isNaN(dt.getTime())) return ''
+  const p = (n) => String(n).padStart(2, '0')
+  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`
+}
+async function cPhotoFile(e) {
+  const file = e.target.files && e.target.files[0]
+  if (!file) return
+  let exif = null
+  try {
+    const mod = await import('exifr')
+    const exifr = mod.default || mod
+    const [gps, meta] = await Promise.all([
+      exifr.gps ? exifr.gps(file).catch(() => null) : Promise.resolve(null),
+      exifr.parse
+        ? exifr.parse(file, ['DateTimeOriginal', 'CreateDate', 'Make', 'Model', 'ExifImageWidth', 'ExifImageHeight', 'ImageWidth', 'ImageHeight', 'GPSHPositioningError', 'GPSAltitude']).catch(() => null)
+        : Promise.resolve(null)
+    ])
+    const t = meta?.DateTimeOriginal || meta?.CreateDate
+    if (gps || meta || t) {
+      const built = {
+        time: t ? formatExifTime(t) : '',
+        lng: gps && Number.isFinite(gps.longitude) ? Number(gps.longitude.toFixed(6)) : null,
+        lat: gps && Number.isFinite(gps.latitude) ? Number(gps.latitude.toFixed(6)) : null,
+        accuracy: meta?.GPSHPositioningError != null ? Number(meta.GPSHPositioningError) : null,
+        altitude: meta?.GPSAltitude != null ? Number(meta.GPSAltitude) : null,
+        device: [meta?.Make, meta?.Model].filter(Boolean).join(' ').trim() || '',
+        width: meta?.ExifImageWidth || meta?.ImageWidth || null,
+        height: meta?.ExifImageHeight || meta?.ImageHeight || null
+      }
+      if (built.time || built.lng != null || built.device) exif = built
+    }
+  } catch (err) {
+    exif = null
+  }
+  cFlow.photo = { name: file.name, exif }
+  cExifCheck()
+  e.target.value = ''
+}
+/** EXIF 防作弊校验：拍摄时间与当前时间差 ≤ 10 分钟；EXIF GPS 与上报坐标偏差 ≤ 30m */
+function cExifCheck() {
+  const p = cFlow.photo
+  if (!p || !p.exif) {
+    cFlow.exifMsg = ''
+    cFlow.exifBad = false
+    return
+  }
+  const ex = p.exif
+  let msg = ''
+  let bad = false
+  if (ex.time) {
+    const t = new Date(ex.time.replace(' ', 'T')).getTime()
+    if (!isNaN(t)) {
+      const diffMin = Math.abs(Date.now() - t) / 60000
+      if (diffMin > 10) {
+        bad = true
+        msg = `拍摄时间与当前时间相差 ${Math.round(diffMin)} 分钟（>10 分钟），验收将标记异常`
+      }
+    }
+  }
+  if (ex.lng != null && cFlow.lng != null) {
+    const d = haversineM(ex.lng, ex.lat, cFlow.lng, cFlow.lat)
+    if (d > 30) {
+      bad = true
+      msg = `照片位置与上报坐标不一致（偏差 ${Math.round(d)}m > 30m），疑似翻拍/盗图，验收将标红`
+    } else if (!bad) {
+      msg = `EXIF 校验通过：照片位置与上报坐标偏差 ${Math.round(d)}m（≤30m）`
+    }
+  }
+  cFlow.exifMsg = msg
+  cFlow.exifBad = bad
 }
 function cSubmit() {
   const f = cFlow
@@ -904,8 +1017,21 @@ function go(path) {
 }
 .zg-mloc { background: #f8fafc; border-radius: 8px; padding: 8px 9px; font-size: 11.5px; color: #334155; display: flex; flex-direction: column; gap: 4px; }
 .zg-mphoto {
+  display: block;
   border: 1px dashed #cbd5e1; border-radius: 8px; padding: 14px 8px; text-align: center; font-size: 11.5px; color: #94a3b8; cursor: pointer;
   &.is-on { border-color: #10b981; background: #ecfdf5; color: #047857; }
+  &__input { display: none; }
+}
+.zg-mexif {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 9px;
+  font-size: 11px; color: #475569; line-height: 1.65; display: flex; flex-direction: column; gap: 2px;
+  &.is-warn { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+  &__chk { margin-top: 2px; font-weight: 600; color: #059669; &.bad { color: #dc2626; } }
+}
+.zg-mregbar { display: flex; justify-content: flex-end; margin-top: 4px; }
+.zg-mreg {
+  margin-top: 6px; padding-top: 8px; border-top: 1px dashed #e2e8f0;
+  display: flex; flex-direction: column; gap: 6px;
 }
 
 .zg-mloginlbl { font-size: 10.5px; color: #94a3b8; margin-bottom: 5px; }

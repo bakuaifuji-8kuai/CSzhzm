@@ -287,25 +287,47 @@
       <div v-if="!plateState.rectifications.length" class="zg-empty">暂无整改单</div>
     </div>
 
-    <!-- 验收材料（现场照片 + 证据信息） -->
-    <el-dialog v-model="evDlg.open" :title="`验收材料 · ${evDlg.typeLabel} · ${evDlg.no}`" width="760px" destroy-on-close>
+    <!-- 验收材料（现场照片 + EXIF 信息 + 证据信息） -->
+    <el-dialog v-model="evDlg.open" :title="`验收材料 · ${evDlg.typeLabel} · ${evDlg.no}`" width="780px" destroy-on-close>
       <div v-if="evDlg.row" class="zg-evidence">
         <div class="zg-evidence__photo">
           <div class="zg-evphoto">
             <el-icon :size="42"><Camera /></el-icon>
-            <div class="zg-evphoto__name">{{ evDlg.photos[0] || '未上传现场照片' }}</div>
+            <div class="zg-evphoto__name">{{ evDlg.photos[0]?.name || '未上传现场照片' }}</div>
             <div class="zg-evphoto__wm">
-              <div>{{ evDlg.time }}</div>
-              <div>{{ evDlg.lnglat }}</div>
+              <div>{{ evDlg.wmTime }}</div>
+              <div>{{ evDlg.wmLnglat }}</div>
               <div>{{ evDlg.no }}</div>
             </div>
           </div>
           <div class="zg-evidence__thumbs">
-            <div v-for="(p, i) in evDlg.photos" :key="i" class="zg-evthumb" :class="{ 'is-on': i === 0 }">{{ p }}</div>
+            <div v-for="(p, i) in evDlg.photos" :key="i" class="zg-evthumb" :class="{ 'is-on': i === 0 }">{{ p.name }}</div>
           </div>
-          <div class="zg-evidence__hint">演示环境以占位图模拟现场照片；生产环境为工人小程序端实时拍摄、带水印（时间 / 经纬度 / 板号）的原图。</div>
+          <div class="zg-evidence__hint">水印优先取照片 EXIF 真实数据（拍摄时间 / GPS / 精度），无 EXIF 时退回上报时记录。演示种子数据为占位文件名（无真实图片）；施工小程序端真实上传的照片会解析 EXIF 并随记录保存；生产环境小程序压缩可能剥离 EXIF，建议原图上传或在端内解析后随记录提交。</div>
         </div>
         <div class="zg-evidence__info">
+          <div class="zg-exifbox" :class="{ 'is-bad': evDlg.exif && !evDlg.exifPass, 'is-none': !evDlg.exif }">
+            <div class="zg-exifbox__title">
+              <span><el-icon><Camera /></el-icon> 照片 EXIF 信息</span>
+              <el-tag v-if="evDlg.exif" size="small" :type="evDlg.exifPass ? 'success' : 'danger'">{{ evDlg.exifPass ? 'EXIF 校验通过' : 'EXIF 校验异常' }}</el-tag>
+              <el-tag v-else size="small" type="info">无 EXIF 数据</el-tag>
+            </div>
+            <template v-if="evDlg.exif">
+              <div class="zg-exifgrid">
+                <div><span>拍摄时间</span><b>{{ evDlg.exif.time || '—' }}</b></div>
+                <div><span>EXIF GPS</span><b>{{ evDlg.exif.lng != null ? evDlg.exif.lng.toFixed(6) + ', ' + evDlg.exif.lat.toFixed(6) : '—' }}</b></div>
+                <div><span>GPS 精度</span><b>{{ evDlg.exif.accuracy != null ? evDlg.exif.accuracy + 'm' : '—' }}</b></div>
+                <div><span>拍摄设备</span><b>{{ evDlg.exif.device || '—' }}</b></div>
+                <div><span>图片分辨率</span><b>{{ evDlg.exif.width && evDlg.exif.height ? evDlg.exif.width + '×' + evDlg.exif.height : '—' }}</b></div>
+                <div><span>海拔</span><b>{{ evDlg.exif.altitude != null ? evDlg.exif.altitude.toFixed(1) + 'm' : '—' }}</b></div>
+              </div>
+              <div v-for="(c, i) in evDlg.exifChecks" :key="i" class="zg-exifchk" :class="{ bad: !c.ok }">
+                <el-icon><component :is="c.ok ? CircleCheck : WarningFilled" /></el-icon>
+                <span>{{ c.text }}</span>
+              </div>
+            </template>
+            <div v-else class="zg-exifnone">未读取到 EXIF 数据（截图 / 相册压缩图 / 微信压缩图常见），已退回显示上报时的水印：{{ evDlg.time }} · {{ evDlg.lnglat }}</div>
+          </div>
           <div v-for="it in evDlg.items" :key="it.label" class="zg-evirow">
             <span>{{ it.label }}</span><b :class="it.tone || ''">{{ it.value }}</b>
           </div>
@@ -360,7 +382,8 @@ import {
   buildRouteCompare,
   verifyInstall,
   verifyWeld,
-  verifyCollect
+  verifyCollect,
+  haversineM
 } from '@/shared/stores/plateStore.js'
 
 const router = useRouter()
@@ -462,13 +485,61 @@ const svg = computed(() => {
   return { W, H, baselinePts, routePts, dots }
 })
 
-// ---------- 验收材料（现场照片 + 证据信息，先看材料再验收） ----------
-const evDlg = reactive({ open: false, type: '', row: null, typeLabel: '', no: '', photos: [], time: '', lnglat: '', items: [], canVerify: false })
+// ---------- 验收材料（现场照片 + EXIF 信息 + 证据信息，先看材料再验收） ----------
+const evDlg = reactive({ open: false, type: '', row: null, typeLabel: '', no: '', photos: [], time: '', lnglat: '', wmTime: '', wmLnglat: '', exif: null, exifChecks: [], exifPass: true, items: [], canVerify: false })
 
 function weldPhotos(row) {
   if (row.photos && row.photos.length) return row.photos
   const pole = getPole(row.poleId)
   return (pole && pole.photos) || []
+}
+
+/** 兼容种子占位文件名（字符串）与新上传对象 { name, exif } */
+function normPhotos(arr) {
+  return (arr || []).filter(Boolean).map((p) => (typeof p === 'string' ? { name: p, exif: null } : p))
+}
+function parseTimeMs(s) {
+  if (!s) return NaN
+  return new Date(String(s).replace(' ', 'T')).getTime()
+}
+/** 读取照片 EXIF 并做防作弊校验：拍摄时间与提交时间差 ≤ 10 分钟；EXIF GPS 与上报坐标偏差 ≤ 30m */
+function buildExifEvidence(photos, reported) {
+  const exif = (photos.find((p) => p && p.exif) || {}).exif || null
+  const checks = []
+  if (exif) {
+    const rt = parseTimeMs(reported.time)
+    const et = parseTimeMs(exif.time)
+    if (!isNaN(rt) && !isNaN(et)) {
+      const diffMin = Math.abs(rt - et) / 60000
+      const ok = diffMin <= 10
+      checks.push({
+        ok,
+        text: ok
+          ? `拍摄时间与提交时间相差 ${diffMin < 1 ? '不足 1' : Math.round(diffMin)} 分钟（≤10 分钟）`
+          : `拍摄时间与提交时间相差 ${Math.round(diffMin)} 分钟，超过 10 分钟，疑似翻拍/旧图`
+      })
+    }
+    if (exif.accuracy != null) {
+      const limit = plateState.config.accuracyLimit || 30
+      const ok = exif.accuracy <= limit
+      checks.push({ ok, text: ok ? `EXIF GPS 精度 ${exif.accuracy}m（≤${limit}m）` : `EXIF GPS 精度 ${exif.accuracy}m，超过允许值 ${limit}m` })
+    }
+    if (exif.lng != null && reported.lng != null) {
+      const d = haversineM(exif.lng, exif.lat, reported.lng, reported.lat)
+      const ok = d <= 30
+      checks.push({
+        ok,
+        text: ok ? `照片 GPS 与上报坐标偏差 ${Math.round(d)}m（≤30m）` : `照片位置与上报坐标不一致（偏差 ${Math.round(d)}m > 30m），疑似翻拍/盗图`
+      })
+    }
+  }
+  const pass = exif ? checks.every((c) => c.ok) : true
+  const wmTime = exif && exif.time ? exif.time : reported.time
+  const wmLnglat =
+    exif && exif.lng != null
+      ? `经度 ${exif.lng.toFixed(6)} · 纬度 ${exif.lat.toFixed(6)} · 精度 ${exif.accuracy != null ? exif.accuracy + 'm' : '—'}`
+      : reported.lnglat
+  return { exif, checks, pass, wmTime, wmLnglat }
 }
 
 function openEvidence(type, row) {
@@ -534,7 +605,12 @@ function openEvidence(type, row) {
     ]
     canVerify = row.status === '待验收'
   }
-  Object.assign(evDlg, { open: true, type, row, typeLabel, no, photos, time, lnglat, items, canVerify })
+  photos = normPhotos(photos)
+  const ev = buildExifEvidence(photos, { time, lnglat, lng: row.lng, lat: row.lat })
+  Object.assign(evDlg, {
+    open: true, type, row, typeLabel, no, photos, time, lnglat, items, canVerify,
+    exif: ev.exif, exifChecks: ev.checks, exifPass: ev.pass, wmTime: ev.wmTime, wmLnglat: ev.wmLnglat
+  })
 }
 function passFromEvidence() {
   const { type, row } = evDlg
@@ -715,4 +791,26 @@ function submitReject() {
   b.ok { color: #059669; }
   b.bad { color: #dc2626; }
 }
+/* EXIF 信息盒 */
+.zg-exifbox {
+  border: 1px solid #c7d2fe; background: #f5f7ff; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;
+  &.is-bad { border-color: #fca5a5; background: #fff5f5; }
+  &.is-none { border-color: #e2e8f0; background: #f8fafc; }
+  &__title {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;
+    font-size: 13px; font-weight: 600; color: #1e293b;
+    span { display: inline-flex; align-items: center; gap: 5px; }
+  }
+}
+.zg-exifgrid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px;
+  div { display: flex; flex-direction: column; gap: 1px; }
+  span { font-size: 11px; color: #64748b; }
+  b { font-size: 12.5px; color: #1e293b; font-weight: 600; word-break: break-all; }
+}
+.zg-exifchk {
+  display: flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; font-weight: 600; color: #059669;
+  &.bad { color: #dc2626; }
+}
+.zg-exifnone { font-size: 12px; color: #64748b; line-height: 1.6; }
 </style>
