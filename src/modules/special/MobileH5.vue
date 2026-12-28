@@ -244,19 +244,22 @@
                     <div class="zg-mflow__obj">驳回原因：{{ cFlow.reason }}</div>
                   </template>
 
-                  <template v-if="cFlow.type === 'weld' || cFlow.type === 'collect'">
-                    <label>① 扫二维板二维码（模拟扫码）</label>
-                    <div class="zg-mplates">
-                      <button v-for="p in cFlowPlates" :key="p.plateNo" class="zg-mplate" :class="{ 'is-on': cFlow.plateNo === p.plateNo }" @click="cPickPlate(p.plateNo)">
-                        <b>{{ p.plateNo }}</b>
-                        <span>{{ p.poleNo || '待绑定' }} · {{ p.status }}</span>
-                      </button>
-                      <div v-if="!cFlowPlates.length" class="zg-mempty">当前号段内没有可作业的二维板</div>
+                  <template v-if="cNeedScan">
+                    <label>① 扫二维板二维码（扫码验证板号，不可手工选择）</label>
+                    <div v-if="cFlow.plateNo" class="zg-mscanok">
+                      <div class="zg-mscanok__top"><el-icon><CircleCheckFilled /></el-icon> 扫码识别成功</div>
+                      <div class="zg-mscanok__no">{{ cFlow.plateNo }}</div>
+                      <div class="zg-mscanok__meta">{{ cScannedPlate?.poleNo || '待绑定灯杆' }} · {{ cScannedPlate?.status }}</div>
+                      <el-button link type="primary" size="small" @click="cOpenScan">重新扫码</el-button>
+                    </div>
+                    <div v-else class="zg-mscan-entry">
+                      <el-button type="primary" plain size="small" @click="cOpenScan"><el-icon><Camera /></el-icon> 扫码识别二维板</el-button>
+                      <div class="zg-mscan-hint">打开扫码取景框对准二维板上的二维码识别板号（自动校验是否属于当前任务号段）；识别成功后再获取经纬度</div>
                     </div>
                   </template>
 
-                  <template v-if="cFlow.type === 'install' || cFlow.type === 'weld' || cFlow.type === 'collect' || cFlow.rectType === '坐标采集'">
-                    <label>② 定位（不可手工输入经纬度）</label>
+                  <template v-if="(cFlow.type === 'install' || cFlow.type === 'weld' || cFlow.type === 'collect' || cFlow.rectType === '坐标采集') && (!cNeedScan || cFlow.plateNo)">
+                    <label>{{ cNeedScan ? '②' : '①' }} 定位（不可手工输入经纬度）</label>
                     <div v-if="cFlow.lng" class="zg-mloc">
                       <div>经度 {{ cFlow.lng.toFixed(6) }} · 纬度 {{ cFlow.lat.toFixed(6) }}</div>
                       <div>精度 {{ cFlow.accuracy }}m<span v-if="cFlow.deviation !== null"> · 线路偏差 {{ cFlow.deviation }}m</span></div>
@@ -264,7 +267,7 @@
                     </div>
                     <el-button size="small" @click="cLocate"><el-icon><Location /></el-icon>获取当前定位（模拟 GPS）</el-button>
 
-                    <label>③ 拍照留证（真实上传并读取 EXIF：拍摄时间 / GPS / 设备）</label>
+                    <label>{{ cNeedScan ? '③' : '②' }} 拍照留证（真实上传并读取 EXIF：拍摄时间 / GPS / 设备）</label>
                     <label class="zg-mphoto" :class="{ 'is-on': !!cFlow.photo }">
                       <input type="file" accept="image/*" capture="environment" class="zg-mphoto__input" @change="cPhotoFile" />
                       <template v-if="!cFlow.photo">点击拍照 / 选择现场原图（自动解析 EXIF 拍摄时间、GPS、设备）</template>
@@ -413,6 +416,32 @@
           </div>
         </template>
 
+        <!-- 扫码取景框（手机扫码界面：真实识别二维码图片 / 模拟扫码，识别板号并校验任务号段） -->
+        <div v-if="role === 'construct' && cScan.open" class="zg-scan">
+          <div class="zg-scan__bar">
+            <span>扫描二维板二维码</span>
+            <button class="zg-scan__cancel" @click="cScan.open = false">取消</button>
+          </div>
+          <div class="zg-scan__view">
+            <div class="zg-scan__frame">
+              <span class="zg-scan__corner tl"></span>
+              <span class="zg-scan__corner tr"></span>
+              <span class="zg-scan__corner bl"></span>
+              <span class="zg-scan__corner br"></span>
+              <i class="zg-scan__line"></i>
+            </div>
+            <div class="zg-scan__msg" :class="{ 'is-err': cScan.isErr }">{{ cScan.msg || '将二维板上的二维码放入框内，自动识别板号' }}</div>
+          </div>
+          <div class="zg-scan__acts">
+            <label class="zg-scan__filebtn">
+              <input type="file" accept="image/*" capture="environment" class="zg-scan__file" @change="cScanFile" />
+              {{ cScan.busy ? '识别中…' : '拍照 / 选择二维码图片识别' }}
+            </label>
+            <button class="zg-scan__sim" @click="cSimulateScan">模拟扫码（演示：对准下一块待作业二维板）</button>
+          </div>
+          <div class="zg-scan__tip">识别二维码里的二维板编号（如 WB-01-01-0009），并校验是否属于当前任务号段 / 状态是否可作业；识别成功后才进入「定位 → 拍照 → 提交」，不能手工挑选板号。</div>
+        </div>
+
         <!-- 底部导航 -->
         <div class="zg-phone__tabbar">
           <div class="zg-phone__tab is-active"><el-icon :size="16"><House /></el-icon><span>首页</span></div>
@@ -461,7 +490,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   Iphone, InfoFilled, Connection, Location, Clock, Tickets, House, Bell, User, ArrowRight,
-  Monitor, Warning, DocumentChecked, UserFilled, DataBoard
+  Monitor, Warning, DocumentChecked, UserFilled, DataBoard, Camera, CircleCheckFilled
 } from '@element-plus/icons-vue'
 import {
   plateState,
@@ -626,15 +655,10 @@ function pendingCollectCount(t) {
   return platesOfSection(t.sectionId).filter((p) => p.seq >= t.fromSeq && p.seq <= t.toSeq && ['已装板', '待整改'].includes(p.status)).length
 }
 
-const cFlowPlates = computed(() => {
-  const f = cFlow
-  if (f.type !== 'weld' && f.type !== 'collect') return []
-  const task = getTask(f.taskId)
-  if (!task) return []
-  return platesOfSection(task.sectionId).filter(
-    (p) => p.seq >= task.fromSeq && p.seq <= task.toSeq && (f.type === 'weld' ? p.status === '已发放' : ['已装板', '待整改'].includes(p.status))
-  )
-})
+// 需要「扫码验证二维板」的流程：装板 / 坐标采集 / 坐标采集整改
+const cNeedScan = computed(() => cFlow.type === 'weld' || cFlow.type === 'collect' || (cFlow.type === 'rectify' && cFlow.rectType === '坐标采集'))
+const cScannedPlate = computed(() => (cFlow.plateNo ? getPlate(cFlow.plateNo) : null))
+const cScan = reactive({ open: false, msg: '', isErr: false, busy: false })
 
 const cAlsoCollectTask = computed(() => {
   if (cFlow.type !== 'weld' || !cFlow.plateNo) return null
@@ -652,6 +676,7 @@ function resetFlow() {
     open: false, type: '', taskId: '', plateNo: '', rectId: '', rectType: '', targetNo: '', reason: '', sectionId: '',
     lng: null, lat: null, accuracy: null, photo: null, exifMsg: '', exifBad: false, alsoCollect: false, deviation: null, qualified: null
   })
+  Object.assign(cScan, { open: false, msg: '', isErr: false, busy: false })
 }
 function cCloseFlow() {
   resetFlow()
@@ -670,13 +695,112 @@ function openCollectFlow(t) {
 }
 function openRectifyFlow(r) {
   resetFlow()
-  Object.assign(cFlow, { open: true, type: 'rectify', rectId: r.id, rectType: r.type, targetNo: r.targetNo, reason: r.reason, sectionId: r.sectionId, taskId: r.taskId, plateNo: r.type === '坐标采集' ? r.targetNo : '' })
+  Object.assign(cFlow, { open: true, type: 'rectify', rectId: r.id, rectType: r.type, targetNo: r.targetNo, reason: r.reason, sectionId: r.sectionId, taskId: r.taskId })
 }
-function cPickPlate(plateNo) {
-  cFlow.plateNo = plateNo
-  cFlow.lng = null
-  cFlow.deviation = null
-  cFlow.qualified = null
+
+// ---------- 扫码识别二维板（真实识别二维码图片 / 模拟扫码；禁止从列表手工挑选板号） ----------
+function cOpenScan() {
+  Object.assign(cScan, { open: true, msg: '', isErr: false, busy: false })
+}
+/** 校验扫码结果：必须是二维板二维码；属于当前任务号段；状态允许作业；整改须与整改对象一致 */
+function cApplyScan(raw) {
+  const code = String(raw || '').trim().toUpperCase()
+  if (!code) {
+    Object.assign(cScan, { msg: '未识别到二维码内容，请重新对准二维板二维码', isErr: true })
+    return false
+  }
+  const plate = getPlate(code)
+  if (!plate) {
+    Object.assign(cScan, { msg: `识别到「${code}」，不是二维板二维码`, isErr: true })
+    return false
+  }
+  const f = cFlow
+  if (f.type === 'rectify' && f.rectType === '坐标采集') {
+    if (plate.plateNo !== f.targetNo) {
+      Object.assign(cScan, { msg: `扫描到 ${plate.plateNo}，与整改对象 ${f.targetNo} 不符，请扫描整改单指定的二维板`, isErr: true })
+      return false
+    }
+  } else {
+    const task = getTask(f.taskId)
+    if (task && (plate.sectionId !== task.sectionId || plate.seq < task.fromSeq || plate.seq > task.toSeq)) {
+      const sec = getSection(task.sectionId)
+      Object.assign(cScan, { msg: `${plate.plateNo} 不属于当前任务号段（${sec?.name || ''} ${rangeText(task)}），请核对二维码`, isErr: true })
+      return false
+    }
+    if (f.type === 'weld' && plate.status !== '已发放') {
+      Object.assign(cScan, { msg: `${plate.plateNo} 当前状态为「${plate.status}」，不可装板（需为「已发放」）`, isErr: true })
+      return false
+    }
+    if (f.type === 'collect' && !['已装板', '待整改'].includes(plate.status)) {
+      Object.assign(cScan, { msg: `${plate.plateNo} 当前状态为「${plate.status}」，需先完成装板才能采集坐标`, isErr: true })
+      return false
+    }
+  }
+  f.plateNo = plate.plateNo
+  f.lng = null
+  f.lat = null
+  f.accuracy = null
+  f.deviation = null
+  f.qualified = null
+  cExifCheck()
+  Object.assign(cScan, { open: false, msg: '', isErr: false, busy: false })
+  Toast.success(`扫码成功：${plate.plateNo}（${plate.poleNo || '待绑定灯杆'} · ${plate.status}）`)
+  return true
+}
+/** 模拟扫码（演示）：按号段顺序模拟扫到下一块待作业二维板（整改则扫到整改对象） */
+function cSimulateScan() {
+  const f = cFlow
+  if (f.type === 'rectify' && f.rectType === '坐标采集') {
+    cApplyScan(f.targetNo)
+    return
+  }
+  const task = getTask(f.taskId)
+  if (!task) {
+    Object.assign(cScan, { msg: '任务不存在', isErr: true })
+    return
+  }
+  const cands = platesOfSection(task.sectionId)
+    .filter((p) => p.seq >= task.fromSeq && p.seq <= task.toSeq)
+    .filter((p) => (f.type === 'weld' ? p.status === '已发放' : ['已装板', '待整改'].includes(p.status)))
+    .sort((a, b) => a.seq - b.seq)
+  if (!cands.length) {
+    Object.assign(cScan, { msg: f.type === 'weld' ? '当前任务号段内没有待装板的二维板' : '当前任务号段内没有可采集坐标的二维板（需先完成装板）', isErr: true })
+    return
+  }
+  cApplyScan(cands[0].plateNo)
+}
+/** 拍照 / 选择二维码图片 → jsQR 解码二维码内容 → 校验板号 */
+async function cScanFile(e) {
+  const file = e.target.files && e.target.files[0]
+  if (!file) return
+  Object.assign(cScan, { busy: true, msg: '正在识别二维码…', isErr: false })
+  try {
+    const mod = await import('jsqr')
+    const jsQR = mod.default || mod
+    const bmp = await createImageBitmap(file)
+    const maxSide = 720
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+    const w = Math.max(1, Math.round(bmp.width * scale))
+    const h = Math.max(1, Math.round(bmp.height * scale))
+    const cv = document.createElement('canvas')
+    cv.width = w
+    cv.height = h
+    const ctx = cv.getContext('2d', { willReadFrequently: true })
+    ctx.drawImage(bmp, 0, 0, w, h)
+    if (bmp.close) bmp.close()
+    const img = ctx.getImageData(0, 0, w, h)
+    const res = jsQR(img.data, w, h, { inversionAttempts: 'attemptBoth' })
+    if (!res || !res.data) {
+      Object.assign(cScan, { busy: false, msg: '未识别到二维码，请对准二维板上的二维码重新拍摄', isErr: true })
+      return
+    }
+    cScan.busy = false
+    cApplyScan(res.data)
+  } catch (err) {
+    Object.assign(cScan, { busy: false, msg: '二维码识别失败，请重新拍摄清晰的二维码图片', isErr: true })
+  } finally {
+    e.target.value = ''
+  }
 }
 function cLocate() {
   const f = cFlow
@@ -792,7 +916,7 @@ function cSubmit() {
     Toast.success(`立杆上报成功，已生成灯杆档案 ${res.pole.poleNo}`)
     cCloseFlow()
   } else if (f.type === 'weld') {
-    if (!f.plateNo) return Toast.warning('请先扫码选择二维板')
+    if (!f.plateNo) return Toast.warning('请先扫码识别二维板二维码')
     if (!f.lng) return Toast.warning('请先获取定位')
     if (!f.photo) return Toast.warning('请先拍照留证')
     const res = submitPlateWeld({ taskId: f.taskId, plateNo: f.plateNo, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
@@ -805,7 +929,7 @@ function cSubmit() {
     Toast.success(msg)
     cCloseFlow()
   } else if (f.type === 'collect') {
-    if (!f.plateNo) return Toast.warning('请先扫码选择二维板')
+    if (!f.plateNo) return Toast.warning('请先扫码识别二维板二维码')
     if (!f.lng) return Toast.warning('请先获取定位')
     if (!f.photo) return Toast.warning('请先拍照留证')
     const res = submitCoordCollect({ taskId: f.taskId, plateNo: f.plateNo, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
@@ -813,6 +937,11 @@ function cSubmit() {
     Toast.success(res.qualified ? `坐标采集成功，线路偏差 ${res.record.deviation}m（合格）` : `已上报，但偏差 ${res.record.deviation}m 超过阈值，验收可能驳回`)
     cCloseFlow()
   } else if (f.type === 'rectify') {
+    if (f.rectType === '坐标采集') {
+      if (!f.plateNo) return Toast.warning('请先扫码识别整改单指定的二维板二维码')
+      if (!f.lng) return Toast.warning('请先获取定位')
+      if (!f.photo) return Toast.warning('请先拍照留证')
+    }
     const res = submitRectify({ rectificationId: f.rectId, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
     if (!res.ok) return Toast.warning(res.msg)
     Toast.success('整改重报成功，已进入「待复验」')
@@ -1007,13 +1136,53 @@ function go(path) {
   label { font-size: 11.5px; color: #64748b; }
   &__obj { font-size: 12px; color: #334155; background: #f8fafc; border-radius: 8px; padding: 6px 8px; }
 }
-.zg-mplates { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
-.zg-mplate {
-  display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 7px 9px; border-radius: 8px;
-  border: 1px solid #e2e8f0; background: #fff; cursor: pointer; transition: all 0.18s ease;
-  b { font-size: 12px; color: #1e293b; font-family: ui-monospace, monospace; }
-  span { font-size: 10.5px; color: #64748b; }
-  &.is-on { border-color: #6366f1; background: #eef2ff; }
+.zg-mscan-entry { display: flex; flex-direction: column; gap: 6px; }
+.zg-mscan-hint { font-size: 10.5px; color: #94a3b8; line-height: 1.6; }
+.zg-mscanok {
+  display: flex; flex-direction: column; gap: 3px; padding: 9px 10px; border-radius: 9px;
+  border: 1px solid #a7f3d0; background: #ecfdf5;
+  &__top { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; color: #047857; }
+  &__no { font-size: 14px; font-weight: 800; color: #065f46; font-family: ui-monospace, monospace; letter-spacing: 0.4px; }
+  &__meta { font-size: 11px; color: #059669; }
+  .el-button { align-self: flex-start; padding-left: 0; }
+}
+/* 扫码取景框（覆盖手机屏幕） */
+.zg-scan {
+  position: absolute; inset: 0; z-index: 30; background: #0b1220; color: #f8fafc;
+  display: flex; flex-direction: column; padding: 46px 18px 22px;
+  &__bar { display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; margin-bottom: 12px; }
+  &__cancel { background: rgba(255, 255, 255, 0.14); border: none; color: #f8fafc; font-size: 11.5px; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+  &__view { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+  &__frame {
+    position: relative; width: 196px; height: 196px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05); overflow: hidden;
+  }
+  &__corner {
+    position: absolute; width: 22px; height: 22px; border: 3px solid #818cf8;
+    &.tl { top: 0; left: 0; border-right: none; border-bottom: none; border-radius: 8px 0 0 0; }
+    &.tr { top: 0; right: 0; border-left: none; border-bottom: none; border-radius: 0 8px 0 0; }
+    &.bl { bottom: 0; left: 0; border-right: none; border-top: none; border-radius: 0 0 0 8px; }
+    &.br { bottom: 0; right: 0; border-left: none; border-top: none; border-radius: 0 0 8px 0; }
+  }
+  &__line {
+    position: absolute; left: 10px; right: 10px; height: 2px;
+    background: linear-gradient(90deg, transparent, #a5b4fc, transparent);
+    box-shadow: 0 0 10px #818cf8; animation: zg-scanline 1.9s ease-in-out infinite;
+  }
+  &__msg { font-size: 11.5px; color: #cbd5e1; text-align: center; line-height: 1.6; padding: 0 10px; &.is-err { color: #fca5a5; } }
+  &__acts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+  &__filebtn {
+    display: block; text-align: center; padding: 9px 10px; border-radius: 9px;
+    background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  &__file { display: none; }
+  &__sim { padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(148, 163, 184, 0.5); background: transparent; color: #cbd5e1; font-size: 11.5px; cursor: pointer; }
+  &__tip { margin-top: 10px; font-size: 10.5px; color: #94a3b8; line-height: 1.6; }
+}
+@keyframes zg-scanline {
+  0% { top: 10px; }
+  50% { top: 184px; }
+  100% { top: 10px; }
 }
 .zg-mloc { background: #f8fafc; border-radius: 8px; padding: 8px 9px; font-size: 11.5px; color: #334155; display: flex; flex-direction: column; gap: 4px; }
 .zg-mphoto {
