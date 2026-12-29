@@ -344,21 +344,22 @@
                   </div>
                 </template>
 
-                <!-- ② 设备挂接 -->
+                <!-- ② 设备挂接（信息采集任务：现场扫码后才知道是什么设备） -->
                 <template v-else-if="cStepKey === 'dev'">
                   <div class="zg-ez-card">
-                    <div class="zg-ez-sec">按顺序点「去挂接」，从本工单设备里选</div>
+                    <div class="zg-ez-sec">现场扫设备二维码，扫完才知道是什么设备</div>
                     <div v-for="slot in cNeedSlots" :key="slot" class="zg-ez-dev" :class="{ 'is-ok': !!cFlow.devices[slot] }">
                       <div class="zg-ez-dev__head">
                         <b>{{ SLOT_LABEL[slot] }}</b>
-                        <span>应装：{{ cWo?.bom?.[slot]?.model }}</span>
+                        <span>现场扫码识别</span>
                       </div>
                       <template v-if="cFlow.devices[slot]">
-                        <div class="zg-ez-dev__ok">✓ 已挂接 {{ cFlow.devices[slot] }}</div>
-                        <button class="zg-ez-link" @click="cOpenDeviceSheet(slot)">换一个</button>
+                        <div class="zg-ez-dev__ok">✓ {{ cFlow.devices[slot] }}</div>
+                        <div v-if="cFlow.deviceInfo[slot]" class="zg-ez-dev__info">{{ cFlow.deviceInfo[slot].name }} · {{ cFlow.deviceInfo[slot].model }} · {{ cFlow.deviceInfo[slot].maker }} · 资产 {{ cFlow.deviceInfo[slot].assetCode }}</div>
+                        <button class="zg-ez-link" @click="cOpenDeviceSheet(slot)">扫错了？重新扫</button>
                       </template>
                       <template v-else>
-                        <button class="zg-ez-btn zg-ez-btn--primary" @click="cOpenDeviceSheet(slot)">去挂接{{ SLOT_LABEL[slot] }}</button>
+                        <button class="zg-ez-btn zg-ez-btn--primary" @click="cOpenDeviceSheet(slot)">点这里 扫{{ SLOT_LABEL[slot] }}二维码</button>
                       </template>
                     </div>
                     <div v-if="!cNeedSlots.length" class="zg-ez-ok"><b>✓ 本任务不用挂接设备</b></div>
@@ -495,13 +496,13 @@
           <div class="zg-scan__tip">只认本工单已发放的二维码板，一块板只能绑一个杆位</div>
         </div>
 
-        <!-- 设备挂接选择（大按钮列表，含拦截样例） -->
+        <!-- 设备扫码（大按钮列表：只显示设备二维码编码，点扫后才知道是什么设备；含拦截样例） -->
         <div v-if="role === 'construct' && cDevSheet.open" class="zg-sheet">
           <div class="zg-sheet__bar">
-            <span>选{{ SLOT_LABEL[cDevSheet.slot] }}</span>
+            <span>扫{{ SLOT_LABEL[cDevSheet.slot] }}二维码</span>
             <button class="zg-sheet__cancel" @click="cDevSheet.open = false">关闭</button>
           </div>
-          <div class="zg-sheet__tip">点一个本工单已签收的设备（绿色可用，红色不能选）</div>
+          <div class="zg-sheet__tip">点一下 = 扫这个设备二维码，扫完才知道是什么设备（绿色可用，红色不能用）</div>
           <div class="zg-sheet__list">
             <button v-for="d in cDevSheet.items" :key="d.code" class="zg-sheet__item" :class="{ 'is-bad': d.bad, 'is-on': cFlow.devices[cDevSheet.slot] === d.code }" @click="cPickDevice(d)">
               <b>{{ d.code }}</b>
@@ -572,7 +573,7 @@ import {
   pointToPolylineM,
   submitPolePosition,
   submitPoleRectify,
-  checkDeviceForWo,
+  checkDevice,
   gradeFor,
   isWorkerActive,
   markWorkerLogin,
@@ -709,6 +710,7 @@ const cFlow = reactive({
   lng: null, lat: null, accuracy: null, grade: '', nearRoadId: '',
   photo: null, exifMsg: '', exifBad: false,
   devices: { pole: '', lamp: '', ctrl: '' },
+  deviceInfo: { pole: null, lamp: null, ctrl: null },
   resultText: ''
 })
 const cStep = ref(0)
@@ -717,8 +719,7 @@ const cWo = computed(() => (cFlow.woId ? getWorkOrder(cFlow.woId) : null))
 const cFlowTitle = computed(() => (cFlow.mode === 'rectify' ? '整改重报' : cWo.value ? cWo.value.type + '施工' : '施工'))
 const cNeedSlots = computed(() => {
   if (cFlow.mode === 'rectify') return [] // 整改重报只重新采集位置与照片，设备沿用原挂接
-  const bom = cWo.value?.bom || {}
-  return ['pole', 'lamp', 'ctrl'].filter((s) => bom[s] && bom[s].qty > 0)
+  return cWo.value?.type === '信息采集' ? ['pole', 'lamp', 'ctrl'] : []
 })
 const cSteps = computed(() => {
   if (cFlow.mode === 'rectify') return [{ key: 'pos', name: '位置重采' }, { key: 'submit', name: '检查提交' }]
@@ -751,6 +752,7 @@ function resetFlow() {
     lng: null, lat: null, accuracy: null, grade: '', nearRoadId: '',
     photo: null, exifMsg: '', exifBad: false,
     devices: { pole: '', lamp: '', ctrl: '' },
+    deviceInfo: { pole: null, lamp: null, ctrl: null },
     resultText: ''
   })
   cStep.value = 0
@@ -975,29 +977,25 @@ async function cScanFile(e) {
   }
 }
 
-// ---------- 设备挂接（从本工单已签收设备池里点选；含拦截样例） ----------
+// ---------- 设备挂接（信息采集任务：现场扫码识别设备；全局设备台账，扫码后才知道是什么设备） ----------
 const cDevSheet = reactive({ open: false, slot: '', items: [] })
 function cOpenDeviceSheet(slot) {
-  const wo = cWo.value
-  if (!wo) return
-  const bom = wo.bom?.[slot] || { model: '', qty: 0 }
   const excludeId = 'PO-' + cFlow.plateNo
   const pool = plateState.devicePool.filter((d) => d.type === slot)
   const list = []
   pool
-    .filter((d) => d.woId === wo.id && d.status === '已签收' && d.model === bom.model && (!d.boundPoleId || d.boundPoleId === excludeId))
-    .forEach((d) => list.push({ code: d.code, sub: `${d.maker} · ${d.model} · 资产 ${d.assetCode}`, bad: false }))
+    .filter((d) => d.status === '已出库' && !d.boundPoleId)
+    .forEach((d) => list.push({ code: d.code, sub: '点一下 = 扫这个设备二维码', bad: false }))
   pool
-    .filter((d) => !(d.woId === wo.id && d.status === '已签收' && d.model === bom.model && (!d.boundPoleId || d.boundPoleId === excludeId)))
+    .filter((d) => !(d.status === '已出库' && !d.boundPoleId))
     .forEach((d) => {
       let badText = ''
-      if (d.boundPoleId && d.boundPoleId !== excludeId) badText = '已经被别的杆位用了'
-      else if (d.woId !== wo.id) badText = `不是本工单的（${d.woId}）`
-      else if (d.status !== '已签收') badText = `${d.status}，不能用`
-      else if (d.model !== bom.model) badText = `型号不对（${d.model}）`
-      if (badText) list.push({ code: d.code, sub: `${d.maker} · ${d.model}`, bad: true, badText })
+      if (d.status === '已退库') badText = '已退库，不能用'
+      else if (d.boundPoleId && d.boundPoleId !== excludeId) badText = '已被其他杆位挂接'
+      else if (d.boundPoleId === excludeId) badText = '已挂接在当前杆位'
+      if (badText) list.push({ code: d.code, sub: '', bad: true, badText })
     })
-  list.push({ code: 'QX-0000-9999', sub: '系统里没有这个设备', bad: true, badText: '未知设备，不能用' })
+  list.push({ code: 'QX-0000-9999', sub: '未知二维码', bad: true, badText: '系统里没有这个设备' })
   cDevSheet.slot = slot
   cDevSheet.items = list
   cDevSheet.open = true
@@ -1005,11 +1003,13 @@ function cOpenDeviceSheet(slot) {
 function cPickDevice(item) {
   if (item.bad) return Toast.warning(`${item.code}：${item.badText}`)
   const slot = cDevSheet.slot
-  const r = checkDeviceForWo({ woId: cFlow.woId, slot, code: item.code, excludePoleId: 'PO-' + cFlow.plateNo })
+  const r = checkDevice({ code: item.code, excludePoleId: 'PO-' + cFlow.plateNo })
   if (!r.ok) return Toast.warning(r.msg)
-  cFlow.devices[slot] = item.code
+  if (r.device.type !== slot) return Toast.warning(`${r.device.code} 不是${SLOT_LABEL[slot]}，请扫${SLOT_LABEL[slot]}的二维码`)
+  cFlow.devices[slot] = r.device.code
+  cFlow.deviceInfo[slot] = { name: r.device.name, model: r.device.model, maker: r.device.maker, assetCode: r.device.assetCode }
   cDevSheet.open = false
-  Toast.success(`已挂接 ${item.code}`)
+  Toast.success(`扫码识别：${r.device.name} · ${r.device.model} · ${r.device.maker} · 资产 ${r.device.assetCode}`)
 }
 
 // ---------- 步骤校验（大白话提示「还差：xxx」） ----------
@@ -1045,7 +1045,7 @@ const cCheckItems = computed(() => {
   const posOk = !!f.plateNo && f.lng != null && f.grade !== 'D' && !!f.roadId && !cRoadMismatch.value && !!f.roadSide && cStakeOk.value
   return [
     { name: '已扫码识别二维码板' + (f.plateNo ? '（' + f.plateNo + '）' : ''), ok: !!f.plateNo },
-    { name: needSlots.length ? `设备已挂接（${bound}/${needSlots.length}）` : '本任务不用挂接设备', ok: bound === needSlots.length },
+    ...(needSlots.length ? [{ name: `设备已挂接（${bound}/${needSlots.length}）`, ok: bound === needSlots.length }] : []),
     { name: '位置已采集（定位 + 道路 + 道路侧）', ok: posOk },
     { name: '全景照片已拍', ok: !!f.photo },
     { name: '现场没有异常', ok: true }
@@ -1446,6 +1446,7 @@ function go(path) {
   &.is-ok { border-color: #a7f3d0; background: #f6fef9; }
   &__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; b { font-size: 16px; color: #1e293b; } span { font-size: 12.5px; color: #64748b; } }
   &__ok { font-size: 15px; font-weight: 800; color: #047857; font-family: ui-monospace, monospace; }
+  &__info { font-size: 12.5px; color: #065f46; line-height: 1.5; font-weight: 600; }
 }
 .zg-ez-check {
   display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca;

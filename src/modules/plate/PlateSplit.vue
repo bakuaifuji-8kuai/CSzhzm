@@ -1,8 +1,8 @@
 <!--
   力唯中天数智照明 · 二维板实施与验收 · 二维板实施分包（工单派发）
   业务域：plate
-  功能：直接派单给施工队（任务类型 + 计划数量 + 完成期限 + BOM 设备），不指定线路/路段/号段；
-       派单自动发放对应数量二维码并生成已签收设备池；作业位置与归属道路由施工队现场上报确定
+  功能：直接派单给施工队（任务类型：立杆 / 装板 / 信息采集 + 计划数量 + 完成期限），不指定线路/路段/号段，不预设设备型号；
+       派单自动发放对应数量二维码；作业位置与归属道路由施工队现场上报确定；信息采集任务的设备由现场扫码识别后挂接
 -->
 <template>
   <section class="zg-psplit">
@@ -33,7 +33,7 @@
     <div class="zg-panel">
       <div class="zg-panel__title">
         <span>施工工单（{{ plateState.workOrders.length }}）</span>
-        <span class="zg-panel__hint">派单必须设置完成期限（不晚于项目结束日期）；系统按计划数量自动发放二维码，并按 BOM 生成已签收设备池；逾期工单标红并在施工端提醒</span>
+        <span class="zg-panel__hint">派单必须设置完成期限（不晚于项目结束日期）；系统按计划数量自动发放二维码；信息采集任务的设备由施工队到现场扫码识别挂接（派单不预设设备）；逾期工单标红并在施工端提醒</span>
       </div>
       <el-table :data="plateState.workOrders" stripe size="small" class="zg-table" :row-class-name="rowClassName">
         <el-table-column label="工单号" width="130">
@@ -55,9 +55,9 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="设备挂接（BOM）" min-width="190">
+        <el-table-column label="现场采集方式" min-width="190">
           <template #default="{ row }">
-            <span class="zg-bom">{{ bomText(row) }}</span>
+            <span class="zg-bom">{{ fieldText(row.type) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="完成期限" width="176">
@@ -119,12 +119,11 @@
             必填：不得早于今天，且须在项目结束日期（{{ projEndDate }}）前完成；到期未完成将标记「已逾期」并在施工端提醒。
           </div>
         </el-form-item>
-        <el-form-item label="设备挂接（BOM）">
+        <el-form-item label="现场采集方式">
           <div class="zg-bomlist">
-            <span v-for="b in bomLines" :key="b" class="zg-bomchip">{{ b }}</span>
-            <span v-if="!bomLines.length" class="zg-tip">本任务无需挂接设备（仅扫码 + 位置初采）</span>
+            <span v-for="b in fieldLines" :key="b" class="zg-bomchip">{{ b }}</span>
           </div>
-          <div class="zg-tip" style="width: 100%">派单后按 BOM 自动生成已签收设备池（每杆位 1 套），施工端扫码挂接时校验型号 / 工单 / 签收状态</div>
+          <div class="zg-tip" style="width: 100%">{{ woDlg.model.type === '信息采集' ? '信息采集 = 位置/坐标采集 + 设备挂接：施工队到现场扫二维码板后，再扫设备二维码（杆体 / 灯具 / 单灯控制器），扫码后系统才识别是什么设备并挂接；派单不确定具体设备型号' : '扫码识别二维码板 → 位置采集（定位 / 道路 / 桩号 / 道路侧 / 全景照片）→ 检查提交，无需挂接设备' }}</div>
         </el-form-item>
         <el-form-item label="二维码发放">
           <span class="zg-tip">
@@ -156,8 +155,7 @@ import {
   taskStatusTag,
   taskDeadlineState,
   todayYmd,
-  TASK_TYPES,
-  bomForType
+  TASK_TYPES
 } from '@/shared/stores/plateStore.js'
 
 const router = useRouter()
@@ -187,13 +185,9 @@ function typeTag(type) {
   if (type === '装板') return 'primary'
   return 'success'
 }
-function bomText(row) {
-  const b = row.bom || {}
-  const parts = []
-  if (b.pole?.qty) parts.push(`杆体×${b.pole.qty}`)
-  if (b.lamp?.qty) parts.push(`灯具×${b.lamp.qty}`)
-  if (b.ctrl?.qty) parts.push(`控制器×${b.ctrl.qty}`)
-  return parts.length ? parts.join(' + ') : '无需设备（仅位置初采）'
+function fieldText(type) {
+  if (type === '信息采集') return '位置采集 + 现场扫码挂接设备（杆体/灯具/控制器）'
+  return '扫码 + 位置采集 + 全景照片（无需设备）'
 }
 
 // ---------- 完成期限 ----------
@@ -235,17 +229,13 @@ function rowClassName({ row }) {
 const woDlg = reactive({ open: false, model: { teamId: '', type: '立杆', planQty: 5, deadline: '' } })
 const qtyUnit = computed(() => (woDlg.model.type === '立杆' ? '根' : woDlg.model.type === '装板' ? '块' : '个杆位'))
 const typeHint = computed(() => {
-  if (woDlg.model.type === '立杆') return '施工端：扫码 → 位置初采（定位/道路/桩号/道路侧/照片）→ 设备挂接（杆体+灯具+控制器）→ 自检移交'
-  if (woDlg.model.type === '装板') return '施工端：扫码 → 位置初采 → 设备挂接（灯具+控制器）→ 自检移交'
-  return '施工端：扫码 → 位置初采（定位/道路/桩号/道路侧/照片）→ 自检移交（无需挂接设备）'
+  if (woDlg.model.type === '立杆') return '施工端：扫码 → 位置采集（定位/道路/桩号/道路侧/全景照片）→ 检查提交'
+  if (woDlg.model.type === '装板') return '施工端：扫码 → 位置采集（定位/道路/桩号/道路侧/全景照片）→ 检查提交'
+  return '信息采集（采集类任务）：位置/坐标采集 + 设备挂接（现场扫码识别设备，派单不确定具体设备）'
 })
-const bomLines = computed(() => {
-  const b = bomForType(woDlg.model.type)
-  const out = []
-  if (b.pole.qty) out.push(`物理杆体 · ${b.pole.model} × ${b.pole.qty}`)
-  if (b.lamp.qty) out.push(`灯具 · ${b.lamp.model} × ${b.lamp.qty}`)
-  if (b.ctrl.qty) out.push(`单灯控制器 · ${b.ctrl.model} × ${b.ctrl.qty}`)
-  return out
+const fieldLines = computed(() => {
+  if (woDlg.model.type === '信息采集') return ['位置采集（坐标/道路/道路侧/全景照片）', '设备挂接（现场扫码识别）', '检查提交（5 项自检）']
+  return ['扫码识别二维码板', '位置采集（定位/道路/道路侧/全景照片）', '检查提交（4 项自检）']
 })
 function openWoDlg() {
   const proj = getProject(plateState.projects[0]?.id || 'P1')

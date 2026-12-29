@@ -456,10 +456,14 @@ function openEvidence(row) {
   const time = row.submittedAt || ''
   const lnglat = `经度 ${row.lng.toFixed(6)} · 纬度 ${row.lat.toFixed(6)} · 精度 ${row.accuracy}m`
   const dev = row.devices || {}
-  const devText = ['pole', 'lamp', 'ctrl']
-    .filter((s) => dev[s])
-    .map((s) => `${s === 'pole' ? '杆体' : s === 'lamp' ? '灯具' : '控制器'} ${dev[s]}`)
-    .join(' / ') || '—'
+  const devText =
+    ['pole', 'lamp', 'ctrl']
+      .filter((s) => dev[s])
+      .map((s) => {
+        const d = plateState.devicePool.find((x) => x.code === dev[s])
+        return `${s === 'pole' ? '杆体' : s === 'lamp' ? '灯具' : '控制器'} ${dev[s]}${d ? `（${d.name} · ${d.model} · ${d.maker} · 资产 ${d.assetCode}）` : ''}`
+      })
+      .join('；') || '—'
   const items = [
     { label: '杆位业务编号', value: row.code },
     { label: '关联工单', value: row.woId || '-' },
@@ -471,6 +475,7 @@ function openEvidence(row) {
     { label: '定位精度 / 等级', value: `${row.accuracy}m · ${row.grade} 级${row.grade === 'C' ? '（待复测）' : ''}`, tone: row.grade === 'C' ? 'warn' : '' },
     { label: '线路偏差', value: `${row.offsetM} m` + (row.offsetM > plateState.config.maxDeviation ? '（超过允许值）' : ''), tone: row.offsetM > plateState.config.maxDeviation ? 'bad' : 'ok' },
     { label: '挂接设备', value: devText },
+    { label: '设备挂接来源', value: row.deviceWoId ? `${row.deviceWoId} · ${row.deviceWorkerName || '-'} · ${row.deviceAttachedAt || '-'}` : '—（立杆/装板任务不挂设备）' },
     { label: '验收状态', value: row.positionStatus, tone: row.positionStatus === '验收通过' ? 'ok' : row.positionStatus === '驳回待整改' ? 'bad' : '' }
   ]
   const ev = buildExifEvidence(photos, { time, lnglat, lng: row.lng, lat: row.lat })

@@ -7,7 +7,7 @@
 import { reactive, watch } from 'vue'
 
 export const PLATE_STORAGE_KEY = 'zg_plate_store_v1'
-export const STORE_VERSION = 6
+export const STORE_VERSION = 7
 
 /** 可配置校验阈值 */
 export const DEFAULT_CONFIG = {
@@ -20,16 +20,10 @@ export const DEFAULT_CONFIG = {
   samePointMin: 3 // 同点防重（米）
 }
 
-export const TASK_TYPES = ['立杆', '装板', '坐标采集']
+export const TASK_TYPES = ['立杆', '装板', '信息采集']
 export const ROAD_SIDES = ['东侧', '南侧', '西侧', '北侧', '中央分隔带']
 export const SLOT_LABEL = { pole: '物理杆体', lamp: '灯具', ctrl: '单灯控制器' }
-
-/** 工单默认 BOM：立杆=杆体+灯具+控制器；装板=灯具+控制器；坐标采集=无设备（仅位置初采） */
-export function bomForType(type) {
-  if (type === '立杆') return { pole: { model: '8m 单臂杆', qty: 1 }, lamp: { model: 'LED-120W', qty: 1 }, ctrl: { model: 'ZK-LC-100', qty: 1 } }
-  if (type === '装板') return { pole: { model: '', qty: 0 }, lamp: { model: 'LED-120W', qty: 1 }, ctrl: { model: 'ZK-LC-100', qty: 1 } }
-  return { pole: { model: '', qty: 0 }, lamp: { model: '', qty: 0 }, ctrl: { model: '', qty: 0 } }
-}
+export const SLOT_KEYS = ['pole', 'lamp', 'ctrl']
 
 // ───────────────────────── 地理计算工具 ─────────────────────────
 export function haversineM(lng1, lat1, lng2, lat2) {
@@ -287,14 +281,15 @@ function buildSeed() {
   const teamOf = (id) => teams.find((t) => t.id === id)
   const workerOf = (id) => workers.find((w) => w.id === id)
 
-  // ---- 工单（直接派给施工队，不指定线路/路段/号段；BOM 决定设备挂接槽位） ----
+  // ---- 工单（直接派给施工队：立杆 / 装板 / 信息采集；不指定线路/路段/号段，不预设设备型号） ----
   const WO_DEFS = [
     { no: 1, type: '立杆', teamId: 'TM1', planQty: 6, deadline: '2026-12-26', createdAt: '2026-12-05 09:00:00' },
     { no: 2, type: '装板', teamId: 'TM1', planQty: 5, deadline: '2026-12-31', createdAt: '2026-12-06 09:00:00' },
-    { no: 3, type: '坐标采集', teamId: 'TM2', planQty: 4, deadline: '2026-12-22', createdAt: '2026-12-07 09:00:00' },
+    { no: 3, type: '信息采集', teamId: 'TM2', planQty: 4, deadline: '2026-12-22', createdAt: '2026-12-07 09:00:00' },
     { no: 4, type: '立杆', teamId: 'TM3', planQty: 5, deadline: '2027-01-15', createdAt: '2026-12-08 09:00:00' },
     { no: 5, type: '装板', teamId: 'TM3', planQty: 4, deadline: '2027-01-10', createdAt: '2026-12-10 09:00:00' },
-    { no: 6, type: '立杆', teamId: 'TM2', planQty: 4, deadline: '2026-12-20', createdAt: '2026-12-02 09:00:00' }
+    { no: 6, type: '立杆', teamId: 'TM2', planQty: 4, deadline: '2026-12-20', createdAt: '2026-12-02 09:00:00' },
+    { no: 7, type: '信息采集', teamId: 'TM1', planQty: 3, deadline: '2027-01-08', createdAt: '2026-12-15 09:00:00' }
   ]
   WO_DEFS.forEach((d) => {
     const woNo = `WO-2026-${pad(d.no, 3)}`
@@ -308,43 +303,48 @@ function buildSeed() {
       doneQty: 0,
       deadline: d.deadline,
       status: '待开始',
-      bom: bomForType(d.type),
       createdAt: d.createdAt
     })
   })
 
-  // ---- 设备池：按工单 BOM 生成已签收设备（含少量拦截样例） ----
+  // ---- 设备台账（全局，与工单/型号无关：现场扫码后才知道是什么设备；状态：已出库可挂接 / 已挂接 / 已退库不可用） ----
   let devPoleSeq = 1
   let devLampSeq = 1
   let devCtrlSeq = 1
-  const makeDevice = (type, wo, model) => {
-    let code, maker, assetCode, net = ''
+  const makeDevice = (type, status = '已出库') => {
+    let code, name, maker, model, assetCode, net = ''
     if (type === 'pole') {
       code = `PL-${pad(devPoleSeq++, 4)}`
+      name = '物理杆体'
       maker = '市政杆件厂'
+      model = '8m 单臂杆'
       assetCode = `SZ-${code}`
     } else if (type === 'lamp') {
       code = `FAC-L${pad(devLampSeq++, 4)}`
+      name = '灯具'
       maker = '华灯厂'
+      model = 'LED-120W'
       assetCode = `HD-${code}`
     } else {
       const n = devCtrlSeq++
       code = `FAC-C${pad(n, 4)}`
+      name = '单灯控制器'
       maker = '智控厂'
+      model = 'ZK-LC-100'
       assetCode = `ZK-${code}`
       net = `NET-C${pad(n, 4)}`
     }
-    const dev = { code, type, maker, model, assetCode, net, woId: wo.id, outbound: `LY-2026-${pad(parseInt(wo.woNo.slice(-3), 10), 3)}`, status: '已签收', boundPoleId: '' }
+    const dev = { code, type, name, maker, model, assetCode, net, status, boundPoleId: '' }
     devicePool.push(dev)
     return dev
   }
-  workOrders.forEach((wo) => {
-    ;['pole', 'lamp', 'ctrl'].forEach((slot) => {
-      const b = wo.bom[slot]
-      if (!b || !b.qty) return
-      for (let i = 0; i < wo.planQty * b.qty; i++) makeDevice(slot, wo, b.model)
-    })
-  })
+  for (let i = 0; i < 12; i++) makeDevice('pole')
+  for (let i = 0; i < 14; i++) makeDevice('lamp')
+  for (let i = 0; i < 14; i++) makeDevice('ctrl')
+  // 拦截样例：已退库设备（不可挂接）
+  makeDevice('pole', '已退库')
+  makeDevice('lamp', '已退库')
+  makeDevice('ctrl', '已退库')
 
   // ---- 二维码（全局流水 WB-2026-0001，生成时不带道路信息）----
   const makePlate = (no, batchNo, status, extra = {}) => {
@@ -457,20 +457,24 @@ function buildSeed() {
       createdAt: submittedAt,
       rectifyCount: status === '驳回待整改' ? 1 : 0
     }
-    // 绑定该工单已签收设备（按上报顺序依次占用下一个空闲设备）
-    ;['pole', 'lamp', 'ctrl'].forEach((slot) => {
-      const b = wo.bom[slot]
-      if (!b || !b.qty) return
-      const dev = devicePool.find((d) => d.type === slot && d.woId === woId && d.status === '已签收' && !d.boundPoleId && d.model === b.model)
-      if (dev) {
-        dev.boundPoleId = pole.id
-        pole.devices[slot] = dev.code
-      }
-    })
-    const needSlots = ['pole', 'lamp', 'ctrl'].filter((s) => wo.bom[s] && wo.bom[s].qty > 0)
+    // 信息采集工单：现场扫码挂接设备（杆体/灯具/控制器各 1 件，从全局设备台账取已出库设备）
+    if (wo.type === '信息采集') {
+      SLOT_KEYS.forEach((slot) => {
+        const dev = devicePool.find((d) => d.type === slot && d.status === '已出库' && !d.boundPoleId)
+        if (dev) {
+          dev.status = '已挂接'
+          dev.boundPoleId = pole.id
+          pole.devices[slot] = dev.code
+        }
+      })
+      pole.deviceWoId = wo.id
+      pole.deviceWorkerId = workerId
+      pole.deviceWorkerName = worker.name
+      pole.deviceAttachedAt = submittedAt
+    }
     pole.selfCheck = [
       { name: '二维码已扫码识别并绑定当前杆位', ok: true },
-      { name: needSlots.length ? `杆体/灯具/控制器挂接完成（${needSlots.length}/${needSlots.length}）` : '本任务无需挂接设备', ok: true },
+      ...(wo.type === '信息采集' ? [{ name: '杆体/灯具/控制器挂接完成（3/3）', ok: true }] : []),
       { name: `位置初采完成（${grade} 级，${grade === 'C' ? '待复测' : '初采待确认'}）`, ok: true },
       { name: '周边环境 + 道路全景照片已拍', ok: true },
       { name: '现场无未闭环异常', ok: true }
@@ -510,14 +514,6 @@ function buildSeed() {
     seqNo++
   }
 
-  // ---- 拦截样例设备（设备挂接演示：型号不符 / 他工单 / 已退库 / 待签收） ----
-  devicePool.push(
-    { code: 'FAC-L9007', type: 'lamp', maker: '华灯厂', model: 'LED-60W', assetCode: 'HD-FAC-L9007', net: '', woId: 'WO-2026-001', outbound: 'LY-2026-001', status: '已签收', boundPoleId: '' },
-    { code: 'FAC-L7001', type: 'lamp', maker: '华灯厂', model: 'LED-120W', assetCode: 'HD-FAC-L7001', net: '', woId: 'WO-2026-002', outbound: 'LY-2026-002', status: '已签收', boundPoleId: '' },
-    { code: 'FAC-L8001', type: 'lamp', maker: '华灯厂', model: 'LED-120W', assetCode: 'HD-FAC-L8001', net: '', woId: 'WO-2026-001', outbound: 'LY-2026-001', status: '已退库', boundPoleId: '' },
-    { code: 'PL-0091', type: 'pole', maker: '市政杆件厂', model: '8m 单臂杆', assetCode: 'SZ-PL-0091', net: '', woId: 'WO-2026-001', outbound: 'LY-2026-001', status: '待签收', boundPoleId: '' }
-  )
-
   // ---- 工单状态与已移交数量 ----
   workOrders.forEach((wo) => {
     const ps = poles.filter((p) => p.woId === wo.id)
@@ -555,7 +551,7 @@ function buildSeed() {
     invites,
     config: { ...DEFAULT_CONFIG },
     seq: {
-      wo: 7,
+      wo: 8,
       plate: seqNo,
       batch: 4,
       rect: 2,
@@ -672,70 +668,8 @@ export function taskDeadlineState(task) {
   return { deadline, daysLeft, overdue: false, dueSoon: false, finished: false, tone: 'normal', text: `剩余 ${daysLeft} 天` }
 }
 
-// ───────────────────────── 道路管理（道路字典：名称 + 走向折线 + 地标） ─────────────────────────
-function autoRoadPoints(lengthKm) {
-  const span = Math.max(0.3, Number(lengthKm) || 1) * 0.01019
-  const idx = plateState.roads.length
-  const lng0 = 112.955 + (idx % 5) * 0.008
-  const lat0 = 28.183 + (idx % 3) * 0.003
-  return [
-    [Number(lng0.toFixed(6)), Number(lat0.toFixed(6))],
-    [Number((lng0 + span * 0.5).toFixed(6)), Number((lat0 + 0.0004).toFixed(6))],
-    [Number((lng0 + span).toFixed(6)), Number(lat0.toFixed(6))]
-  ]
-}
-
-export function addRoad({ name, templateId, lengthKm, startDesc, endDesc }) {
-  const n = String(name || '').trim()
-  if (!n) return { ok: false, msg: '请输入道路名称' }
-  if (plateState.roads.some((r) => r.name === n)) return { ok: false, msg: `道路「${n}」已存在` }
-  const tpl = templateId ? ROAD_PRESETS.find((r) => r.id === templateId) : null
-  const points = tpl ? tpl.points.map((p) => [...p]) : autoRoadPoints(lengthKm)
-  const landmarks = tpl
-    ? tpl.landmarks.map((m) => ({ ...m }))
-    : [{ name: startDesc || '起点', t: 0 }, { name: endDesc || '终点', t: 1 }]
-  const id = 'R' + plateState.seq.road++
-  const road = { id, name: n, points, landmarks, createdAt: todayYmd() }
-  plateState.roads.push(road)
-  return { ok: true, road }
-}
-
-export function updateRoad(id, patch) {
-  const r = getRoad(id)
-  if (!r) return { ok: false, msg: '道路不存在' }
-  const n = patch.name !== undefined ? String(patch.name).trim() : r.name
-  if (!n) return { ok: false, msg: '请输入道路名称' }
-  if (n !== r.name && plateState.roads.some((x) => x.id !== id && x.name === n)) return { ok: false, msg: `道路「${n}」已存在` }
-  const oldName = r.name
-  r.name = n
-  if (patch.templateId) {
-    const tpl = ROAD_PRESETS.find((x) => x.id === patch.templateId)
-    if (tpl) {
-      r.points = tpl.points.map((p) => [...p])
-      r.landmarks = tpl.landmarks.map((m) => ({ ...m }))
-    }
-  }
-  if (patch.lengthKm && !patch.templateId) {
-    r.points = autoRoadPoints(patch.lengthKm)
-  }
-  if (n !== oldName) {
-    plateState.poles.forEach((p) => {
-      if (p.roadId === id) p.roadName = n
-    })
-    plateState.rectifications.forEach((x) => {
-      if (x.roadId === id) x.roadName = n
-    })
-  }
-  return { ok: true, road: r }
-}
-
-export function removeRoad(id) {
-  if (plateState.poles.some((p) => p.roadId === id)) return { ok: false, msg: '该道路已有上报杆位，不能删除' }
-  const i = plateState.roads.findIndex((r) => r.id === id)
-  if (i < 0) return { ok: false, msg: '道路不存在' }
-  plateState.roads.splice(i, 1)
-  return { ok: true }
-}
+// ───────────────────────── 道路字典（固定内置，不提供新增/编辑/删除） ─────────────────────────
+// 道路字典仅用于：施工端选所在道路 / 定位附近道路建议 / 验收按道路对比基准；地图标注由「实施地图」直接以项目所在地地图为底图显示上传经纬度
 
 // ───────────────────────── 施工队与外部人员账号管理 ─────────────────────────
 /** 判断外部施工人员账号是否可作业：启用 且 在有效期内 */
@@ -1051,37 +985,9 @@ function refreshWoStatus(wo) {
   else wo.status = '进行中'
 }
 
-/** 生成工单 BOM 对应的已签收设备池（照明公司派单时自动领用签收，施工端扫码挂接时校验） */
-function generatePoolForWo(wo) {
-  const outbound = `LY-2026-${pad(parseInt(String(wo.woNo).slice(-3), 10), 3)}`
-  ;['pole', 'lamp', 'ctrl'].forEach((slot) => {
-    const b = wo.bom[slot]
-    if (!b || !b.qty) return
-    for (let i = 0; i < wo.planQty * b.qty; i++) {
-      let code, maker, assetCode, net = ''
-      if (slot === 'pole') {
-        code = `PL-${pad(plateState.seq.devicePole++, 4)}`
-        maker = '市政杆件厂'
-        assetCode = `SZ-${code}`
-      } else if (slot === 'lamp') {
-        code = `FAC-L${pad(plateState.seq.deviceLamp++, 4)}`
-        maker = '华灯厂'
-        assetCode = `HD-${code}`
-      } else {
-        const n = plateState.seq.deviceCtrl++
-        code = `FAC-C${pad(n, 4)}`
-        maker = '智控厂'
-        assetCode = `ZK-${code}`
-        net = `NET-C${pad(n, 4)}`
-      }
-      plateState.devicePool.push({ code, type: slot, maker, model: b.model, assetCode, net, woId: wo.id, outbound, status: '已签收', boundPoleId: '' })
-    }
-  })
-}
-
-/** 派单给施工队：类型 + 计划数量 + 完成期限（必填）；自动发放计划数量二维码 + 生成已签收设备池 */
+/** 派单给施工队：类型（立杆 / 装板 / 信息采集）+ 计划数量 + 完成期限（必填）；自动发放计划数量二维码；不预设设备型号（信息采集的设备现场扫码识别） */
 export function assignWorkOrder({ type, teamId, planQty, deadline, projectId }) {
-  if (!TASK_TYPES.includes(type)) return { ok: false, msg: '请选择任务类型' }
+  if (!TASK_TYPES.includes(type)) return { ok: false, msg: '请选择任务类型（立杆 / 装板 / 信息采集）' }
   const team = getTeam(teamId)
   if (!team) return { ok: false, msg: '请选择施工队' }
   if (team.status === '停用') return { ok: false, msg: '该施工队已停用，不能派单' }
@@ -1109,7 +1015,6 @@ export function assignWorkOrder({ type, teamId, planQty, deadline, projectId }) 
     doneQty: 0,
     deadline: due,
     status: '待开始',
-    bom: bomForType(type),
     createdAt: nowStr()
   }
   plateState.workOrders.unshift(wo)
@@ -1122,7 +1027,6 @@ export function assignWorkOrder({ type, teamId, planQty, deadline, projectId }) 
     p.issuedWo = wo.id
     p.history.push({ at: now, action: '发放', note: `随工单 ${wo.id} 发放给 ${team.name}` })
   })
-  generatePoolForWo(wo)
   return { ok: true, wo, issued: targets.length }
 }
 
@@ -1146,48 +1050,40 @@ export function cancelWorkOrder(id) {
 }
 
 // ───────────────────────── 施工端上报：扫码 + 位置初采 + 设备挂接 + 自检移交 ─────────────────────────
-/** 校验设备是否可挂接到指定工单的槽位（型号/工单/签收状态/是否被占用） */
-export function checkDeviceForWo({ woId, slot, code, excludePoleId = '' }) {
-  const wo = getWorkOrder(woId)
-  if (!wo) return { ok: false, msg: '工单不存在' }
-  const bom = wo.bom && wo.bom[slot]
+/** 校验设备是否可挂接（全局设备台账：现场扫码识别；拦截 未知码 / 已退库 / 已被其他杆位挂接） */
+export function checkDevice({ code, excludePoleId = '' }) {
   const norm = String(code || '').trim().toUpperCase()
   const dev = plateState.devicePool.find((d) => d.code.toUpperCase() === norm)
   if (!dev) return { ok: false, msg: `未知设备编码 ${code}，不能挂接` }
-  if (dev.type !== slot) return { ok: false, msg: `${SLOT_LABEL[slot]}只能挂接对应类型设备（${dev.code} 类型不符）` }
-  if (dev.status !== '已签收') return { ok: false, msg: `${dev.code} 当前状态为「${dev.status}」，不可挂接` }
-  if (dev.woId !== wo.id) return { ok: false, msg: `${dev.code} 属于其他工单（${dev.woId}），不可挂接` }
-  if (!bom || !bom.qty) return { ok: false, msg: '本工单该槽位无需挂接设备' }
-  if (dev.model !== bom.model) return { ok: false, msg: `型号不符：${dev.code} 为 ${dev.model}，任务要求 ${bom.model}` }
+  if (dev.status === '已退库') return { ok: false, msg: `${dev.code} 已退库，不可挂接` }
   if (dev.boundPoleId && dev.boundPoleId !== excludePoleId) return { ok: false, msg: `${dev.code} 已被其他杆位挂接` }
   return { ok: true, device: dev }
 }
 
+/** 信息采集工单：要求 杆体 / 灯具 / 单灯控制器 3 件都现场扫码挂接；立杆 / 装板工单不挂设备 */
 function validateDevices(wo, devices, excludePoleId = '') {
-  const bom = wo.bom || {}
+  if (wo.type !== '信息采集') return { ok: true, devices: {} }
   const out = {}
   const used = new Set()
-  for (const slot of ['pole', 'lamp', 'ctrl']) {
-    const qty = bom[slot] && bom[slot].qty ? Number(bom[slot].qty) : 0
-    if (qty <= 0) continue
+  for (const slot of SLOT_KEYS) {
     const code = devices && devices[slot] ? String(devices[slot]).trim() : ''
-    if (!code) return { ok: false, msg: `请挂接${SLOT_LABEL[slot]}` }
+    if (!code) return { ok: false, msg: `请现场扫码挂接${SLOT_LABEL[slot]}` }
     if (used.has(code.toUpperCase())) return { ok: false, msg: '同一设备不能重复挂接' }
-    const r = checkDeviceForWo({ woId: wo.id, slot, code, excludePoleId })
+    const r = checkDevice({ code, excludePoleId })
     if (!r.ok) return r
+    if (r.device.type !== slot) return { ok: false, msg: `${r.device.code} 是${SLOT_LABEL[r.device.type]}，不能挂到${SLOT_LABEL[slot]}槽位` }
     used.add(code.toUpperCase())
-    out[slot] = code
+    out[slot] = r.device.code
   }
   return { ok: true, devices: out }
 }
 
 function buildSelfCheck({ plate, road, roadSide, grade, photo, devices, wo }) {
-  const bom = (wo && wo.bom) || {}
-  const needSlots = ['pole', 'lamp', 'ctrl'].filter((s) => bom[s] && bom[s].qty > 0)
+  const needSlots = wo && wo.type === '信息采集' ? SLOT_KEYS : []
   const boundN = needSlots.filter((s) => devices && devices[s]).length
   return [
     { name: '二维码已扫码识别并绑定当前杆位', ok: !!plate },
-    { name: needSlots.length ? `杆体/灯具/控制器挂接完成（${boundN}/${needSlots.length}）` : '本任务无需挂接设备', ok: boundN === needSlots.length },
+    ...(needSlots.length ? [{ name: `杆体/灯具/控制器挂接完成（${boundN}/${needSlots.length}）`, ok: boundN === needSlots.length }] : []),
     { name: `位置初采完成（${grade} 级，${grade === 'C' ? '待复测' : '初采待确认'}）`, ok: !!road && !!roadSide },
     { name: '周边环境 + 道路全景照片已拍', ok: !!(photo && photo.name) },
     { name: '现场无未闭环异常', ok: true }
@@ -1264,10 +1160,19 @@ export function submitPolePosition({ woId, plateNo, workerId, roadId, stakeNo, r
   plate.status = chk.grade === 'C' ? '待复测' : '初采待确认'
   plate.poleId = pole.id
   plate.history.push({ at: now, action: '扫码绑定并上报', note: `${worker.name} 上报：${chk.road.name} ${roadSide}${chk.stakeNo ? ' ' + chk.stakeNo : ''}` })
-  Object.values(devRes.devices).forEach((code) => {
-    const d = plateState.devicePool.find((x) => x.code === code)
-    if (d) d.boundPoleId = pole.id
-  })
+  if (wo.type === '信息采集') {
+    Object.values(devRes.devices).forEach((code) => {
+      const d = plateState.devicePool.find((x) => x.code === code)
+      if (d) {
+        d.status = '已挂接'
+        d.boundPoleId = pole.id
+      }
+    })
+    pole.deviceWoId = wo.id
+    pole.deviceWorkerId = workerId
+    pole.deviceWorkerName = worker.name
+    pole.deviceAttachedAt = now
+  }
   refreshWoStatus(wo)
   return { ok: true, pole, plate }
 }
@@ -1304,7 +1209,7 @@ export function submitPoleRectify({ poleId, workerId, lng, lat, accuracy, roadId
   })
   pole.photos = [{ kind: 'panorama', name: photo.name, exif: photo.exif || null }]
   pole.rectifyCount = (pole.rectifyCount || 0) + 1
-  pole.selfCheck = buildSelfCheck({ plate: getPlate(pole.plateNo), road: chk.road, roadSide, grade: chk.grade, photo, devices: pole.devices || {}, wo: getWorkOrder(pole.woId) || { bom: {} } })
+  pole.selfCheck = buildSelfCheck({ plate: getPlate(pole.plateNo), road: chk.road, roadSide, grade: chk.grade, photo, devices: pole.devices || {}, wo: getWorkOrder(pole.woId) || {} })
   const plate = getPlate(pole.plateNo)
   if (plate) {
     plate.status = chk.grade === 'C' ? '待复测' : '初采待确认'
