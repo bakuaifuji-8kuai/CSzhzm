@@ -344,25 +344,26 @@
                   </div>
                 </template>
 
-                <!-- ② 设备挂接（信息采集任务：现场扫码后才知道是什么设备） -->
+                <!-- ② 设备挂接（信息采集任务：灯杆拍照 OCR 识别出厂编号；灯具/控制器扫二维码；扫不出可手工输入） -->
                 <template v-else-if="cStepKey === 'dev'">
                   <div class="zg-ez-card">
-                    <div class="zg-ez-sec">现场扫设备二维码，扫完才知道是什么设备</div>
+                    <div class="zg-ez-sec">现场识别设备：灯杆拍照识别编号，灯具/控制器扫二维码</div>
                     <div v-for="slot in cNeedSlots" :key="slot" class="zg-ez-dev" :class="{ 'is-ok': !!cFlow.devices[slot] }">
                       <div class="zg-ez-dev__head">
                         <b>{{ SLOT_LABEL[slot] }}</b>
-                        <span>现场扫码识别</span>
+                        <span>{{ slot === 'pole' ? '拍照 OCR 识别' : '扫码识别' }}</span>
                       </div>
                       <template v-if="cFlow.devices[slot]">
                         <div class="zg-ez-dev__ok">✓ {{ cFlow.devices[slot] }}</div>
                         <div v-if="cFlow.deviceInfo[slot]" class="zg-ez-dev__info">{{ cFlow.deviceInfo[slot].name }} · {{ cFlow.deviceInfo[slot].model }} · {{ cFlow.deviceInfo[slot].maker }} · 资产 {{ cFlow.deviceInfo[slot].assetCode }}</div>
-                        <button class="zg-ez-link" @click="cOpenDeviceSheet(slot)">扫错了？重新扫</button>
+                        <button class="zg-ez-link" @click="cOpenDeviceSheet(slot)">{{ slot === 'pole' ? '识别错了？重新识别' : '扫错了？重新扫码' }}</button>
                       </template>
                       <template v-else>
-                        <button class="zg-ez-btn zg-ez-btn--primary" @click="cOpenDeviceSheet(slot)">点这里 扫{{ SLOT_LABEL[slot] }}二维码</button>
+                        <button class="zg-ez-btn zg-ez-btn--primary" @click="cOpenDeviceSheet(slot)">{{ slot === 'pole' ? '拍照识别出厂编号（OCR）' : '扫码挂接（二维码）' }}</button>
                       </template>
                     </div>
                     <div v-if="!cNeedSlots.length" class="zg-ez-ok"><b>✓ 本任务不用挂接设备</b></div>
+                    <div v-if="cNeedSlots.length" class="zg-ez-hint">扫不出来 / 识别不出时，可在弹层里手工输入编号</div>
                   </div>
                 </template>
 
@@ -496,20 +497,49 @@
           <div class="zg-scan__tip">只认本工单已发放的二维码板，一块板只能绑一个杆位</div>
         </div>
 
-        <!-- 设备扫码（大按钮列表：只显示设备二维码编码，点扫后才知道是什么设备；含拦截样例） -->
-        <div v-if="role === 'construct' && cDevSheet.open" class="zg-sheet">
+        <!-- 设备识别：物理杆体=拍照 OCR 识别出厂编号；灯具/单灯控制器=扫二维码；扫不出可手工输入 -->
+        <div v-if="role === 'construct' && cDevSheet.open" class="zg-sheet zg-sheet--dev">
           <div class="zg-sheet__bar">
-            <span>扫{{ SLOT_LABEL[cDevSheet.slot] }}二维码</span>
+            <span>{{ cDevSheet.slot === 'pole' ? '识别杆体出厂编号（OCR）' : '扫' + SLOT_LABEL[cDevSheet.slot] + '二维码' }}</span>
             <button class="zg-sheet__cancel" @click="cDevSheet.open = false">关闭</button>
           </div>
-          <div class="zg-sheet__tip">点一下 = 扫这个设备二维码，扫完才知道是什么设备（绿色可用，红色不能用）</div>
-          <div class="zg-sheet__list">
-            <button v-for="d in cDevSheet.items" :key="d.code" class="zg-sheet__item" :class="{ 'is-bad': d.bad, 'is-on': cFlow.devices[cDevSheet.slot] === d.code }" @click="cPickDevice(d)">
-              <b>{{ d.code }}</b>
-              <span>{{ d.sub }}</span>
-              <em v-if="d.bad">{{ d.badText }}</em>
-            </button>
-            <div v-if="!cDevSheet.items.length" class="zg-ez-empty">没有可用设备</div>
+          <template v-if="cDevSheet.slot === 'pole'">
+            <div class="zg-sheet__tip">对准杆体铭牌拍照，自动识别出厂编号（如 PL-0005）</div>
+            <div class="zg-devview zg-devview--ocr">
+              <div class="zg-devview__frame">
+                <i class="zg-devview__line"></i>
+                <span>把铭牌放这里</span>
+              </div>
+            </div>
+            <label class="zg-scan__filebtn">
+              <input type="file" accept="image/*" capture="environment" class="zg-scan__file" @change="cDevOcrFile" />
+              {{ cDevSheet.busy ? '正在识别…' : '拍照识别出厂编号' }}
+            </label>
+          </template>
+          <template v-else>
+            <div class="zg-sheet__tip">对准{{ SLOT_LABEL[cDevSheet.slot] }}上的二维码拍照识别</div>
+            <div class="zg-devview">
+              <div class="zg-scan__frame">
+                <span class="zg-scan__corner tl"></span>
+                <span class="zg-scan__corner tr"></span>
+                <span class="zg-scan__corner bl"></span>
+                <span class="zg-scan__corner br"></span>
+                <i class="zg-scan__line"></i>
+              </div>
+            </div>
+            <label class="zg-scan__filebtn">
+              <input type="file" accept="image/*" capture="environment" class="zg-scan__file" @change="cDevQrFile" />
+              {{ cDevSheet.busy ? '正在识别…' : '拍照识别设备二维码' }}
+            </label>
+            <button class="zg-scan__sim" @click="cDevSimScan">模拟扫码（演示用）</button>
+          </template>
+          <div v-if="cDevSheet.msg" class="zg-sheet__msg" :class="{ 'is-err': cDevSheet.isErr }">{{ cDevSheet.msg }}</div>
+          <div class="zg-sheet__manual">
+            <div class="zg-sheet__mlbl">{{ cDevSheet.slot === 'pole' ? '识别不出？手工输入出厂编号' : '扫不出？手工输入设备编码' }}</div>
+            <div class="zg-sheet__mrow">
+              <el-input v-model="cDevSheet.manual" size="large" :placeholder="cDevSheet.slot === 'pole' ? '如 PL-0005' : cDevSheet.slot === 'lamp' ? '如 FAC-L0005' : '如 FAC-C0005'" />
+              <button class="zg-ez-btn zg-ez-btn--primary" style="width: auto; min-width: 88px; flex: none" @click="cDevManualSubmit">确定</button>
+            </div>
           </div>
         </div>
 
@@ -977,39 +1007,89 @@ async function cScanFile(e) {
   }
 }
 
-// ---------- 设备挂接（信息采集任务：现场扫码识别设备；全局设备台账，扫码后才知道是什么设备） ----------
-const cDevSheet = reactive({ open: false, slot: '', items: [] })
+// ---------- 设备挂接（信息采集任务：物理杆体=拍照 OCR 识别出厂编号；灯具/单灯控制器=扫二维码；扫不出可手工输入） ----------
+const cDevSheet = reactive({ open: false, slot: '', msg: '', isErr: false, busy: false, manual: '' })
 function cOpenDeviceSheet(slot) {
-  const excludeId = 'PO-' + cFlow.plateNo
-  const pool = plateState.devicePool.filter((d) => d.type === slot)
-  const list = []
-  pool
-    .filter((d) => d.status === '已出库' && !d.boundPoleId)
-    .forEach((d) => list.push({ code: d.code, sub: '点一下 = 扫这个设备二维码', bad: false }))
-  pool
-    .filter((d) => !(d.status === '已出库' && !d.boundPoleId))
-    .forEach((d) => {
-      let badText = ''
-      if (d.status === '已退库') badText = '已退库，不能用'
-      else if (d.boundPoleId && d.boundPoleId !== excludeId) badText = '已被其他杆位挂接'
-      else if (d.boundPoleId === excludeId) badText = '已挂接在当前杆位'
-      if (badText) list.push({ code: d.code, sub: '', bad: true, badText })
-    })
-  list.push({ code: 'QX-0000-9999', sub: '未知二维码', bad: true, badText: '系统里没有这个设备' })
-  cDevSheet.slot = slot
-  cDevSheet.items = list
-  cDevSheet.open = true
+  Object.assign(cDevSheet, { open: true, slot, msg: '', isErr: false, busy: false, manual: '' })
 }
-function cPickDevice(item) {
-  if (item.bad) return Toast.warning(`${item.code}：${item.badText}`)
-  const slot = cDevSheet.slot
-  const r = checkDevice({ code: item.code, excludePoleId: 'PO-' + cFlow.plateNo })
-  if (!r.ok) return Toast.warning(r.msg)
-  if (r.device.type !== slot) return Toast.warning(`${r.device.code} 不是${SLOT_LABEL[slot]}，请扫${SLOT_LABEL[slot]}的二维码`)
+/** 取一个可用（已出库且未挂接）的同类设备编码，用于演示「模拟扫码 / 拍照 OCR」 */
+function cNextFreeDevice(slot) {
+  const d = plateState.devicePool.find((x) => x.type === slot && x.status === '已出库' && !x.boundPoleId)
+  return d ? d.code : ''
+}
+/** 校验并挂接（扫码 / OCR / 手工输入 共用） */
+function cApplyDeviceCode(slot, raw) {
+  const code = String(raw || '').trim().toUpperCase()
+  if (!code) {
+    Object.assign(cDevSheet, { msg: '没有拿到设备编号，请重试或手工输入', isErr: true, busy: false })
+    return false
+  }
+  const r = checkDevice({ code, excludePoleId: 'PO-' + cFlow.plateNo })
+  if (!r.ok) {
+    Object.assign(cDevSheet, { msg: r.msg, isErr: true, busy: false })
+    return false
+  }
+  if (r.device.type !== slot) {
+    Object.assign(cDevSheet, { msg: `${r.device.code} 是${SLOT_LABEL[r.device.type]}，不是${SLOT_LABEL[slot]}，请重新识别${SLOT_LABEL[slot]}`, isErr: true, busy: false })
+    return false
+  }
   cFlow.devices[slot] = r.device.code
   cFlow.deviceInfo[slot] = { name: r.device.name, model: r.device.model, maker: r.device.maker, assetCode: r.device.assetCode }
-  cDevSheet.open = false
-  Toast.success(`扫码识别：${r.device.name} · ${r.device.model} · ${r.device.maker} · 资产 ${r.device.assetCode}`)
+  Object.assign(cDevSheet, { open: false, msg: '', isErr: false, busy: false, manual: '' })
+  Toast.success(`识别成功：${r.device.name} · ${r.device.model} · ${r.device.maker} · 资产 ${r.device.assetCode}`)
+  return true
+}
+/** 灯具 / 单灯控制器：扫设备二维码（真实 jsQR 解码图片；模拟扫码取下一个已出库同类设备） */
+async function cDevQrFile(e) {
+  const file = e.target.files && e.target.files[0]
+  if (!file) return
+  Object.assign(cDevSheet, { busy: true, msg: '正在识别二维码…', isErr: false })
+  try {
+    const mod = await import('jsqr')
+    const jsQR = mod.default || mod
+    const bmp = await createImageBitmap(file)
+    const maxSide = 720
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+    const w = Math.max(1, Math.round(bmp.width * scale))
+    const h = Math.max(1, Math.round(bmp.height * scale))
+    const cv = document.createElement('canvas')
+    cv.width = w
+    cv.height = h
+    const ctx = cv.getContext('2d', { willReadFrequently: true })
+    ctx.drawImage(bmp, 0, 0, w, h)
+    if (bmp.close) bmp.close()
+    const img = ctx.getImageData(0, 0, w, h)
+    const res = jsQR(img.data, w, h, { inversionAttempts: 'attemptBoth' })
+    if (!res || !res.data) {
+      Object.assign(cDevSheet, { busy: false, msg: '没扫出来，请对准设备二维码重拍，或手工输入', isErr: true })
+      return
+    }
+    cApplyDeviceCode(cDevSheet.slot, res.data)
+  } catch (err) {
+    Object.assign(cDevSheet, { busy: false, msg: '扫码失败，请重拍或手工输入', isErr: true })
+  } finally {
+    e.target.value = ''
+  }
+}
+function cDevSimScan() {
+  const code = cNextFreeDevice(cDevSheet.slot)
+  if (!code) return Object.assign(cDevSheet, { msg: `没有可用的${SLOT_LABEL[cDevSheet.slot]}了`, isErr: true })
+  cApplyDeviceCode(cDevSheet.slot, code)
+}
+/** 物理杆体（灯杆）：拍照 OCR 识别出厂编号（演示：模拟识别铭牌照片，返回一个已出库杆体编号；识别不出可手工输入） */
+async function cDevOcrFile(e) {
+  const file = e.target.files && e.target.files[0]
+  if (!file) return
+  Object.assign(cDevSheet, { busy: true, msg: '正在 OCR 识别出厂编号…', isErr: false })
+  await new Promise((r) => setTimeout(r, 900))
+  const code = cNextFreeDevice('pole')
+  if (!code) return Object.assign(cDevSheet, { busy: false, msg: '识别失败：没有可用的杆体了，请手工输入', isErr: true })
+  cApplyDeviceCode('pole', code)
+  e.target.value = ''
+}
+function cDevManualSubmit() {
+  if (!cDevSheet.manual.trim()) return Object.assign(cDevSheet, { msg: '请输入设备编号', isErr: true })
+  cApplyDeviceCode(cDevSheet.slot, cDevSheet.manual)
 }
 
 // ---------- 步骤校验（大白话提示「还差：xxx」） ----------
@@ -1522,6 +1602,27 @@ function go(path) {
     &.is-on { box-shadow: 0 0 0 2px #4f46e5 inset; }
   }
 }
+/* 设备识别弹层（OCR / 扫码 + 手工输入） */
+.zg-sheet--dev { overflow-y: auto; gap: 10px; }
+.zg-sheet--dev .zg-scan__sim { color: #334155; border-color: #94a3b8; background: #fff; }
+.zg-devview { display: flex; justify-content: center; padding: 6px 0 2px; }
+.zg-devview .zg-scan__frame { width: 168px; height: 168px; }
+.zg-devview__frame {
+  position: relative; width: 240px; height: 130px; border-radius: 12px; border: 2px dashed #818cf8; background: #eef2ff;
+  display: grid; place-items: center; overflow: hidden;
+  span { font-size: 13px; color: #6366f1; font-weight: 700; }
+}
+.zg-devview__line {
+  position: absolute; left: 8px; right: 8px; height: 2px; top: 20px;
+  background: linear-gradient(90deg, transparent, #6366f1, transparent); animation: zg-scanline 1.9s ease-in-out infinite;
+}
+.zg-sheet__msg {
+  font-size: 13.5px; font-weight: 700; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 9px; padding: 8px 10px; line-height: 1.5;
+  &.is-err { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
+}
+.zg-sheet__manual { margin-top: 2px; padding-top: 10px; border-top: 1px dashed #cbd5e1; display: flex; flex-direction: column; gap: 6px; }
+.zg-sheet__mlbl { font-size: 13px; color: #475569; font-weight: 600; }
+.zg-sheet__mrow { display: flex; gap: 8px; align-items: center; .el-input { flex: 1; } }
 /* 扫码取景框（老年机版：更大字号与按钮） */
 .zg-scan {
   &__bar { font-size: 17px; }
