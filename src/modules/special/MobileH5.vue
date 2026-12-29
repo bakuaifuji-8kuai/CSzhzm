@@ -199,16 +199,17 @@
           </div>
         </template>
 
-        <!-- 施工端（二维板实施） -->
+        <!-- 施工端（二维板实施 · 老年机简易版：大字大按钮 · 三步走） -->
         <template v-else-if="role === 'construct'">
           <div class="zg-phone__appbar zg-phone__appbar--grad">
             <div class="zg-phone__apptitle">二维板施工</div>
-            <div class="zg-phone__appsub">{{ cWorker?.name || '工人' }} · {{ cTeam?.name || '施工队' }} · 账号 {{ cWorker?.account || '-' }}</div>
+            <div class="zg-phone__appsub">{{ cWorker?.name || '工人' }} · {{ cTeam?.name || '施工队' }} · {{ cWorker?.account || '-' }}</div>
           </div>
-          <div class="zg-phone__body">
-            <div class="zg-mcard" style="padding: 8px 10px">
-              <div class="zg-mloginlbl">当前登录账号（外部施工人员 · 一人一号）</div>
-              <el-select v-model="cWorkerId" size="small" style="width: 100%" placeholder="选择登录账号">
+          <div class="zg-phone__body zg-ez">
+            <!-- 账号（演示切换；施工过程中隐藏，给老年机留出更大操作区） -->
+            <div v-if="!cFlow.open" class="zg-ez-card zg-ez-card--login">
+              <div class="zg-ez-lbl">当前施工账号（一人一号）</div>
+              <el-select v-model="cWorkerId" size="large" style="width: 100%" placeholder="选择登录账号">
                 <el-option
                   v-for="w in plateState.workers"
                   :key="w.id"
@@ -217,170 +218,216 @@
                   :disabled="!isWorkerActive(w)"
                 />
               </el-select>
-              <div v-if="!cWorkerActive" class="zg-mbanned">该账号已停用或不在有效期内，无法作业，请联系照明公司管理员</div>
-              <div class="zg-mregbar">
-                <el-button link type="primary" size="small" @click="cRegOpen = !cRegOpen">{{ cRegOpen ? '收起邀请码注册' : '新工人？用邀请码注册' }}</el-button>
+              <div v-if="!cWorkerActive" class="zg-ez-banned">账号已停用或过期，不能施工，请联系管理员</div>
+              <div class="zg-ez-regbar">
+                <el-button link type="primary" size="small" @click="cRegOpen = !cRegOpen">{{ cRegOpen ? '收起注册' : '新工人？点这里用邀请码注册' }}</el-button>
               </div>
-              <div v-if="cRegOpen" class="zg-mreg">
-                <div class="zg-mloginlbl">邀请码注册（邀请码由队长 / 照明公司提供）</div>
-                <el-input v-model="cReg.code" size="small" placeholder="邀请码，如 ZG8899" />
-                <el-input v-model="cReg.name" size="small" placeholder="姓名" />
-                <el-input v-model="cReg.phone" size="small" placeholder="手机号（作为登录账号）" />
-                <el-button type="primary" size="small" style="width: 100%" @click="cRegister">注册并绑定施工队</el-button>
-                <div class="zg-mloginlbl">注册后自动归属该施工队（一人一号）；有效期随项目周期，停用或到期后无法上报</div>
+              <div v-if="cRegOpen" class="zg-ez-reg">
+                <el-input v-model="cReg.code" size="large" placeholder="邀请码（如 ZG8899）" />
+                <el-input v-model="cReg.name" size="large" placeholder="姓名" />
+                <el-input v-model="cReg.phone" size="large" placeholder="手机号（登录账号）" />
+                <el-button type="primary" size="large" style="width: 100%" @click="cRegister">注册</el-button>
               </div>
             </div>
 
-            <!-- 作业流程面板 -->
+            <!-- ============ 作业流程（三步：位置采集 → 挂设备 → 检查提交） ============ -->
             <template v-if="cFlow.open">
-              <div class="zg-mcard">
-                <div class="zg-mcard__top">
-                  <span class="zg-mcard__title">{{ cFlowTitle }}</span>
-                  <el-button link size="small" @click="cCloseFlow">返回</el-button>
+              <!-- 提交成功 -->
+              <div v-if="cFlow.done" class="zg-ez-card zg-ez-done">
+                <div class="zg-ez-done__ico">✓</div>
+                <div class="zg-ez-done__t">{{ cFlow.mode === 'rectify' ? '整改已提交' : '提交成功' }}</div>
+                <div class="zg-ez-done__no">{{ cFlow.plateNo }}</div>
+                <div class="zg-ez-done__st">{{ cFlow.resultText }}</div>
+                <div class="zg-ez-tl">
+                  <div class="zg-ez-tl__row is-on"><i>✓</i><span>施工班组提交{{ cFlow.mode === 'rectify' ? '整改' : '移交' }}</span></div>
+                  <div class="zg-ez-tl__row"><i></i><span>监理 / 甲方抽查</span></div>
+                  <div class="zg-ez-tl__row"><i></i><span>运维现场确认位置</span></div>
+                  <div class="zg-ez-tl__row"><i></i><span>照明管理中心验收</span></div>
                 </div>
-                <div class="zg-mflow">
-                  <div v-if="cFlowTask && cFlowTask.deadline" class="zg-mflow__due" :class="{ 'is-over': taskDeadlineState(cFlowTask).overdue }">
-                    <el-icon :size="12"><Clock /></el-icon>完成期限 {{ cFlowTask.deadline }} · {{ taskDeadlineState(cFlowTask).text }}
-                  </div>
-                  <template v-if="cFlow.type === 'rectify'">
-                    <div class="zg-mflow__obj">整改对象：{{ cFlow.targetNo }}（{{ cFlow.rectType }}）</div>
-                    <div class="zg-mflow__obj">驳回原因：{{ cFlow.reason }}</div>
-                  </template>
-
-                  <template v-if="cNeedScan">
-                    <label>① 扫二维板二维码（扫码验证板号，不可手工选择）</label>
-                    <div v-if="cFlow.plateNo" class="zg-mscanok">
-                      <div class="zg-mscanok__top"><el-icon><CircleCheckFilled /></el-icon> 扫码识别成功</div>
-                      <div class="zg-mscanok__no">{{ cFlow.plateNo }}</div>
-                      <div class="zg-mscanok__meta">{{ cScannedPlate?.poleNo || '待绑定灯杆' }} · {{ cScannedPlate?.status }}</div>
-                      <el-button link type="primary" size="small" @click="cOpenScan">重新扫码</el-button>
-                    </div>
-                    <div v-else class="zg-mscan-entry">
-                      <el-button type="primary" plain size="small" @click="cOpenScan"><el-icon><Camera /></el-icon> 扫码识别二维板</el-button>
-                      <div class="zg-mscan-hint">打开扫码取景框对准二维板上的二维码识别板号（自动校验是否属于当前任务号段）；识别成功后再获取经纬度</div>
-                    </div>
-                  </template>
-
-                  <template v-if="(cFlow.type === 'install' || cFlow.type === 'weld' || cFlow.type === 'collect' || cFlow.rectType === '坐标采集') && (!cNeedScan || cFlow.plateNo)">
-                    <label>{{ cNeedScan ? '②' : '①' }} 定位（不可手工输入经纬度）</label>
-                    <div v-if="cFlow.lng" class="zg-mloc">
-                      <div>经度 {{ cFlow.lng.toFixed(6) }} · 纬度 {{ cFlow.lat.toFixed(6) }}</div>
-                      <div>精度 {{ cFlow.accuracy }}m<span v-if="cFlow.deviation !== null"> · 线路偏差 {{ cFlow.deviation }}m</span></div>
-                      <el-tag v-if="cFlow.qualified === false" size="small" type="danger">偏离线路，请走到灯杆下重新定位</el-tag>
-                    </div>
-                    <el-button size="small" @click="cLocate"><el-icon><Location /></el-icon>获取当前定位（模拟 GPS）</el-button>
-
-                    <label>{{ cNeedScan ? '③' : '②' }} 拍照留证（真实上传并读取 EXIF：拍摄时间 / GPS / 设备）</label>
-                    <label class="zg-mphoto" :class="{ 'is-on': !!cFlow.photo }">
-                      <input type="file" accept="image/*" capture="environment" class="zg-mphoto__input" @change="cPhotoFile" />
-                      <template v-if="!cFlow.photo">点击拍照 / 选择现场原图（自动解析 EXIF 拍摄时间、GPS、设备）</template>
-                      <template v-else>已选择：{{ cFlow.photo.name }}</template>
-                    </label>
-                    <div v-if="cFlow.photo" class="zg-mexif" :class="{ 'is-warn': !cFlow.photo.exif || cFlow.exifBad }">
-                      <template v-if="cFlow.photo.exif">
-                        <div>拍摄时间：{{ cFlow.photo.exif.time || '—' }}</div>
-                        <div>EXIF GPS：{{ cFlow.photo.exif.lng != null ? cFlow.photo.exif.lng.toFixed(6) + ', ' + cFlow.photo.exif.lat.toFixed(6) : '—' }}<span v-if="cFlow.photo.exif.accuracy != null"> · 精度 {{ cFlow.photo.exif.accuracy }}m</span></div>
-                        <div>设备：{{ cFlow.photo.exif.device || '—' }}<span v-if="cFlow.photo.exif.width && cFlow.photo.exif.height"> · {{ cFlow.photo.exif.width }}×{{ cFlow.photo.exif.height }}</span></div>
-                        <div v-if="cFlow.exifMsg" class="zg-mexif__chk" :class="{ bad: cFlow.exifBad }">{{ cFlow.exifMsg }}</div>
-                      </template>
-                      <template v-else>无 EXIF 数据（截图 / 相册压缩图 / 微信压缩图常见）；验收时将退回显示上报时的水印（时间 / 经纬度 / 精度）</template>
-                    </div>
-
-                    <el-checkbox v-if="cAlsoCollectTask" v-model="cFlow.alsoCollect" size="small">同时完成坐标采集（本队有该号段坐标采集任务）</el-checkbox>
-                  </template>
-
-                  <el-button type="primary" size="small" style="width: 100%" @click="cSubmit">提交上报</el-button>
-                </div>
+                <button class="zg-ez-btn zg-ez-btn--primary" @click="cCloseFlow">返回任务列表</button>
               </div>
+
+              <!-- 流程步骤 -->
+              <template v-else>
+                <div class="zg-ez-card zg-ez-head">
+                  <div class="zg-ez-head__row">
+                    <div>
+                      <div class="zg-ez-head__title">{{ cFlowTitle }}</div>
+                      <div class="zg-ez-head__sub">{{ cFlow.mode === 'rectify' ? '整改重报 · ' + cFlow.targetNo : (cWo?.woNo || '') + ' · ' + (cWo?.type || '') }}</div>
+                    </div>
+                    <button class="zg-ez-back" @click="cCloseFlow">返回</button>
+                  </div>
+                  <div class="zg-ez-steps">
+                    <div v-for="(s, i) in cSteps" :key="s.key" class="zg-ez-step" :class="{ 'is-on': cStep === i, 'is-done': cStepDone(s.key) }" @click="cGotoStep(i)">
+                      <b>{{ cStepDone(s.key) && cStep !== i ? '✓' : i + 1 }}</b>
+                      <span>{{ s.name }}</span>
+                    </div>
+                  </div>
+                  <div v-if="cWo && cFlow.mode !== 'rectify'" class="zg-ez-due" :class="{ 'is-over': taskDeadlineState(cWo).overdue }">
+                    完成期限 {{ cWo.deadline }} · {{ taskDeadlineState(cWo).text }}
+                  </div>
+                  <div v-if="cFlow.mode === 'rectify'" class="zg-ez-due is-over">驳回原因：{{ cFlow.reason }}</div>
+                </div>
+
+                <!-- ① 位置采集 -->
+                <template v-if="cStepKey === 'pos'">
+                  <div class="zg-ez-card">
+                    <div class="zg-ez-sec">第 1 步：扫二维码板</div>
+                    <template v-if="cFlow.plateNo">
+                      <div class="zg-ez-ok">
+                        <b>✓ 已识别二维码板</b>
+                        <span class="zg-ez-ok__no">{{ cFlow.plateNo }}</span>
+                      </div>
+                      <button v-if="cFlow.mode !== 'rectify'" class="zg-ez-link" @click="cOpenScan">扫错了？重新扫码</button>
+                    </template>
+                    <template v-else>
+                      <button class="zg-ez-btn zg-ez-btn--primary" @click="cOpenScan">点这里 扫二维码板</button>
+                      <div class="zg-ez-hint">对准二维码板拍照，或点「模拟扫码」</div>
+                    </template>
+                  </div>
+
+                  <div class="zg-ez-card">
+                    <div class="zg-ez-sec">第 2 步：获取定位</div>
+                    <template v-if="cFlow.lng">
+                      <div class="zg-ez-loc" :class="'is-' + cFlow.grade">
+                        <b>{{ cFlow.grade === 'B' ? '定位成功' : cFlow.grade === 'C' ? '定位一般（待复测）' : '定位不准，请重试' }} · {{ cFlow.grade }} 级</b>
+                        <span>精度 {{ cFlow.accuracy }} 米 · {{ cFlow.grade === 'B' ? '可以提交' : cFlow.grade === 'C' ? '可以提交，标记待复测' : '不能提交，请走到空旷处' }}</span>
+                        <span class="zg-ez-loc__xy">{{ cFlow.lng.toFixed(5) }}, {{ cFlow.lat.toFixed(5) }}</span>
+                      </div>
+                      <button class="zg-ez-btn" @click="cLocate">重新定位</button>
+                    </template>
+                    <template v-else>
+                      <button class="zg-ez-btn zg-ez-btn--primary" @click="cLocate">点这里 获取定位</button>
+                      <div class="zg-ez-hint">系统自动定位，不用手填经纬度</div>
+                    </template>
+                  </div>
+
+                  <div class="zg-ez-card">
+                    <div class="zg-ez-sec">第 3 步：选所在道路 <em>必选</em></div>
+                    <div v-if="cNearRoad && cNearRoad.id !== cFlow.roadId" class="zg-ez-suggest">
+                      <span>定位附近道路：<b>{{ cNearRoad.name }}</b></span>
+                      <button class="zg-ez-btn zg-ez-btn--mini" @click="cUseNearRoad">采用</button>
+                    </div>
+                    <div class="zg-ez-grid">
+                      <button v-for="r in plateState.roads" :key="r.id" class="zg-ez-opt" :class="{ 'is-on': cFlow.roadId === r.id }" @click="cPickRoad(r.id)">{{ r.name }}</button>
+                    </div>
+                    <div v-if="cRoadMismatch" class="zg-ez-err">定位与所选道路不一致（离{{ cRoadName }} {{ cRoadDist }} 米），请核对道路或重新定位</div>
+                  </div>
+
+                  <div class="zg-ez-card">
+                    <div class="zg-ez-sec">第 4 步：选道路侧 <em>必选</em></div>
+                    <div class="zg-ez-grid zg-ez-grid--3">
+                      <button v-for="s in ROAD_SIDES" :key="s" class="zg-ez-opt" :class="{ 'is-on': cFlow.roadSide === s }" @click="cFlow.roadSide = s">{{ s }}</button>
+                    </div>
+                  </div>
+
+                  <div class="zg-ez-card">
+                    <div class="zg-ez-sec">第 5 步：拍全景照片 <em>必拍</em></div>
+                    <label class="zg-ez-btn zg-ez-btn--photo" :class="{ 'is-ok': !!cFlow.photo }">
+                      <input type="file" accept="image/*" capture="environment" class="zg-ez-file" @change="cPhotoFile" />
+                      <template v-if="!cFlow.photo">点这里 拍照（周边环境 + 道路全景）</template>
+                      <template v-else>✓ 已拍照：{{ cFlow.photo.name }}（点这里重拍）</template>
+                    </label>
+                    <div v-if="cFlow.photo && cFlow.photo.exif" class="zg-ez-exif">
+                      <div>拍摄时间：{{ cFlow.photo.exif.time || '—' }}</div>
+                      <div>照片定位：{{ cFlow.photo.exif.lng != null ? cFlow.photo.exif.lng.toFixed(5) + ', ' + cFlow.photo.exif.lat.toFixed(5) : '—' }}</div>
+                      <div v-if="cFlow.exifMsg" class="zg-ez-exif__chk" :class="{ bad: cFlow.exifBad }">{{ cFlow.exifMsg }}</div>
+                    </div>
+                    <div v-else-if="cFlow.photo" class="zg-ez-hint">这张照片没有定位信息（不影响提交，验收时会看上报位置）</div>
+                  </div>
+
+                  <div class="zg-ez-card zg-ez-card--optional">
+                    <div class="zg-ez-sec">选填：桩号 / 位置描述（不填也能提交）</div>
+                    <el-input v-model="cFlow.stakeNo" size="large" placeholder="桩号，如 K0+120（可不填）" />
+                    <el-input v-model="cFlow.desc" size="large" placeholder="位置描述，如 公交站台东侧（可不填）" style="margin-top: 8px" />
+                    <div v-if="cFlow.stakeNo && !cStakeOk" class="zg-ez-err">桩号格式不对，应像 K0+120</div>
+                  </div>
+                </template>
+
+                <!-- ② 设备挂接 -->
+                <template v-else-if="cStepKey === 'dev'">
+                  <div class="zg-ez-card">
+                    <div class="zg-ez-sec">按顺序点「去挂接」，从本工单设备里选</div>
+                    <div v-for="slot in cNeedSlots" :key="slot" class="zg-ez-dev" :class="{ 'is-ok': !!cFlow.devices[slot] }">
+                      <div class="zg-ez-dev__head">
+                        <b>{{ SLOT_LABEL[slot] }}</b>
+                        <span>应装：{{ cWo?.bom?.[slot]?.model }}</span>
+                      </div>
+                      <template v-if="cFlow.devices[slot]">
+                        <div class="zg-ez-dev__ok">✓ 已挂接 {{ cFlow.devices[slot] }}</div>
+                        <button class="zg-ez-link" @click="cOpenDeviceSheet(slot)">换一个</button>
+                      </template>
+                      <template v-else>
+                        <button class="zg-ez-btn zg-ez-btn--primary" @click="cOpenDeviceSheet(slot)">去挂接{{ SLOT_LABEL[slot] }}</button>
+                      </template>
+                    </div>
+                    <div v-if="!cNeedSlots.length" class="zg-ez-ok"><b>✓ 本任务不用挂接设备</b></div>
+                  </div>
+                </template>
+
+                <!-- ③ 自检移交 -->
+                <template v-else>
+                  <div class="zg-ez-card">
+                    <div class="zg-ez-sec">提交前检查（全部打勾才能提交）</div>
+                    <div v-for="(c, i) in cCheckItems" :key="i" class="zg-ez-check" :class="{ 'is-ok': c.ok }">
+                      <i>{{ c.ok ? '✓' : '✗' }}</i>
+                      <span>{{ c.name }}</span>
+                    </div>
+                  </div>
+                  <div class="zg-ez-card">
+                    <div class="zg-ez-sec">杆位信息</div>
+                    <div class="zg-ez-kv"><span>杆位编号</span><b>{{ cFlow.plateNo || '—' }}</b></div>
+                    <div class="zg-ez-kv"><span>所在道路</span><b>{{ cRoadName || '—' }} {{ cFlow.roadSide }}</b></div>
+                    <div class="zg-ez-kv"><span>定位</span><b>{{ cFlow.grade || '—' }} 级 · {{ cFlow.accuracy || '—' }} 米</b></div>
+                    <div class="zg-ez-kv"><span>桩号</span><b>{{ cFlow.stakeNo || '未填' }}</b></div>
+                    <div class="zg-ez-kv"><span>挂接设备</span><b>{{ cDevSummary }}</b></div>
+                  </div>
+                </template>
+
+                <!-- 底部固定按钮条 -->
+                <div class="zg-ez-foot">
+                  <div v-if="cMissing.length" class="zg-ez-miss">还差：{{ cMissing.join('、') }}</div>
+                  <div class="zg-ez-foot__btns">
+                    <button v-if="cStep > 0" class="zg-ez-btn zg-ez-btn--ghost" @click="cStep--">上一步</button>
+                    <button v-if="cStep < cSteps.length - 1" class="zg-ez-btn zg-ez-btn--primary" :disabled="!cStepValid" @click="cNextStep">下一步</button>
+                    <button v-else class="zg-ez-btn zg-ez-btn--primary" :disabled="!cStepValid || cSubmitting" @click="cSubmit">{{ cSubmitting ? '正在提交…' : (cFlow.mode === 'rectify' ? '确认提交整改' : '确认提交') }}</button>
+                  </div>
+                </div>
+              </template>
             </template>
 
-            <!-- 任务列表 -->
+            <!-- ============ 任务列表 ============ -->
             <template v-else>
-              <div class="zg-mstats zg-mstats--4">
-                <div class="zg-mstat"><b>{{ cStats.install }}</b><span>立杆任务</span></div>
-                <div class="zg-mstat"><b>{{ cStats.weld }}</b><span>装板任务</span></div>
-                <div class="zg-mstat"><b>{{ cStats.collect }}</b><span>坐标采集</span></div>
-                <div class="zg-mstat"><b>{{ cStats.rect }}</b><span>整改任务</span></div>
-              </div>
-              <div class="zg-mtabs">
-                <button v-for="t in cTabs" :key="t" :class="{ 'is-active': cTab === t }" @click="cTab = t">{{ t }}</button>
-              </div>
-
-              <!-- 立杆任务 -->
-              <template v-if="cTab === '立杆任务'">
-                <div v-if="!cInstallTasks.length" class="zg-mempty">暂无立杆任务</div>
-                <div v-for="t in cInstallTasks" :key="t.id" class="zg-mcard">
-                  <div class="zg-mcard__top">
-                    <span class="zg-mcard__title">{{ getSection(t.sectionId)?.name }} · 立杆</span>
-                    <el-tag size="small" :type="t.status === '已通过' ? 'success' : 'warning'" effect="light">{{ t.status }}</el-tag>
-                  </div>
-                  <div class="zg-mcard__meta">
-                    <div><el-icon :size="12"><Tickets /></el-icon>{{ t.taskNo }} · 计划 {{ t.planQty }} 根 · 已完成 {{ t.doneQty }}</div>
-                    <div><el-icon :size="12"><Location /></el-icon>{{ getSection(t.sectionId)?.startDesc }} → {{ getSection(t.sectionId)?.endDesc }}</div>
-                    <div :class="{ 'zg-moverdue': taskDeadlineState(t).overdue }"><el-icon :size="12"><Clock /></el-icon>完成期限 {{ t.deadline || '未设期限' }} · {{ taskDeadlineState(t).text }}</div>
-                    <div>每立一根：定位 → 拍照 → 提交，生成一根灯杆档案</div>
-                  </div>
-                  <div class="zg-mcard__actions">
-                    <el-button type="primary" size="small" :disabled="t.doneQty >= t.planQty || t.status === '已通过' || !cWorkerActive" @click="openInstallFlow(t)">开始立杆</el-button>
-                  </div>
-                </div>
-              </template>
-
-              <!-- 装板任务 -->
-              <template v-else-if="cTab === '装板任务'">
-                <div v-if="!cWeldTasks.length" class="zg-mempty">暂无装板任务</div>
-                <div v-for="t in cWeldTasks" :key="t.id" class="zg-mcard">
-                  <div class="zg-mcard__top">
-                    <span class="zg-mcard__title">{{ getSection(t.sectionId)?.name }} · 装板</span>
-                    <el-tag size="small" :type="t.status === '已通过' ? 'success' : 'warning'" effect="light">{{ t.status }}</el-tag>
-                  </div>
-                  <div class="zg-mcard__meta">
-                    <div><el-icon :size="12"><Tickets /></el-icon>{{ t.taskNo }} · 号段 {{ rangeText(t) }} · 进度 {{ t.doneQty }}/{{ t.planQty }}</div>
-                    <div><el-icon :size="12"><Location /></el-icon>{{ getSection(t.sectionId)?.scene }} · {{ getSection(t.sectionId)?.startDesc }} → {{ getSection(t.sectionId)?.endDesc }}</div>
-                    <div :class="{ 'zg-moverdue': taskDeadlineState(t).overdue }"><el-icon :size="12"><Clock /></el-icon>完成期限 {{ t.deadline || '未设期限' }} · {{ taskDeadlineState(t).text }}</div>
-                  </div>
-                  <div class="zg-mcard__actions">
-                    <el-button type="primary" size="small" :disabled="!pendingWeldCount(t) || !cWorkerActive" @click="openWeldFlow(t)">扫码装板（剩 {{ pendingWeldCount(t) }} 块）</el-button>
-                  </div>
-                </div>
-              </template>
-
-              <!-- 坐标采集任务 -->
-              <template v-else-if="cTab === '坐标采集'">
-                <div v-if="!cCollectTasks.length" class="zg-mempty">暂无坐标采集任务</div>
-                <div v-for="t in cCollectTasks" :key="t.id" class="zg-mcard">
-                  <div class="zg-mcard__top">
-                    <span class="zg-mcard__title">{{ getSection(t.sectionId)?.name }} · 坐标采集</span>
-                    <el-tag size="small" :type="t.status === '已通过' ? 'success' : 'warning'" effect="light">{{ t.status }}</el-tag>
-                  </div>
-                  <div class="zg-mcard__meta">
-                    <div><el-icon :size="12"><Tickets /></el-icon>{{ t.taskNo }} · 号段 {{ rangeText(t) }} · 进度 {{ t.doneQty }}/{{ t.planQty }}</div>
-                    <div :class="{ 'zg-moverdue': taskDeadlineState(t).overdue }"><el-icon :size="12"><Clock /></el-icon>完成期限 {{ t.deadline || '未设期限' }} · {{ taskDeadlineState(t).text }}</div>
-                    <div>按线路顺序扫码 → 定位 → 拍照 → 提交，形成「二维板线路」</div>
-                  </div>
-                  <div class="zg-mcard__actions">
-                    <el-button type="primary" size="small" :disabled="!pendingCollectCount(t) || !cWorkerActive" @click="openCollectFlow(t)">扫码采集（剩 {{ pendingCollectCount(t) }} 块）</el-button>
-                  </div>
-                </div>
-              </template>
-
               <!-- 整改任务 -->
-              <template v-else>
-                <div v-if="!cRectList.length" class="zg-mempty">暂无整改任务</div>
-                <div v-for="r in cRectList" :key="r.id" class="zg-mcard">
-                  <div class="zg-mcard__top">
-                    <span class="zg-mcard__title">整改单 {{ r.id }} · {{ r.type }}</span>
-                    <el-tag size="small" type="danger" effect="light">待整改</el-tag>
+              <template v-if="cRectList.length">
+                <div class="zg-ez-sec zg-ez-sec--out">要整改的（{{ cRectList.length }}）</div>
+                <div v-for="r in cRectList" :key="r.id" class="zg-ez-card zg-ez-rect">
+                  <div class="zg-ez-rect__top">
+                    <b>{{ r.targetNo }}</b>
+                    <span>{{ r.roadName || '—' }}</span>
                   </div>
-                  <div class="zg-mcard__meta">
-                    <div>对象：{{ r.targetNo }}（{{ getSection(r.sectionId)?.name }}）</div>
-                    <div>原因：{{ r.reason }}</div>
-                  </div>
-                  <div class="zg-mcard__actions">
-                    <el-button type="primary" size="small" :disabled="!cWorkerActive" @click="openRectifyFlow(r)">去整改</el-button>
-                  </div>
+                  <div class="zg-ez-rect__reason">驳回原因：{{ r.reason }}</div>
+                  <button class="zg-ez-btn zg-ez-btn--danger" :disabled="!cWorkerActive" @click="openRectifyFlow(r)">去整改</button>
                 </div>
               </template>
+
+              <div class="zg-ez-sec zg-ez-sec--out">我的任务（{{ cMyWos.length }}）</div>
+              <div v-if="!cMyWos.length" class="zg-ez-empty">暂时没有任务</div>
+              <div v-for="w in cMyWos" :key="w.id" class="zg-ez-card zg-ez-task">
+                <div class="zg-ez-task__top">
+                  <div class="zg-ez-task__name">{{ w.type }}任务</div>
+                  <span class="zg-ez-task__tag" :class="'is-' + taskDeadlineState(w).tone">{{ taskDeadlineState(w).text }}</span>
+                </div>
+                <div class="zg-ez-task__meta">{{ w.woNo }} · 完成期限 {{ w.deadline }}</div>
+                <div class="zg-ez-task__prog">已交 <b>{{ w.doneQty }}</b> / {{ w.planQty }} {{ w.type === '立杆' ? '根' : w.type === '装板' ? '块' : '个' }}</div>
+                <div class="zg-ez-task__btns">
+                  <button v-if="w.doneQty < w.planQty" class="zg-ez-btn zg-ez-btn--primary" :disabled="!cWorkerActive" @click="openWoFlow(w)">
+                    {{ w.doneQty > 0 ? '继续施工（还剩 ' + (w.planQty - w.doneQty) + '）' : '开始施工' }}
+                  </button>
+                  <button v-else class="zg-ez-btn" disabled>已全部提交，等待验收</button>
+                </div>
+              </div>
+              <div v-if="!cWorkerActive && cWorker" class="zg-ez-banned">当前账号已停用或过期，不能施工</div>
             </template>
           </div>
         </template>
@@ -422,11 +469,11 @@
           </div>
         </template>
 
-        <!-- 扫码取景框（手机扫码界面：真实识别二维码图片 / 模拟扫码，识别板号并校验任务号段） -->
+        <!-- 扫码取景框（老年机简易版：大按钮，真实识别二维码图片 / 模拟扫码） -->
         <div v-if="role === 'construct' && cScan.open" class="zg-scan">
           <div class="zg-scan__bar">
-            <span>扫描二维板二维码</span>
-            <button class="zg-scan__cancel" @click="cScan.open = false">取消</button>
+            <span>扫二维码板</span>
+            <button class="zg-scan__cancel" @click="cScan.open = false">关闭</button>
           </div>
           <div class="zg-scan__view">
             <div class="zg-scan__frame">
@@ -436,16 +483,33 @@
               <span class="zg-scan__corner br"></span>
               <i class="zg-scan__line"></i>
             </div>
-            <div class="zg-scan__msg" :class="{ 'is-err': cScan.isErr }">{{ cScan.msg || '将二维板上的二维码放入框内，自动识别板号' }}</div>
+            <div class="zg-scan__msg" :class="{ 'is-err': cScan.isErr }">{{ cScan.msg || '把二维码板放进框里，点下面按钮' }}</div>
           </div>
           <div class="zg-scan__acts">
             <label class="zg-scan__filebtn">
               <input type="file" accept="image/*" capture="environment" class="zg-scan__file" @change="cScanFile" />
-              {{ cScan.busy ? '识别中…' : '拍照 / 选择二维码图片识别' }}
+              {{ cScan.busy ? '正在识别…' : '拍照识别二维码' }}
             </label>
-            <button class="zg-scan__sim" @click="cSimulateScan">模拟扫码（演示：对准下一块待作业二维板）</button>
+            <button class="zg-scan__sim" @click="cSimulateScan">模拟扫码（演示用）</button>
           </div>
-          <div class="zg-scan__tip">识别二维码里的二维板编号（如 WB-01-01-0009），并校验是否属于当前任务号段 / 状态是否可作业；识别成功后才进入「定位 → 拍照 → 提交」，不能手工挑选板号。</div>
+          <div class="zg-scan__tip">只认本工单已发放的二维码板，一块板只能绑一个杆位</div>
+        </div>
+
+        <!-- 设备挂接选择（大按钮列表，含拦截样例） -->
+        <div v-if="role === 'construct' && cDevSheet.open" class="zg-sheet">
+          <div class="zg-sheet__bar">
+            <span>选{{ SLOT_LABEL[cDevSheet.slot] }}</span>
+            <button class="zg-sheet__cancel" @click="cDevSheet.open = false">关闭</button>
+          </div>
+          <div class="zg-sheet__tip">点一个本工单已签收的设备（绿色可用，红色不能选）</div>
+          <div class="zg-sheet__list">
+            <button v-for="d in cDevSheet.items" :key="d.code" class="zg-sheet__item" :class="{ 'is-bad': d.bad, 'is-on': cFlow.devices[cDevSheet.slot] === d.code }" @click="cPickDevice(d)">
+              <b>{{ d.code }}</b>
+              <span>{{ d.sub }}</span>
+              <em v-if="d.bad">{{ d.badText }}</em>
+            </button>
+            <div v-if="!cDevSheet.items.length" class="zg-ez-empty">没有可用设备</div>
+          </div>
         </div>
 
         <!-- 底部导航 -->
@@ -496,27 +560,27 @@ import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
   Iphone, InfoFilled, Connection, Location, Clock, Tickets, House, Bell, User, ArrowRight,
-  Monitor, Warning, DocumentChecked, UserFilled, DataBoard, Camera, CircleCheckFilled
+  Monitor, Warning, DocumentChecked, UserFilled, DataBoard, Camera
 } from '@element-plus/icons-vue'
 import {
   plateState,
   getTeam,
-  getSection,
-  getTask,
+  getWorkOrder,
+  getRoad,
   getPlate,
-  platesOfSection,
-  rangeText,
   interpolatePolyline,
   pointToPolylineM,
-  submitPoleInstall,
-  submitPlateWeld,
-  submitCoordCollect,
-  submitRectify,
+  submitPolePosition,
+  submitPoleRectify,
+  checkDeviceForWo,
+  gradeFor,
   isWorkerActive,
   markWorkerLogin,
   registerWorkerByInvite,
   haversineM,
-  taskDeadlineState
+  taskDeadlineState,
+  ROAD_SIDES,
+  SLOT_LABEL
 } from '@/shared/stores/plateStore.js'
 
 const router = useRouter()
@@ -528,7 +592,7 @@ const roles = [
   { key: 'ops', name: '运维小程序端', icon: Monitor, desc: '面向片区运维人员的移动工作台：接收派单、现场处置、提交完成并回传结果。', features: ['待接单 / 处理中 / 已完成 工单列表', '工单接单、查看详情、提交完成', '处理时长与工单编号追溯（与 PC 工单同源）', '弱网离线补传以说明形式体现'] },
   { key: 'service', name: '服务小程序端', icon: User, desc: '面向市民与用电单位的对外服务入口：报装进度查询、故障上报、账单查询与缴纳。', features: ['我的报装进度与历史记录', '故障上报（路段 + 类型 + 描述）与办理状态跟踪', '电费账单明细与在线缴费模拟', '上报记录自动进入 PC 公众服务台账'] },
   { key: 'admin', name: '管理小程序端', icon: DataBoard, desc: '面向管理人员的移动看数与审批入口：关键指标速览、待办审批、快捷跳转。', features: ['亮灯率 / 在线率 / 待审批 / 告警 四项核心指标', '待审批事项列表，支持通过、驳回', '快捷跳转控制中心大屏、工单、告警页面', '审批结果实时更新列表状态'] },
-  { key: 'construct', name: '施工小程序端', icon: Location, desc: '面向二维板施工队工人的施工小程序端：立杆上报、扫码装板、坐标采集、整改重报（数据与 PC 端二维板模块同源）。', features: ['邀请码自助注册：邀请码 + 姓名 + 手机号 → 自动归属施工队（一人一号，队长/管理员生成邀请码）', '立杆任务：定位 → 真实拍照（读取 EXIF 拍摄时间/GPS/设备）→ 提交，每立一根生成一根灯杆档案', '装板任务：扫二维板二维码 → 定位 → 拍照 → 提交；新规划路自动匹配已立杆灯杆', '坐标采集任务：扫码 → 定位 → 拍照 → 提交，实时显示与线下实际线路的偏差', '整改任务：查看驳回原因 → 重新定位/拍照 → 重报 → 待复验', '经纬度只能通过定位/地图选点获得，禁止手工输入；账号停用或过期无法作业'] }
+  { key: 'construct', name: '施工小程序端', icon: Location, desc: '面向二维板施工队（老年机简易版）：大字大按钮，三步完成：位置采集 → 挂设备 → 检查提交；数据与 PC 端二维板模块同源。', features: ['老年机简易版：大字大按钮，一屏只做一件事，能点就不打字，底部固定「下一步 / 确认提交」', '位置采集：扫码识别二维码板（真实解码 / 模拟扫码）→ 定位（B 级 ≤5m 可提交 / C 级 5–15m 待复测 / D 级 >15m 拒绝重采）→ 道路（定位附近道路建议「采用」+ 定位与所选道路 50m 一致性校验）→ 道路侧五选一 → 拍全景照片（读取 EXIF）', '桩号、位置描述选填，不填也能提交', '挂设备：从本工单已签收设备里点选（杆体 / 灯具 / 控制器），型号不符、他工单、已退库、待签收、重复挂接均拦截', '检查提交：5 项自检全绿才可提交，提交后显示杆位编号与「初采待确认」流转进度', '整改任务：驳回后按整改单重新定位 / 选道路 / 拍照片重报 → 待复验'] }
 ]
 const role = ref(['ops', 'service', 'admin', 'construct'].includes(route.query.role) ? route.query.role : 'ops')
 const currentRole = computed(() => roles.find((r) => r.key === role.value))
@@ -608,7 +672,7 @@ const quickEntries = [
   { label: '人员档案', icon: User, act: () => go('/ops/service/org-chart') }
 ]
 
-// ---------- 施工端（二维板实施） ----------
+// ---------- 施工端（二维板实施 · 老年机简易版：大字大按钮 · 三步走） ----------
 // 外部施工人员账号：一人一号；只有「启用且在有效期内」的账号可选/可作业
 const cWorkerId = ref((plateState.workers.find((w) => isWorkerActive(w)) || plateState.workers[0] || {}).id || '')
 const cWorker = computed(() => plateState.workers.find((w) => w.id === cWorkerId.value))
@@ -616,6 +680,7 @@ const cWorkerActive = computed(() => isWorkerActive(cWorker.value))
 const cTeam = computed(() => getTeam(cWorker.value?.teamId) || {})
 watch(cWorkerId, (id) => {
   if (id && isWorkerActive(plateState.workers.find((w) => w.id === id))) markWorkerLogin(id)
+  cCloseFlow()
 })
 
 // 邀请码自助注册（队长/管理员生成邀请码 → 工人输入邀请码 + 姓名 + 手机号注册 → 自动归属施工队）
@@ -631,215 +696,128 @@ function cRegister() {
   cReg.phone = ''
   cRegOpen.value = false
 }
-const cTabs = ['立杆任务', '装板任务', '坐标采集', '整改任务']
-const cTab = ref('立杆任务')
 
+// 我的任务（本队未完成工单）+ 待整改
+const cMyWos = computed(() => plateState.workOrders.filter((w) => w.teamId === cWorker.value?.teamId && w.status !== '已通过'))
+const cRectList = computed(() => plateState.rectifications.filter((r) => r.status === '待整改' && getWorkOrder(r.woId)?.teamId === cWorker.value?.teamId))
+
+// 作业流程状态
 const cFlow = reactive({
-  open: false, type: '', taskId: '', plateNo: '', rectId: '', rectType: '', targetNo: '', reason: '', sectionId: '',
-  lng: null, lat: null, accuracy: null, photo: null, exifMsg: '', exifBad: false, alsoCollect: false, deviation: null, qualified: null
+  open: false, mode: 'new', done: false,
+  woId: '', plateNo: '', rectifyId: '', targetNo: '', reason: '',
+  roadId: '', roadSide: '', stakeNo: '', desc: '',
+  lng: null, lat: null, accuracy: null, grade: '', nearRoadId: '',
+  photo: null, exifMsg: '', exifBad: false,
+  devices: { pole: '', lamp: '', ctrl: '' },
+  resultText: ''
 })
-const cFlowTitle = computed(() => ({ install: '立杆上报', weld: '扫码装板', collect: '坐标采集', rectify: '整改重报' }[cFlow.type] || ''))
-
-const cTeamTasks = computed(() => plateState.tasks.filter((t) => t.teamId === cWorker.value?.teamId))
-const cInstallTasks = computed(() => cTeamTasks.value.filter((t) => t.type === '立杆' && t.status !== '已通过' && t.doneQty < t.planQty))
-const cWeldTasks = computed(() => cTeamTasks.value.filter((t) => t.type === '装板' && t.status !== '已通过' && pendingWeldCount(t) > 0))
-const cCollectTasks = computed(() => cTeamTasks.value.filter((t) => t.type === '坐标采集' && t.status !== '已通过' && pendingCollectCount(t) > 0))
-const cRectList = computed(() => {
-  const secIds = new Set(cTeamTasks.value.map((t) => t.sectionId))
-  return plateState.rectifications.filter((r) => r.status === '待整改' && secIds.has(r.sectionId))
+const cStep = ref(0)
+const cSubmitting = ref(false)
+const cWo = computed(() => (cFlow.woId ? getWorkOrder(cFlow.woId) : null))
+const cFlowTitle = computed(() => (cFlow.mode === 'rectify' ? '整改重报' : cWo.value ? cWo.value.type + '施工' : '施工'))
+const cNeedSlots = computed(() => {
+  if (cFlow.mode === 'rectify') return [] // 整改重报只重新采集位置与照片，设备沿用原挂接
+  const bom = cWo.value?.bom || {}
+  return ['pole', 'lamp', 'ctrl'].filter((s) => bom[s] && bom[s].qty > 0)
 })
-const cStats = computed(() => ({
-  install: cInstallTasks.value.length,
-  weld: cWeldTasks.value.length,
-  collect: cCollectTasks.value.length,
-  rect: cRectList.value.length
-}))
+const cSteps = computed(() => {
+  if (cFlow.mode === 'rectify') return [{ key: 'pos', name: '位置重采' }, { key: 'submit', name: '检查提交' }]
+  return cNeedSlots.value.length
+    ? [{ key: 'pos', name: '位置采集' }, { key: 'dev', name: '挂设备' }, { key: 'submit', name: '检查提交' }]
+    : [{ key: 'pos', name: '位置采集' }, { key: 'submit', name: '检查提交' }]
+})
+const cStepKey = computed(() => cSteps.value[cStep.value]?.key || 'pos')
 
-function pendingWeldCount(t) {
-  return platesOfSection(t.sectionId).filter((p) => p.seq >= t.fromSeq && p.seq <= t.toSeq && p.status === '已发放').length
-}
-function pendingCollectCount(t) {
-  return platesOfSection(t.sectionId).filter((p) => p.seq >= t.fromSeq && p.seq <= t.toSeq && ['已装板', '待整改'].includes(p.status)).length
-}
-
-// 需要「扫码验证二维板」的流程：装板 / 坐标采集 / 坐标采集整改
-const cFlowTask = computed(() => (cFlow.taskId ? getTask(cFlow.taskId) : null))
-const cNeedScan = computed(() => cFlow.type === 'weld' || cFlow.type === 'collect' || (cFlow.type === 'rectify' && cFlow.rectType === '坐标采集'))
-const cScannedPlate = computed(() => (cFlow.plateNo ? getPlate(cFlow.plateNo) : null))
-const cScan = reactive({ open: false, msg: '', isErr: false, busy: false })
-
-const cAlsoCollectTask = computed(() => {
-  if (cFlow.type !== 'weld' || !cFlow.plateNo) return null
-  const plate = getPlate(cFlow.plateNo)
-  if (!plate) return null
-  return (
-    plateState.tasks.find(
-      (t) => t.type === '坐标采集' && t.sectionId === plate.sectionId && t.teamId === cWorker.value?.teamId && plate.seq >= t.fromSeq && plate.seq <= t.toSeq
-    ) || null
-  )
+// 道路相关
+const cRoad = computed(() => (cFlow.roadId ? getRoad(cFlow.roadId) : null))
+const cRoadName = computed(() => cRoad.value?.name || '')
+const cNearRoad = computed(() => (cFlow.nearRoadId ? getRoad(cFlow.nearRoadId) : null))
+const cRoadDist = computed(() => {
+  if (cFlow.lng == null || !cRoad.value) return 0
+  return Math.round(pointToPolylineM(cFlow.lng, cFlow.lat, cRoad.value.points))
+})
+const cRoadMismatch = computed(() => cFlow.lng != null && !!cRoad.value && cRoadDist.value > plateState.config.corridorBuffer)
+const cStakeOk = computed(() => !String(cFlow.stakeNo || '').trim() || /^K\d+\+\d{3}(\.\d)?$/.test(String(cFlow.stakeNo).trim()))
+const cDevSummary = computed(() => {
+  const arr = Object.values(cFlow.devices).filter(Boolean)
+  return arr.length ? arr.join(' / ') : '—'
 })
 
 function resetFlow() {
   Object.assign(cFlow, {
-    open: false, type: '', taskId: '', plateNo: '', rectId: '', rectType: '', targetNo: '', reason: '', sectionId: '',
-    lng: null, lat: null, accuracy: null, photo: null, exifMsg: '', exifBad: false, alsoCollect: false, deviation: null, qualified: null
+    open: false, mode: 'new', done: false,
+    woId: '', plateNo: '', rectifyId: '', targetNo: '', reason: '',
+    roadId: '', roadSide: '', stakeNo: '', desc: '',
+    lng: null, lat: null, accuracy: null, grade: '', nearRoadId: '',
+    photo: null, exifMsg: '', exifBad: false,
+    devices: { pole: '', lamp: '', ctrl: '' },
+    resultText: ''
   })
+  cStep.value = 0
+  cSubmitting.value = false
   Object.assign(cScan, { open: false, msg: '', isErr: false, busy: false })
+  cDevSheet.open = false
 }
 function cCloseFlow() {
   resetFlow()
 }
-function openInstallFlow(t) {
+function openWoFlow(w) {
   resetFlow()
-  Object.assign(cFlow, { open: true, type: 'install', taskId: t.id, sectionId: t.sectionId })
-}
-function openWeldFlow(t) {
-  resetFlow()
-  Object.assign(cFlow, { open: true, type: 'weld', taskId: t.id, sectionId: t.sectionId })
-}
-function openCollectFlow(t) {
-  resetFlow()
-  Object.assign(cFlow, { open: true, type: 'collect', taskId: t.id, sectionId: t.sectionId })
+  cFlow.open = true
+  cFlow.mode = 'new'
+  cFlow.woId = w.id
+  cStep.value = 0
 }
 function openRectifyFlow(r) {
   resetFlow()
-  Object.assign(cFlow, { open: true, type: 'rectify', rectId: r.id, rectType: r.type, targetNo: r.targetNo, reason: r.reason, sectionId: r.sectionId, taskId: r.taskId })
+  cFlow.open = true
+  cFlow.mode = 'rectify'
+  cFlow.woId = r.woId
+  cFlow.rectifyId = r.id
+  cFlow.targetNo = r.targetNo
+  cFlow.plateNo = r.targetNo
+  cFlow.reason = r.reason
+  cFlow.roadId = r.roadId || ''
+  cStep.value = 0
 }
 
-// ---------- 扫码识别二维板（真实识别二维码图片 / 模拟扫码；禁止从列表手工挑选板号） ----------
-function cOpenScan() {
-  Object.assign(cScan, { open: true, msg: '', isErr: false, busy: false })
-}
-/** 校验扫码结果：必须是二维板二维码；属于当前任务号段；状态允许作业；整改须与整改对象一致 */
-function cApplyScan(raw) {
-  const code = String(raw || '').trim().toUpperCase()
-  if (!code) {
-    Object.assign(cScan, { msg: '未识别到二维码内容，请重新对准二维板二维码', isErr: true })
-    return false
-  }
-  const plate = getPlate(code)
-  if (!plate) {
-    Object.assign(cScan, { msg: `识别到「${code}」，不是二维板二维码`, isErr: true })
-    return false
-  }
-  const f = cFlow
-  if (f.type === 'rectify' && f.rectType === '坐标采集') {
-    if (plate.plateNo !== f.targetNo) {
-      Object.assign(cScan, { msg: `扫描到 ${plate.plateNo}，与整改对象 ${f.targetNo} 不符，请扫描整改单指定的二维板`, isErr: true })
-      return false
-    }
-  } else {
-    const task = getTask(f.taskId)
-    if (task && (plate.sectionId !== task.sectionId || plate.seq < task.fromSeq || plate.seq > task.toSeq)) {
-      const sec = getSection(task.sectionId)
-      Object.assign(cScan, { msg: `${plate.plateNo} 不属于当前任务号段（${sec?.name || ''} ${rangeText(task)}），请核对二维码`, isErr: true })
-      return false
-    }
-    if (f.type === 'weld' && plate.status !== '已发放') {
-      Object.assign(cScan, { msg: `${plate.plateNo} 当前状态为「${plate.status}」，不可装板（需为「已发放」）`, isErr: true })
-      return false
-    }
-    if (f.type === 'collect' && !['已装板', '待整改'].includes(plate.status)) {
-      Object.assign(cScan, { msg: `${plate.plateNo} 当前状态为「${plate.status}」，需先完成装板才能采集坐标`, isErr: true })
-      return false
-    }
-  }
-  f.plateNo = plate.plateNo
-  f.lng = null
-  f.lat = null
-  f.accuracy = null
-  f.deviation = null
-  f.qualified = null
-  cExifCheck()
-  Object.assign(cScan, { open: false, msg: '', isErr: false, busy: false })
-  Toast.success(`扫码成功：${plate.plateNo}（${plate.poleNo || '待绑定灯杆'} · ${plate.status}）`)
-  return true
-}
-/** 模拟扫码（演示）：按号段顺序模拟扫到下一块待作业二维板（整改则扫到整改对象） */
-function cSimulateScan() {
-  const f = cFlow
-  if (f.type === 'rectify' && f.rectType === '坐标采集') {
-    cApplyScan(f.targetNo)
-    return
-  }
-  const task = getTask(f.taskId)
-  if (!task) {
-    Object.assign(cScan, { msg: '任务不存在', isErr: true })
-    return
-  }
-  const cands = platesOfSection(task.sectionId)
-    .filter((p) => p.seq >= task.fromSeq && p.seq <= task.toSeq)
-    .filter((p) => (f.type === 'weld' ? p.status === '已发放' : ['已装板', '待整改'].includes(p.status)))
-    .sort((a, b) => a.seq - b.seq)
-  if (!cands.length) {
-    Object.assign(cScan, { msg: f.type === 'weld' ? '当前任务号段内没有待装板的二维板' : '当前任务号段内没有可采集坐标的二维板（需先完成装板）', isErr: true })
-    return
-  }
-  cApplyScan(cands[0].plateNo)
-}
-/** 拍照 / 选择二维码图片 → jsQR 解码二维码内容 → 校验板号 */
-async function cScanFile(e) {
-  const file = e.target.files && e.target.files[0]
-  if (!file) return
-  Object.assign(cScan, { busy: true, msg: '正在识别二维码…', isErr: false })
-  try {
-    const mod = await import('jsqr')
-    const jsQR = mod.default || mod
-    const bmp = await createImageBitmap(file)
-    const maxSide = 720
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
-    const w = Math.max(1, Math.round(bmp.width * scale))
-    const h = Math.max(1, Math.round(bmp.height * scale))
-    const cv = document.createElement('canvas')
-    cv.width = w
-    cv.height = h
-    const ctx = cv.getContext('2d', { willReadFrequently: true })
-    ctx.drawImage(bmp, 0, 0, w, h)
-    if (bmp.close) bmp.close()
-    const img = ctx.getImageData(0, 0, w, h)
-    const res = jsQR(img.data, w, h, { inversionAttempts: 'attemptBoth' })
-    if (!res || !res.data) {
-      Object.assign(cScan, { busy: false, msg: '未识别到二维码，请对准二维板上的二维码重新拍摄', isErr: true })
-      return
-    }
-    cScan.busy = false
-    cApplyScan(res.data)
-  } catch (err) {
-    Object.assign(cScan, { busy: false, msg: '二维码识别失败，请重新拍摄清晰的二维码图片', isErr: true })
-  } finally {
-    e.target.value = ''
-  }
-}
+// 定位：按所选道路折线取点模拟（未选道路则随机一条道路，并给出「定位附近道路」建议）；精度随机落入 B/C/D 三档
 function cLocate() {
-  const f = cFlow
-  const sec = getSection(f.sectionId)
-  if (!sec) return
-  let t = 0.5
-  if (f.type === 'install') {
-    const task = getTask(f.taskId)
-    t = ((task?.doneQty || 0) + 0.5) / Math.max(1, task?.planQty || 1)
-  } else {
-    const plate = getPlate(f.plateNo)
-    const total = sec.planPlateCount || Math.max(1, ...platesOfSection(sec.id).map((p) => p.seq), 1)
-    t = ((plate?.seq || 1) - 0.5) / total
-  }
-  const [blng, blat] = interpolatePolyline(sec.baseline, t)
-  const jlng = (Math.random() - 0.5) * 0.00003
-  const jlat = (Math.random() - 0.5) * 0.00003
-  f.lng = Number((blng + jlng).toFixed(6))
-  f.lat = Number((blat + jlat).toFixed(6))
-  f.accuracy = 8 + Math.floor(Math.random() * 8)
-  if (f.type === 'collect' || (f.type === 'rectify' && f.rectType === '坐标采集')) {
-    f.deviation = Number(pointToPolylineM(f.lng, f.lat, sec.baseline).toFixed(1))
-    f.qualified = f.deviation <= plateState.config.maxDeviation
-  } else {
-    f.deviation = null
-    f.qualified = null
-  }
+  const roads = plateState.roads
+  if (!roads.length) return Toast.warning('暂无道路数据')
+  const anchor = cRoad.value || roads[Math.floor(Math.random() * roads.length)]
+  const t = 0.15 + Math.random() * 0.7
+  const [blng, blat] = interpolatePolyline(anchor.points, t)
+  const jlng = (Math.random() - 0.5) * 0.00002
+  const jlat = (Math.random() - 0.5) * 0.00002
+  const lng = Number((blng + jlng).toFixed(6))
+  const lat = Number((blat + jlat).toFixed(6))
+  const r = Math.random()
+  const accuracy = r < 0.55 ? Number((2.2 + Math.random() * 2.8).toFixed(1)) : r < 0.85 ? Number((5.5 + Math.random() * 8.5).toFixed(1)) : Number((15.5 + Math.random() * 6.5).toFixed(1))
+  cFlow.lng = lng
+  cFlow.lat = lat
+  cFlow.accuracy = accuracy
+  cFlow.grade = gradeFor(accuracy)
+  let best = null
+  let bestD = Infinity
+  roads.forEach((rd) => {
+    const d = pointToPolylineM(lng, lat, rd.points)
+    if (d < bestD) {
+      bestD = d
+      best = rd
+    }
+  })
+  cFlow.nearRoadId = best ? best.id : ''
   cExifCheck()
 }
+function cPickRoad(id) {
+  cFlow.roadId = id
+}
+function cUseNearRoad() {
+  if (cFlow.nearRoadId) cFlow.roadId = cFlow.nearRoadId
+}
 
-// ---------- 拍照留证：真实上传图片并用 exifr 读取 EXIF（拍摄时间 / GPS / 精度 / 设备 / 分辨率） ----------
+// 拍照留证：真实上传图片并用 exifr 读取 EXIF（拍摄时间 / GPS / 精度 / 设备 / 分辨率）
 function formatExifTime(d) {
   const dt = d instanceof Date ? d : new Date(d)
   if (isNaN(dt.getTime())) return ''
@@ -855,9 +833,7 @@ async function cPhotoFile(e) {
     const exifr = mod.default || mod
     const [gps, meta] = await Promise.all([
       exifr.gps ? exifr.gps(file).catch(() => null) : Promise.resolve(null),
-      exifr.parse
-        ? exifr.parse(file, ['DateTimeOriginal', 'CreateDate', 'Make', 'Model', 'ExifImageWidth', 'ExifImageHeight', 'ImageWidth', 'ImageHeight', 'GPSHPositioningError', 'GPSAltitude']).catch(() => null)
-        : Promise.resolve(null)
+      exifr.parse ? exifr.parse(file, ['DateTimeOriginal', 'CreateDate', 'Make', 'Model', 'ExifImageWidth', 'ExifImageHeight', 'ImageWidth', 'ImageHeight', 'GPSHPositioningError', 'GPSAltitude']).catch(() => null) : Promise.resolve(null)
     ])
     const t = meta?.DateTimeOriginal || meta?.CreateDate
     if (gps || meta || t) {
@@ -897,7 +873,7 @@ function cExifCheck() {
       const diffMin = Math.abs(Date.now() - t) / 60000
       if (diffMin > 10) {
         bad = true
-        msg = `拍摄时间与当前时间相差 ${Math.round(diffMin)} 分钟（>10 分钟），验收将标记异常`
+        msg = `照片拍摄时间与现在相差 ${Math.round(diffMin)} 分钟（超过 10 分钟），验收会标红`
       }
     }
   }
@@ -905,55 +881,232 @@ function cExifCheck() {
     const d = haversineM(ex.lng, ex.lat, cFlow.lng, cFlow.lat)
     if (d > 30) {
       bad = true
-      msg = `照片位置与上报坐标不一致（偏差 ${Math.round(d)}m > 30m），疑似翻拍/盗图，验收将标红`
+      msg = `照片位置与上报位置相差 ${Math.round(d)} 米（超过 30 米），疑似旧照片，验收会标红`
     } else if (!bad) {
-      msg = `EXIF 校验通过：照片位置与上报坐标偏差 ${Math.round(d)}m（≤30m）`
+      msg = `照片位置和上报位置一致（差 ${Math.round(d)} 米）`
     }
   }
   cFlow.exifMsg = msg
   cFlow.exifBad = bad
 }
-function cSubmit() {
+
+// ---------- 扫码识别二维板（真实解码二维码图片 / 模拟扫码） ----------
+const cScan = reactive({ open: false, msg: '', isErr: false, busy: false })
+function cOpenScan() {
+  Object.assign(cScan, { open: true, msg: '', isErr: false, busy: false })
+}
+function cApplyScan(raw) {
+  const code = String(raw || '').trim().toUpperCase()
+  if (!code) {
+    Object.assign(cScan, { msg: '没有识别到二维码，请再试一次', isErr: true })
+    return false
+  }
+  const plate = getPlate(code)
+  if (!plate) {
+    Object.assign(cScan, { msg: `这不是二维板二维码（${code}）`, isErr: true })
+    return false
+  }
+  if (cFlow.mode === 'rectify') {
+    if (plate.plateNo !== cFlow.targetNo) {
+      Object.assign(cScan, { msg: `要扫整改单上的板：${cFlow.targetNo}`, isErr: true })
+      return false
+    }
+  } else {
+    if (plate.status !== '已发放') {
+      Object.assign(cScan, { msg: `这块板不能用（${plate.status}）`, isErr: true })
+      return false
+    }
+    if (plate.issuedTo !== cWorker.value?.teamId) {
+      Object.assign(cScan, { msg: '这块板不是发给本施工队的', isErr: true })
+      return false
+    }
+    if (plate.issuedWo && cFlow.woId && plate.issuedWo !== cFlow.woId) {
+      Object.assign(cScan, { msg: `这块板是工单 ${plate.issuedWo} 的，不是当前工单的`, isErr: true })
+      return false
+    }
+  }
+  cFlow.plateNo = plate.plateNo
+  Object.assign(cScan, { open: false, msg: '', isErr: false, busy: false })
+  Toast.success(`扫码成功：${plate.plateNo}`)
+  return true
+}
+function cSimulateScan() {
+  if (cFlow.mode === 'rectify') {
+    cApplyScan(cFlow.targetNo)
+    return
+  }
+  const plate = plateState.plates.find((p) => p.status === '已发放' && p.issuedTo === cWorker.value?.teamId && (!p.issuedWo || !cFlow.woId || p.issuedWo === cFlow.woId))
+  if (!plate) {
+    Object.assign(cScan, { msg: '没有可用的二维码板，请联系照明公司发放', isErr: true })
+    return
+  }
+  cApplyScan(plate.plateNo)
+}
+async function cScanFile(e) {
+  const file = e.target.files && e.target.files[0]
+  if (!file) return
+  Object.assign(cScan, { busy: true, msg: '正在识别二维码…', isErr: false })
+  try {
+    const mod = await import('jsqr')
+    const jsQR = mod.default || mod
+    const bmp = await createImageBitmap(file)
+    const maxSide = 720
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
+    const w = Math.max(1, Math.round(bmp.width * scale))
+    const h = Math.max(1, Math.round(bmp.height * scale))
+    const cv = document.createElement('canvas')
+    cv.width = w
+    cv.height = h
+    const ctx = cv.getContext('2d', { willReadFrequently: true })
+    ctx.drawImage(bmp, 0, 0, w, h)
+    if (bmp.close) bmp.close()
+    const img = ctx.getImageData(0, 0, w, h)
+    const res = jsQR(img.data, w, h, { inversionAttempts: 'attemptBoth' })
+    if (!res || !res.data) {
+      Object.assign(cScan, { busy: false, msg: '没有识别到二维码，请对准再拍一次', isErr: true })
+      return
+    }
+    cScan.busy = false
+    cApplyScan(res.data)
+  } catch (err) {
+    Object.assign(cScan, { busy: false, msg: '识别失败，请再拍一次', isErr: true })
+  } finally {
+    e.target.value = ''
+  }
+}
+
+// ---------- 设备挂接（从本工单已签收设备池里点选；含拦截样例） ----------
+const cDevSheet = reactive({ open: false, slot: '', items: [] })
+function cOpenDeviceSheet(slot) {
+  const wo = cWo.value
+  if (!wo) return
+  const bom = wo.bom?.[slot] || { model: '', qty: 0 }
+  const excludeId = 'PO-' + cFlow.plateNo
+  const pool = plateState.devicePool.filter((d) => d.type === slot)
+  const list = []
+  pool
+    .filter((d) => d.woId === wo.id && d.status === '已签收' && d.model === bom.model && (!d.boundPoleId || d.boundPoleId === excludeId))
+    .forEach((d) => list.push({ code: d.code, sub: `${d.maker} · ${d.model} · 资产 ${d.assetCode}`, bad: false }))
+  pool
+    .filter((d) => !(d.woId === wo.id && d.status === '已签收' && d.model === bom.model && (!d.boundPoleId || d.boundPoleId === excludeId)))
+    .forEach((d) => {
+      let badText = ''
+      if (d.boundPoleId && d.boundPoleId !== excludeId) badText = '已经被别的杆位用了'
+      else if (d.woId !== wo.id) badText = `不是本工单的（${d.woId}）`
+      else if (d.status !== '已签收') badText = `${d.status}，不能用`
+      else if (d.model !== bom.model) badText = `型号不对（${d.model}）`
+      if (badText) list.push({ code: d.code, sub: `${d.maker} · ${d.model}`, bad: true, badText })
+    })
+  list.push({ code: 'QX-0000-9999', sub: '系统里没有这个设备', bad: true, badText: '未知设备，不能用' })
+  cDevSheet.slot = slot
+  cDevSheet.items = list
+  cDevSheet.open = true
+}
+function cPickDevice(item) {
+  if (item.bad) return Toast.warning(`${item.code}：${item.badText}`)
+  const slot = cDevSheet.slot
+  const r = checkDeviceForWo({ woId: cFlow.woId, slot, code: item.code, excludePoleId: 'PO-' + cFlow.plateNo })
+  if (!r.ok) return Toast.warning(r.msg)
+  cFlow.devices[slot] = item.code
+  cDevSheet.open = false
+  Toast.success(`已挂接 ${item.code}`)
+}
+
+// ---------- 步骤校验（大白话提示「还差：xxx」） ----------
+const cMissing = computed(() => {
   const f = cFlow
-  const w = cWorkerId.value
-  if (f.type === 'install') {
-    if (!f.lng) return Toast.warning('请先获取定位')
-    if (!f.photo) return Toast.warning('请先拍照留证')
-    const res = submitPoleInstall({ taskId: f.taskId, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
-    if (!res.ok) return Toast.warning(res.msg)
-    Toast.success(`立杆上报成功，已生成灯杆档案 ${res.pole.poleNo}`)
-    cCloseFlow()
-  } else if (f.type === 'weld') {
-    if (!f.plateNo) return Toast.warning('请先扫码识别二维板二维码')
-    if (!f.lng) return Toast.warning('请先获取定位')
-    if (!f.photo) return Toast.warning('请先拍照留证')
-    const res = submitPlateWeld({ taskId: f.taskId, plateNo: f.plateNo, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
-    if (!res.ok) return Toast.warning(res.msg)
-    let msg = `装板成功：${res.plate.plateNo} → 灯杆 ${res.pole.poleNo}`
-    if (f.alsoCollect && cAlsoCollectTask.value) {
-      const r2 = submitCoordCollect({ taskId: cAlsoCollectTask.value.id, plateNo: f.plateNo, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
-      msg += r2.ok ? `；已联动完成坐标采集（偏差 ${r2.record.deviation}m）` : `；坐标采集失败：${r2.msg}`
+  const key = cStepKey.value
+  const miss = []
+  if (key === 'pos') {
+    if (!f.plateNo) miss.push('扫二维码板')
+    if (f.lng == null) miss.push('获取定位')
+    else if (f.grade === 'D') miss.push('重新定位（精度不够）')
+    if (!f.roadId) miss.push('选道路')
+    else if (cRoadMismatch.value) miss.push('道路不对')
+    if (!f.roadSide) miss.push('选道路侧')
+    if (!cStakeOk.value) miss.push('改桩号格式')
+    if (!f.photo) miss.push('拍全景照片')
+  } else if (key === 'dev') {
+    cNeedSlots.value.forEach((s) => {
+      if (!f.devices[s]) miss.push('挂接' + SLOT_LABEL[s])
+    })
+  } else {
+    cCheckItems.value.forEach((c) => {
+      if (!c.ok) miss.push(c.name)
+    })
+  }
+  return miss
+})
+const cStepValid = computed(() => cMissing.value.length === 0)
+const cCheckItems = computed(() => {
+  const f = cFlow
+  const needSlots = cNeedSlots.value
+  const bound = needSlots.filter((s) => f.devices[s]).length
+  const posOk = !!f.plateNo && f.lng != null && f.grade !== 'D' && !!f.roadId && !cRoadMismatch.value && !!f.roadSide && cStakeOk.value
+  return [
+    { name: '已扫码识别二维码板' + (f.plateNo ? '（' + f.plateNo + '）' : ''), ok: !!f.plateNo },
+    { name: needSlots.length ? `设备已挂接（${bound}/${needSlots.length}）` : '本任务不用挂接设备', ok: bound === needSlots.length },
+    { name: '位置已采集（定位 + 道路 + 道路侧）', ok: posOk },
+    { name: '全景照片已拍', ok: !!f.photo },
+    { name: '现场没有异常', ok: true }
+  ]
+})
+function cStepDone(key) {
+  const f = cFlow
+  if (key === 'pos') return !!f.plateNo && f.lng != null && f.grade !== 'D' && !!f.roadId && !cRoadMismatch.value && !!f.roadSide && cStakeOk.value && !!f.photo
+  if (key === 'dev') return cNeedSlots.value.every((s) => !!f.devices[s])
+  return false
+}
+function cNextStep() {
+  if (!cStepValid.value) return Toast.warning('还差：' + cMissing.value.join('、'))
+  if (cStep.value < cSteps.value.length - 1) cStep.value += 1
+}
+function cGotoStep(i) {
+  if (i === cStep.value) return
+  if (i < cStep.value || cStepValid.value) cStep.value = i
+  else Toast.warning('还差：' + cMissing.value.join('、'))
+}
+async function cSubmit() {
+  if (!cStepValid.value) return Toast.warning('还差：' + cMissing.value.join('、'))
+  if (cSubmitting.value) return
+  cSubmitting.value = true
+  try {
+    let res
+    if (cFlow.mode === 'rectify') {
+      res = submitPoleRectify({
+        poleId: 'PO-' + cFlow.plateNo,
+        workerId: cWorkerId.value,
+        lng: cFlow.lng,
+        lat: cFlow.lat,
+        accuracy: cFlow.accuracy,
+        roadId: cFlow.roadId,
+        stakeNo: cFlow.stakeNo,
+        roadSide: cFlow.roadSide,
+        desc: cFlow.desc,
+        photo: cFlow.photo
+      })
+    } else {
+      res = submitPolePosition({
+        woId: cFlow.woId,
+        plateNo: cFlow.plateNo,
+        workerId: cWorkerId.value,
+        roadId: cFlow.roadId,
+        stakeNo: cFlow.stakeNo,
+        roadSide: cFlow.roadSide,
+        desc: cFlow.desc,
+        lng: cFlow.lng,
+        lat: cFlow.lat,
+        accuracy: cFlow.accuracy,
+        mapAux: '',
+        photo: cFlow.photo,
+        devices: { ...cFlow.devices }
+      })
     }
-    Toast.success(msg)
-    cCloseFlow()
-  } else if (f.type === 'collect') {
-    if (!f.plateNo) return Toast.warning('请先扫码识别二维板二维码')
-    if (!f.lng) return Toast.warning('请先获取定位')
-    if (!f.photo) return Toast.warning('请先拍照留证')
-    const res = submitCoordCollect({ taskId: f.taskId, plateNo: f.plateNo, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
     if (!res.ok) return Toast.warning(res.msg)
-    Toast.success(res.qualified ? `坐标采集成功，线路偏差 ${res.record.deviation}m（合格）` : `已上报，但偏差 ${res.record.deviation}m 超过阈值，验收可能驳回`)
-    cCloseFlow()
-  } else if (f.type === 'rectify') {
-    if (f.rectType === '坐标采集') {
-      if (!f.plateNo) return Toast.warning('请先扫码识别整改单指定的二维板二维码')
-      if (!f.lng) return Toast.warning('请先获取定位')
-      if (!f.photo) return Toast.warning('请先拍照留证')
-    }
-    const res = submitRectify({ rectificationId: f.rectId, workerId: w, lng: f.lng, lat: f.lat, accuracy: f.accuracy, photo: f.photo })
-    if (!res.ok) return Toast.warning(res.msg)
-    Toast.success('整改重报成功，已进入「待复验」')
-    cCloseFlow()
+    cFlow.done = true
+    cFlow.resultText = res.pole.positionStatus === '待复测' ? '位置状态：初采待确认 · 待复测（定位精度一般）' : '位置状态：初采待确认'
+  } finally {
+    cSubmitting.value = false
   }
 }
 
@@ -1224,4 +1377,158 @@ function go(path) {
   .zg-mobile__stage { grid-template-columns: 1fr; justify-items: center; }
   .zg-mobile__side { width: 100%; max-width: 400px; }
 }
+
+/* ================= 施工端 · 老年机简易版（大字大按钮） ================= */
+.zg-phone__body.zg-ez { padding: 10px 10px 16px; gap: 10px; font-size: 15px; }
+.zg-ez-card {
+  background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 12px 12px 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05); display: flex; flex-direction: column; gap: 8px;
+  &--login { padding: 10px 12px; gap: 6px; }
+  &--optional { background: #f8fafc; }
+}
+.zg-ez-lbl { font-size: 12.5px; color: #64748b; }
+.zg-ez-regbar { display: flex; justify-content: flex-end; }
+.zg-ez-reg { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.zg-ez-banned { font-size: 13px; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 7px 9px; font-weight: 600; }
+.zg-ez-sec {
+  font-size: 15px; font-weight: 800; color: #1e293b; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  em { font-style: normal; font-size: 12px; font-weight: 700; color: #dc2626; background: #fef2f2; border-radius: 5px; padding: 1px 6px; }
+  &--out { margin: 4px 2px 0; font-size: 14px; color: #475569; }
+}
+.zg-ez-hint { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+.zg-ez-btn {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px;
+  border-radius: 12px; border: 1.5px solid #cbd5e1; background: #fff; color: #1e293b;
+  font-size: 16px; font-weight: 700; cursor: pointer; padding: 8px 10px; line-height: 1.3; text-align: center;
+  transition: transform 0.1s ease, box-shadow 0.2s ease;
+  &:active { transform: scale(0.98); }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
+  &--primary { background: linear-gradient(135deg, #4f46e5, #7c3aed); border-color: transparent; color: #fff; box-shadow: 0 6px 14px -6px rgba(79, 70, 229, 0.6); }
+  &--danger { background: linear-gradient(135deg, #dc2626, #e11d48); border-color: transparent; color: #fff; box-shadow: 0 6px 14px -6px rgba(220, 38, 38, 0.55); }
+  &--ghost { flex: 0 0 92px; background: #f1f5f9; border-color: #e2e8f0; color: #475569; }
+  &--mini { width: auto; min-height: 36px; padding: 4px 14px; font-size: 14px; border-radius: 9px; background: #4f46e5; border-color: transparent; color: #fff; flex: none; }
+  &--photo { background: #f8fafc; border-style: dashed; border-color: #94a3b8; color: #475569; font-size: 15px; &.is-ok { background: #ecfdf5; border-style: solid; border-color: #10b981; color: #047857; } }
+}
+.zg-ez-file { display: none; }
+.zg-ez-link { background: none; border: none; color: #4f46e5; font-size: 13px; font-weight: 600; padding: 4px 0; cursor: pointer; align-self: flex-start; text-decoration: underline; }
+.zg-ez-ok {
+  display: flex; flex-direction: column; gap: 2px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 9px 11px;
+  b { font-size: 14px; color: #047857; }
+  &__no { font-size: 20px; font-weight: 800; color: #065f46; font-family: ui-monospace, monospace; letter-spacing: 0.5px; }
+}
+.zg-ez-loc {
+  display: flex; flex-direction: column; gap: 2px; border-radius: 10px; padding: 9px 11px; border: 1px solid #e2e8f0; background: #f8fafc;
+  b { font-size: 15px; color: #1e293b; }
+  span { font-size: 12.5px; color: #475569; }
+  &__xy { font-family: ui-monospace, monospace; font-size: 12px !important; color: #64748b !important; }
+  &.is-B { background: #ecfdf5; border-color: #a7f3d0; b { color: #047857; } }
+  &.is-C { background: #fffbeb; border-color: #fde68a; b { color: #b45309; } }
+  &.is-D { background: #fef2f2; border-color: #fecaca; b { color: #b91c1c; } }
+}
+.zg-ez-suggest {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 7px 10px;
+  span { font-size: 13.5px; color: #3730a3; } b { font-size: 15px; }
+}
+.zg-ez-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; &--3 { grid-template-columns: 1fr 1fr 1fr; } }
+.zg-ez-opt {
+  min-height: 46px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; color: #1e293b;
+  font-size: 15px; font-weight: 700; cursor: pointer; padding: 6px 4px;
+  &.is-on { background: #4f46e5; border-color: #4f46e5; color: #fff; box-shadow: 0 4px 10px -4px rgba(79, 70, 229, 0.6); }
+}
+.zg-ez-err { font-size: 13px; font-weight: 700; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 6px 9px; line-height: 1.5; }
+.zg-ez-exif {
+  background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 9px; font-size: 12px; color: #475569; line-height: 1.6;
+  &__chk { font-weight: 700; color: #059669; &.bad { color: #dc2626; } }
+}
+.zg-ez-dev {
+  border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 11px; display: flex; flex-direction: column; gap: 8px;
+  &.is-ok { border-color: #a7f3d0; background: #f6fef9; }
+  &__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; b { font-size: 16px; color: #1e293b; } span { font-size: 12.5px; color: #64748b; } }
+  &__ok { font-size: 15px; font-weight: 800; color: #047857; font-family: ui-monospace, monospace; }
+}
+.zg-ez-check {
+  display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 10px; background: #fef2f2; border: 1px solid #fecaca;
+  i { width: 26px; height: 26px; border-radius: 50%; background: #dc2626; color: #fff; display: grid; place-items: center; font-style: normal; font-size: 15px; font-weight: 800; flex-shrink: 0; }
+  span { font-size: 14px; color: #7f1d1d; font-weight: 600; line-height: 1.4; }
+  &.is-ok { background: #ecfdf5; border-color: #a7f3d0; i { background: #10b981; } span { color: #065f46; } }
+}
+.zg-ez-kv { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #eef2f7; font-size: 14px;
+  &:last-child { border-bottom: none; }
+  span { color: #64748b; flex-shrink: 0; } b { color: #1e293b; text-align: right; word-break: break-all; } }
+.zg-ez-foot {
+  position: sticky; bottom: -16px; margin: 4px -10px -16px; padding: 8px 10px 12px; background: rgba(248, 250, 252, 0.96);
+  border-top: 1px solid #e2e8f0; display: flex; flex-direction: column; gap: 6px; z-index: 6;
+  &__btns { display: flex; gap: 8px; }
+}
+.zg-ez-miss { font-size: 13px; font-weight: 700; color: #b91c1c; line-height: 1.4; }
+.zg-ez-head {
+  &__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  &__title { font-size: 18px; font-weight: 800; color: #1e293b; }
+  &__sub { font-size: 12.5px; color: #64748b; margin-top: 2px; }
+}
+.zg-ez-back { border: 1px solid #cbd5e1; background: #fff; border-radius: 9px; padding: 7px 12px; font-size: 14px; font-weight: 700; color: #475569; cursor: pointer; }
+.zg-ez-steps { display: flex; gap: 6px; }
+.zg-ez-step {
+  flex: 1; display: flex; align-items: center; gap: 5px; padding: 7px 6px; border-radius: 9px; background: #f1f5f9; color: #64748b; cursor: pointer;
+  b { width: 22px; height: 22px; border-radius: 50%; background: #cbd5e1; color: #fff; display: grid; place-items: center; font-size: 12px; flex-shrink: 0; }
+  span { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  &.is-on { background: #4f46e5; color: #fff; b { background: rgba(255, 255, 255, 0.28); } }
+  &.is-done { background: #ecfdf5; color: #047857; b { background: #10b981; } }
+}
+.zg-ez-due {
+  font-size: 12.5px; color: #475569; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 5px 9px;
+  &.is-over { color: #b91c1c; background: #fef2f2; border-color: #fecaca; font-weight: 700; }
+}
+.zg-ez-done {
+  align-items: center; text-align: center; padding: 20px 14px;
+  &__ico { width: 64px; height: 64px; border-radius: 50%; background: linear-gradient(135deg, #10b981, #059669); color: #fff; font-size: 36px; font-weight: 800; display: grid; place-items: center; }
+  &__t { font-size: 22px; font-weight: 800; color: #065f46; }
+  &__no { font-size: 20px; font-weight: 800; color: #1e293b; font-family: ui-monospace, monospace; }
+  &__st { font-size: 14px; color: #047857; font-weight: 700; }
+}
+.zg-ez-tl { width: 100%; display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; text-align: left;
+  &__row { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #94a3b8;
+    i { width: 20px; height: 20px; border-radius: 50%; background: #e2e8f0; color: #fff; display: grid; place-items: center; font-style: normal; font-size: 12px; flex-shrink: 0; }
+    &.is-on { color: #1e293b; font-weight: 700; i { background: #10b981; } } } }
+.zg-ez-rect { border-color: #fecaca; background: #fffafa; }
+.zg-ez-rect__top { display: flex; justify-content: space-between; align-items: baseline; b { font-size: 17px; font-family: ui-monospace, monospace; color: #b91c1c; } span { font-size: 13px; color: #64748b; } }
+.zg-ez-rect__reason { font-size: 13.5px; color: #7f1d1d; line-height: 1.5; }
+.zg-ez-task {
+  &__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  &__name { font-size: 19px; font-weight: 800; color: #1e293b; }
+  &__tag { font-size: 12.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: #f1f5f9; color: #475569;
+    &.is-danger { background: #fef2f2; color: #b91c1c; } &.is-warning { background: #fffbeb; color: #b45309; } &.is-done { background: #ecfdf5; color: #047857; } }
+  &__meta { font-size: 13px; color: #64748b; }
+  &__prog { font-size: 15px; color: #334155; b { font-size: 22px; color: #4f46e5; font-weight: 800; } }
+  &__btns { margin-top: 2px; }
+}
+.zg-ez-empty { text-align: center; padding: 18px 0; font-size: 14px; color: #94a3b8; }
+/* 设备挂接选择（覆盖手机屏幕，大按钮列表） */
+.zg-sheet {
+  position: absolute; inset: 0; z-index: 29; background: #f8fafc; display: flex; flex-direction: column; padding: 46px 14px 16px;
+  &__bar { display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 800; color: #1e293b; margin-bottom: 6px; }
+  &__cancel { background: #e2e8f0; border: none; color: #334155; font-size: 14px; font-weight: 700; padding: 7px 12px; border-radius: 9px; cursor: pointer; }
+  &__tip { font-size: 12.5px; color: #64748b; margin-bottom: 8px; }
+  &__list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+  &__item {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%;
+    background: #fff; border: 1.5px solid #a7f3d0; border-radius: 12px; padding: 10px 12px; cursor: pointer;
+    b { font-size: 16px; font-family: ui-monospace, monospace; color: #065f46; }
+    span { font-size: 12.5px; color: #64748b; }
+    em { font-style: normal; font-size: 12.5px; font-weight: 700; color: #b91c1c; }
+    &.is-bad { border-color: #fecaca; background: #fff5f5; b { color: #b91c1c; } }
+    &.is-on { box-shadow: 0 0 0 2px #4f46e5 inset; }
+  }
+}
+/* 扫码取景框（老年机版：更大字号与按钮） */
+.zg-scan {
+  &__bar { font-size: 17px; }
+  &__cancel { font-size: 14px; font-weight: 700; padding: 7px 12px; }
+  &__msg { font-size: 14px; font-weight: 600; }
+  &__filebtn { padding: 13px 10px; font-size: 16px; font-weight: 800; border-radius: 12px; }
+  &__sim { padding: 12px 10px; font-size: 14px; font-weight: 700; border-radius: 12px; color: #e2e8f0; }
+  &__tip { font-size: 12px; }
+}
+
 </style>

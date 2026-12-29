@@ -1,8 +1,8 @@
 <!--
-  力唯中天数智照明 · 二维板实施与验收 · 实施项目分包（派发任务）
+  力唯中天数智照明 · 二维板实施与验收 · 二维板实施分包（工单派发）
   业务域：plate
-  功能：选择 项目 → 线路 → 路段，按「计划数量 / 二维板号段」把三类任务（立杆 / 装板 / 坐标采集）分包给施工队
-  说明：项目/线路/路段的新增维护在「实施范围管理」；施工队与工人账号在「施工队与账号」
+  功能：直接派单给施工队（任务类型 + 计划数量 + 完成期限 + BOM 设备），不指定线路/路段/号段；
+       派单自动发放对应数量二维码并生成已签收设备池；作业位置与归属道路由施工队现场上报确定
 -->
 <template>
   <section class="zg-psplit">
@@ -11,12 +11,13 @@
         <div class="zg-psplit__sigil"><el-icon :size="22"><Connection /></el-icon></div>
         <div class="zg-psplit__copy">
           <h1 class="zg-psplit__title">二维板实施分包</h1>
-          <p class="zg-psplit__sub">选择路段 → 派三类任务（立杆 / 装板 / 坐标采集）→ 施工队 → 工人 · 不依赖灯杆编号</p>
+          <p class="zg-psplit__sub">直接派单给施工队：任务类型 + 计划数量 + 完成期限（不指定线路 / 路段 / 号段，作业位置由施工队现场上报的定位与道路信息确定）</p>
         </div>
       </div>
       <div class="zg-psplit__cta">
-        <el-button @click="go('/ops/plate/scope')"><el-icon><Folder /></el-icon>维护实施范围</el-button>
+        <el-button @click="go('/ops/plate/scope')"><el-icon><MapLocation /></el-icon>道路管理</el-button>
         <el-button @click="go('/ops/plate/teams')"><el-icon><UserFilled /></el-icon>施工队与账号</el-button>
+        <el-button type="primary" @click="openWoDlg"><el-icon><Plus /></el-icon>派单</el-button>
       </div>
     </header>
 
@@ -29,159 +30,64 @@
       </div>
     </div>
 
-    <div class="zg-psplit__main">
-      <!-- 左：项目-线路-路段 树 -->
-      <aside class="zg-panel zg-psplit__tree">
-        <div class="zg-panel__title">
-          <span>选择路段</span>
-          <el-tag size="small" effect="plain">{{ plateState.sections.length }} 个路段</el-tag>
-        </div>
-        <el-tree
-          :data="treeData"
-          node-key="id"
-          :props="{ label: 'name', children: 'children' }"
-          default-expand-all
-          highlight-current
-          :expand-on-click-node="false"
-          :current-node-key="activeSectionId"
-          @node-click="onNodeClick"
-        >
-          <template #default="{ data }">
-            <div class="zg-tnode" :class="'is-' + data.type">
-              <el-icon :size="14">
-                <Folder v-if="data.type === 'project'" />
-                <Connection v-else-if="data.type === 'line'" />
-                <Flag v-else />
-              </el-icon>
-              <span class="zg-tnode__name">{{ data.name }}</span>
-              <el-tag v-if="data.type === 'section'" size="small" :type="data.raw.scene === '新规划路' ? 'warning' : 'info'" effect="plain">
-                {{ data.raw.scene === '新规划路' ? '新规划路' : '已有灯杆' }}
-              </el-tag>
+    <div class="zg-panel">
+      <div class="zg-panel__title">
+        <span>施工工单（{{ plateState.workOrders.length }}）</span>
+        <span class="zg-panel__hint">派单必须设置完成期限（不晚于项目结束日期）；系统按计划数量自动发放二维码，并按 BOM 生成已签收设备池；逾期工单标红并在施工端提醒</span>
+      </div>
+      <el-table :data="plateState.workOrders" stripe size="small" class="zg-table" :row-class-name="rowClassName">
+        <el-table-column label="工单号" width="130">
+          <template #default="{ row }"><span class="zg-code">{{ row.woNo }}</span></template>
+        </el-table-column>
+        <el-table-column label="任务类型" width="96">
+          <template #default="{ row }">
+            <el-tag size="small" :type="typeTag(row.type)" effect="light">{{ row.type }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="施工队" width="150">
+          <template #default="{ row }">{{ getTeam(row.teamId)?.name || '-' }}</template>
+        </el-table-column>
+        <el-table-column label="计划 / 已移交" width="160">
+          <template #default="{ row }">
+            <div class="zg-prog">
+              <el-progress :percentage="Math.round((row.doneQty / row.planQty) * 100)" :stroke-width="8" :show-text="false" :status="row.doneQty >= row.planQty ? 'success' : undefined" />
+              <span>{{ row.doneQty }}/{{ row.planQty }}</span>
             </div>
           </template>
-        </el-tree>
-        <div class="zg-treehint">
-          项目 / 线路 / 路段的新增与编辑，请到
-          <el-button link type="primary" size="small" @click="go('/ops/plate/scope')">实施范围管理</el-button>
-        </div>
-      </aside>
-
-      <!-- 右：路段详情 + 三类任务 -->
-      <div class="zg-psplit__detail">
-        <template v-if="activeSection">
-          <!-- 路段信息卡 -->
-          <div class="zg-panel zg-secinfo">
-            <div class="zg-secinfo__top">
-              <div>
-                <div class="zg-secinfo__name">
-                  {{ activeSection.name }}
-                  <el-tag size="small" :type="activeSection.scene === '新规划路' ? 'warning' : 'info'">{{ activeSection.scene }}</el-tag>
-                  <el-tag size="small" effect="plain">{{ activeSection.code }}</el-tag>
-                </div>
-                <div class="zg-secinfo__path">
-                  {{ projectOfSection(activeSection)?.name }} / {{ lineOfSection(activeSection)?.name }} · {{ activeSection.startDesc }} → {{ activeSection.endDesc }} · 约 {{ activeSection.lengthKm }} km
-                </div>
-              </div>
-              <div class="zg-secinfo__acts">
-                <el-button v-if="activeSection.scene === '新规划路'" size="small" type="primary" plain @click="openTaskDlg('立杆')"><el-icon><Plus /></el-icon>派立杆任务</el-button>
-                <el-button size="small" type="primary" plain @click="openTaskDlg('装板')"><el-icon><Plus /></el-icon>派装板任务</el-button>
-                <el-button size="small" type="primary" plain @click="openTaskDlg('坐标采集')"><el-icon><Plus /></el-icon>派坐标采集任务</el-button>
-              </div>
+        </el-table-column>
+        <el-table-column label="设备挂接（BOM）" min-width="190">
+          <template #default="{ row }">
+            <span class="zg-bom">{{ bomText(row) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="完成期限" width="176">
+          <template #default="{ row }">
+            <div class="zg-due">
+              <span class="zg-due__date" :class="{ 'is-over': taskDeadlineState(row).overdue }">{{ row.deadline || '未设期限' }}</span>
+              <el-tag size="small" :type="dueTagType(taskDeadlineState(row).tone)" effect="light">{{ taskDeadlineState(row).text }}</el-tag>
             </div>
-
-            <div class="zg-secinfo__stats">
-              <div class="zg-mini"><span>二维板</span><b>{{ secStats.plateTotal }}</b></div>
-              <div class="zg-mini"><span>已发放</span><b>{{ secStats.issued }}</b></div>
-              <div class="zg-mini"><span>已装板</span><b>{{ secStats.installed }}</b></div>
-              <div class="zg-mini"><span>已采集</span><b>{{ secStats.collected }}</b></div>
-              <div class="zg-mini"><span>验收通过</span><b>{{ secStats.passed }}</b></div>
-              <div class="zg-mini"><span>线下实际线路</span><b>{{ activeSection.baseline.length }} 点</b></div>
-            </div>
-
-            <!-- 施工队 / 工人 -->
-            <div class="zg-teambar">
-              <span class="zg-teambar__lbl">参与施工队</span>
-              <template v-if="secTeams.length">
-                <div v-for="t in secTeams" :key="t.team.id" class="zg-teamchip">
-                  <b>{{ t.team.name }}</b>
-                  <span>队长 {{ t.team.leader }}</span>
-                  <span>工人 {{ t.workers.map((w) => w.name).join('、') || '-' }}</span>
-                </div>
-              </template>
-              <span v-else class="zg-teambar__empty">尚未分包，请点击右侧「派任务」</span>
-              <el-button link type="primary" size="small" style="margin-left: auto" @click="go('/ops/plate/teams')">管理施工队与账号 →</el-button>
-            </div>
-          </div>
-
-          <!-- 任务列表 -->
-          <div class="zg-panel">
-            <div class="zg-panel__title">
-              <span>分包任务（{{ tasks.length }}）</span>
-              <span class="zg-panel__hint">派单必须设置完成期限（不晚于项目结束日期）；立杆按「计划数量」、装板 / 坐标采集按「二维板号段」分配，逾期任务标红并在施工端提醒</span>
-            </div>
-            <el-table :data="tasks" stripe size="small" class="zg-table" :row-class-name="rowClassName">
-              <el-table-column prop="taskNo" label="任务号" width="120">
-                <template #default="{ row }"><span class="zg-code">{{ row.taskNo }}</span></template>
-              </el-table-column>
-              <el-table-column label="任务类型" width="104">
-                <template #default="{ row }">
-                  <el-tag size="small" :type="typeTag(row.type)" effect="light">{{ row.type }}</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="施工队" width="150">
-                <template #default="{ row }">{{ getTeam(row.teamId)?.name || '-' }}</template>
-              </el-table-column>
-              <el-table-column label="分配范围" width="130">
-                <template #default="{ row }">{{ rangeText(row) }}</template>
-              </el-table-column>
-              <el-table-column label="进度" width="150">
-                <template #default="{ row }">
-                  <div class="zg-prog">
-                    <el-progress :percentage="Math.round((row.doneQty / row.planQty) * 100)" :stroke-width="8" :show-text="false" :status="row.doneQty >= row.planQty ? 'success' : undefined" />
-                    <span>{{ row.doneQty }}/{{ row.planQty }}</span>
-                  </div>
-                </template>
-              </el-table-column>
-              <el-table-column label="状态" width="90">
-                <template #default="{ row }">
-                  <el-tag size="small" :type="taskStatusTag(row.status)">{{ row.status }}</el-tag>
-                </template>
-              </el-table-column>
-              <el-table-column label="完成期限" width="176">
-                <template #default="{ row }">
-                  <div class="zg-due">
-                    <span class="zg-due__date" :class="{ 'is-over': taskDeadlineState(row).overdue }">{{ row.deadline || '未设期限' }}</span>
-                    <el-tag size="small" :type="dueTagType(taskDeadlineState(row).tone)" effect="light">{{ taskDeadlineState(row).text }}</el-tag>
-                  </div>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" min-width="90">
-                <template #default="{ row }">
-                  <el-button v-if="row.status === '待开始' && row.doneQty === 0" link type="danger" size="small" @click="removeTask(row)">撤销</el-button>
-                  <span v-else class="zg-muted">—</span>
-                </template>
-              </el-table-column>
-            </el-table>
-            <div v-if="!tasks.length" class="zg-empty">该路段暂无分包任务，点击上方按钮派单</div>
-          </div>
-        </template>
-        <div v-else class="zg-panel zg-empty">
-          暂无路段，请先到
-          <el-button link type="primary" @click="go('/ops/plate/scope')">实施范围管理</el-button>
-          新增项目 / 线路 / 路段
-        </div>
-      </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="90">
+          <template #default="{ row }">
+            <el-tag size="small" :type="taskStatusTag(row.status)">{{ row.status }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="110">
+          <template #default="{ row }">
+            <el-button v-if="row.status === '待开始' && row.doneQty === 0" link type="danger" size="small" @click="cancelWo(row)">撤销</el-button>
+            <span v-else class="zg-muted">—</span>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div v-if="!plateState.workOrders.length" class="zg-empty">暂无施工工单，点击右上角「派单」给施工队安排任务</div>
     </div>
 
-    <!-- 派任务 -->
-    <el-dialog v-model="taskDlg.open" :title="`派${taskDlg.type}任务 · ${activeSection?.name || ''}`" width="540px" destroy-on-close>
-      <el-form :model="taskDlg.model" label-width="104px" label-position="left">
-        <el-form-item label="任务类型">
-          <el-tag :type="typeTag(taskDlg.type)" effect="light">{{ taskDlg.type }}</el-tag>
-          <span class="zg-tip" style="margin-left: 10px">{{ typeHint }}</span>
-        </el-form-item>
+    <!-- 派单 -->
+    <el-dialog v-model="woDlg.open" title="派单给施工队" width="560px" destroy-on-close>
+      <el-form :model="woDlg.model" label-width="126px" label-position="left">
         <el-form-item label="施工队" required>
-          <el-select v-model="taskDlg.model.teamId" style="width: 100%" placeholder="请选择施工队">
+          <el-select v-model="woDlg.model.teamId" style="width: 100%" placeholder="请选择施工队">
             <el-option v-for="t in plateState.teams" :key="t.id" :label="`${t.name}（队长 ${t.leader}）`" :value="t.id" :disabled="t.status === '停用'" />
           </el-select>
           <div class="zg-tip" style="width: 100%">
@@ -189,23 +95,19 @@
             <el-button link type="primary" size="small" @click="go('/ops/plate/teams')">去管理</el-button>
           </div>
         </el-form-item>
-        <template v-if="taskDlg.type === '立杆'">
-          <el-form-item label="计划立杆数" required>
-            <el-input-number v-model="taskDlg.model.planQty" :min="1" :max="999" />
-            <span class="zg-tip" style="margin-left: 10px">每立一根定位生成一根灯杆档案（系统杆号）</span>
-          </el-form-item>
-        </template>
-        <template v-else>
-          <el-form-item label="二维板号段" required>
-            <el-input-number v-model="taskDlg.model.fromSeq" :min="1" :max="maxPlateSeq || 1" controls-position="right" />
-            <span style="margin: 0 8px">~</span>
-            <el-input-number v-model="taskDlg.model.toSeq" :min="1" :max="maxPlateSeq || 1" controls-position="right" />
-            <span class="zg-tip" style="margin-left: 10px">共 {{ Math.max(0, (taskDlg.model.toSeq || 0) - (taskDlg.model.fromSeq || 0) + 1) }} 块（该路段已生成到 {{ pad(maxPlateSeq) }} 号）</span>
-          </el-form-item>
-        </template>
+        <el-form-item label="任务类型" required>
+          <el-radio-group v-model="woDlg.model.type">
+            <el-radio-button v-for="t in TASK_TYPES" :key="t" :value="t">{{ t }}</el-radio-button>
+          </el-radio-group>
+          <div class="zg-tip" style="width: 100%">{{ typeHint }}</div>
+        </el-form-item>
+        <el-form-item label="计划数量" required>
+          <el-input-number v-model="woDlg.model.planQty" :min="1" :max="30" />
+          <span class="zg-tip" style="margin-left: 10px">{{ qtyUnit }}（一杆一单，施工端每上报 1 个杆位计 1）</span>
+        </el-form-item>
         <el-form-item label="完成期限" required>
           <el-date-picker
-            v-model="taskDlg.model.deadline"
+            v-model="woDlg.model.deadline"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="选择任务完成截止日期"
@@ -214,13 +116,27 @@
             :disabled-date="disabledDeadline"
           />
           <div class="zg-tip" style="width: 100%">
-            必填：不得早于今天，且须在项目结束日期（{{ projEndDate || '—' }}）前完成；到期未完成将标记「已逾期」并在施工端提醒。
+            必填：不得早于今天，且须在项目结束日期（{{ projEndDate }}）前完成；到期未完成将标记「已逾期」并在施工端提醒。
           </div>
+        </el-form-item>
+        <el-form-item label="设备挂接（BOM）">
+          <div class="zg-bomlist">
+            <span v-for="b in bomLines" :key="b" class="zg-bomchip">{{ b }}</span>
+            <span v-if="!bomLines.length" class="zg-tip">本任务无需挂接设备（仅扫码 + 位置初采）</span>
+          </div>
+          <div class="zg-tip" style="width: 100%">派单后按 BOM 自动生成已签收设备池（每杆位 1 套），施工端扫码挂接时校验型号 / 工单 / 签收状态</div>
+        </el-form-item>
+        <el-form-item label="二维码发放">
+          <span class="zg-tip">
+            库存「已制板」<b class="zg-stock">{{ stockCount }}</b> 块；派单将按计划数量自动发放
+            <b :class="stockCount < woDlg.model.planQty ? 'zg-bad' : 'zg-ok'">{{ woDlg.model.planQty }}</b> 块给该施工队/工单
+            <template v-if="stockCount < woDlg.model.planQty">（库存不足，请先到「二维板管理」生成二维码）</template>
+          </span>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="taskDlg.open = false">取消</el-button>
-        <el-button type="primary" @click="submitTask">确定派单</el-button>
+        <el-button @click="woDlg.open = false">取消</el-button>
+        <el-button type="primary" :disabled="stockCount < woDlg.model.planQty" @click="submitWo">确定派单</el-button>
       </template>
     </el-dialog>
   </section>
@@ -230,101 +146,59 @@
 import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Connection, Folder, Flag, Plus, UserFilled } from '@element-plus/icons-vue'
+import { Connection, MapLocation, UserFilled, Plus } from '@element-plus/icons-vue'
 import {
   plateState,
   getTeam,
-  getSection,
-  lineOfSection,
-  projectOfSection,
-  tasksOfSection,
-  platesOfSection,
-  workersOfTeam,
-  rangeText,
+  getProject,
+  assignWorkOrder,
+  cancelWorkOrder,
   taskStatusTag,
-  assignTask,
   taskDeadlineState,
-  todayYmd
+  todayYmd,
+  TASK_TYPES,
+  bomForType
 } from '@/shared/stores/plateStore.js'
 
 const router = useRouter()
 function go(path) {
   router.push(path).catch(() => {})
 }
-const pad = (n) => String(n).padStart(4, '0')
 
-// ---------- 树 ----------
-const treeData = computed(() =>
-  plateState.projects.map((p) => ({
-    id: p.id,
-    name: p.name,
-    type: 'project',
-    raw: p,
-    children: plateState.lines
-      .filter((l) => l.projectId === p.id)
-      .map((l) => ({
-        id: l.id,
-        name: l.name,
-        type: 'line',
-        raw: l,
-        children: plateState.sections
-          .filter((s) => s.lineId === l.id)
-          .map((s) => ({ id: s.id, name: s.name, type: 'section', raw: s }))
-      }))
-  }))
-)
-
-const activeSectionId = ref(plateState.sections[0]?.id || '')
-const activeSection = computed(() => getSection(activeSectionId.value) || null)
-const tasks = computed(() => (activeSectionId.value ? tasksOfSection(activeSectionId.value) : []))
-
-function onNodeClick(data) {
-  if (data.type === 'section') activeSectionId.value = data.id
-}
-
-// ---------- KPI ----------
-const overdueCount = computed(() => plateState.tasks.filter((t) => taskDeadlineState(t).overdue).length)
+const overdueCount = computed(() => plateState.workOrders.filter((w) => taskDeadlineState(w).overdue).length)
 const kpis = computed(() => {
   const s = plateState
+  const wos = s.workOrders
+  const active = wos.filter((w) => ['进行中', '待验收', '整改中'].includes(w.status)).length
   return [
-    { label: '实施项目', value: s.projects.length, sub: '照明公司立项', tone: 'primary' },
-    { label: '照明线路', value: s.lines.length, sub: '项目下线路', tone: 'info' },
-    { label: '实施路段', value: s.sections.length, sub: `新规划路 ${s.sections.filter((x) => x.scene === '新规划路').length} 段`, tone: 'info' },
-    { label: '施工队', value: s.teams.length, sub: `可作业账号 ${s.workers.length} 个`, tone: 'success' },
-    { label: '分包任务', value: s.tasks.length, sub: `已通过 ${s.tasks.filter((t) => t.status === '已通过').length} · 逾期 ${overdueCount.value}`, tone: overdueCount.value ? 'danger' : 'warning' },
-    { label: '二维板', value: s.plates.length, sub: `验收通过 ${s.plates.filter((p) => p.status === '验收通过').length}`, tone: 'primary' }
+    { label: '施工队', value: s.teams.length, sub: `启用 ${s.teams.filter((t) => t.status !== '停用').length} 支`, tone: 'primary' },
+    { label: '施工工单', value: wos.length, sub: `已移交杆位 ${s.poles.length} 个`, tone: 'info' },
+    { label: '待开始', value: wos.filter((w) => w.status === '待开始').length, sub: '已发放二维码与设备', tone: 'info' },
+    { label: '进行中', value: active, sub: `待验收 ${wos.filter((w) => w.status === '待验收').length} · 整改 ${wos.filter((w) => w.status === '整改中').length}`, tone: 'primary' },
+    { label: '逾期工单', value: overdueCount.value, sub: '到期未完成，施工端标红', tone: overdueCount.value ? 'danger' : 'success' },
+    { label: '已通过', value: wos.filter((w) => w.status === '已通过').length, sub: `验收通过杆位 ${s.poles.filter((p) => p.positionStatus === '验收通过').length} 个`, tone: 'success' }
   ]
 })
 
-// ---------- 路段统计 ----------
-const secStats = computed(() => {
-  const ps = platesOfSection(activeSectionId.value)
-  return {
-    plateTotal: ps.length,
-    issued: ps.filter((p) => ['已发放', '已装板', '已采集', '验收通过', '待整改'].includes(p.status)).length,
-    installed: ps.filter((p) => p.poleId).length,
-    collected: ps.filter((p) => ['已采集', '验收通过'].includes(p.status)).length,
-    passed: ps.filter((p) => p.status === '验收通过').length
-  }
-})
-
-const secTeams = computed(() => {
-  const ids = [...new Set(tasks.value.map((t) => t.teamId))]
-  return ids
-    .map((id) => getTeam(id))
-    .filter(Boolean)
-    .map((team) => ({ team, workers: workersOfTeam(team.id) }))
-})
+const stockCount = computed(() => plateState.plates.filter((p) => p.status === '已制板').length)
 
 function typeTag(type) {
   if (type === '立杆') return 'warning'
   if (type === '装板') return 'primary'
   return 'success'
 }
+function bomText(row) {
+  const b = row.bom || {}
+  const parts = []
+  if (b.pole?.qty) parts.push(`杆体×${b.pole.qty}`)
+  if (b.lamp?.qty) parts.push(`灯具×${b.lamp.qty}`)
+  if (b.ctrl?.qty) parts.push(`控制器×${b.ctrl.qty}`)
+  return parts.length ? parts.join(' + ') : '无需设备（仅位置初采）'
+}
 
 // ---------- 完成期限 ----------
 const projEndDate = computed(() => {
-  const p = activeSection.value ? projectOfSection(activeSection.value) : null
+  const p = getProject(plateState.projects[0]?.id || 'P1')
   return p?.endDate || ''
 })
 function ymdMs(ymd) {
@@ -357,48 +231,44 @@ function rowClassName({ row }) {
   return taskDeadlineState(row).overdue ? 'zg-row-overdue' : ''
 }
 
-// ---------- 派任务 ----------
-const taskDlg = reactive({ open: false, type: '装板', model: {} })
-const maxPlateSeq = computed(() => {
-  const ps = platesOfSection(activeSectionId.value)
-  return ps.length ? Math.max(...ps.map((p) => p.seq)) : 0
-})
+// ---------- 派单 ----------
+const woDlg = reactive({ open: false, model: { teamId: '', type: '立杆', planQty: 5, deadline: '' } })
+const qtyUnit = computed(() => (woDlg.model.type === '立杆' ? '根' : woDlg.model.type === '装板' ? '块' : '个杆位'))
 const typeHint = computed(() => {
-  if (taskDlg.type === '立杆') return '新规划路：按计划数量分配，立杆上报生成灯杆档案'
-  if (taskDlg.type === '装板') return '按二维板号段分配（一板一码）；已有灯杆装板即建档，新规划路装板匹配已立杆灯杆'
-  return '按二维板号段分配；可派给与装板不同的施工队做独立采集'
+  if (woDlg.model.type === '立杆') return '施工端：扫码 → 位置初采（定位/道路/桩号/道路侧/照片）→ 设备挂接（杆体+灯具+控制器）→ 自检移交'
+  if (woDlg.model.type === '装板') return '施工端：扫码 → 位置初采 → 设备挂接（灯具+控制器）→ 自检移交'
+  return '施工端：扫码 → 位置初采（定位/道路/桩号/道路侧/照片）→ 自检移交（无需挂接设备）'
 })
-function openTaskDlg(type) {
-  if (!activeSectionId.value) return ElMessage.warning('请先选择路段')
-  if (type === '立杆' && activeSection.value.scene !== '新规划路') return ElMessage.warning('仅「新规划路」场景需要派立杆任务')
-  if (type !== '立杆' && maxPlateSeq.value === 0) return ElMessage.warning('该路段尚未生成二维板，请先到「二维板管理」生成二维码')
-  const proj = projectOfSection(activeSection.value)
-  if (proj?.endDate && proj.endDate < todayYmd()) return ElMessage.warning(`所属项目已结束（${proj.endDate}），无法继续派单`)
+const bomLines = computed(() => {
+  const b = bomForType(woDlg.model.type)
+  const out = []
+  if (b.pole.qty) out.push(`物理杆体 · ${b.pole.model} × ${b.pole.qty}`)
+  if (b.lamp.qty) out.push(`灯具 · ${b.lamp.model} × ${b.lamp.qty}`)
+  if (b.ctrl.qty) out.push(`单灯控制器 · ${b.ctrl.model} × ${b.ctrl.qty}`)
+  return out
+})
+function openWoDlg() {
+  const proj = getProject(plateState.projects[0]?.id || 'P1')
+  if (proj?.endDate && proj.endDate < todayYmd()) return ElMessage.warning(`项目已结束（${proj.endDate}），无法继续派单`)
   const activeTeams = plateState.teams.filter((t) => t.status !== '停用')
   if (!activeTeams.length) return ElMessage.warning('暂无可用施工队，请先到「施工队与账号」新增施工队')
-  taskDlg.type = type
-  taskDlg.model = {
-    teamId: activeTeams[0].id,
-    planQty: activeSection.value.planPoleCount || activeSection.value.planPlateCount || 10,
-    fromSeq: 1,
-    toSeq: Math.max(1, maxPlateSeq.value),
-    deadline: defaultDeadline()
-  }
-  taskDlg.open = true
+  woDlg.model = { teamId: activeTeams[0].id, type: '立杆', planQty: 5, deadline: defaultDeadline() }
+  woDlg.open = true
 }
-function submitTask() {
-  if (!taskDlg.model.deadline) return ElMessage.warning('请设置任务完成期限（截止日期）')
-  const res = assignTask({ type: taskDlg.type, sectionId: activeSectionId.value, ...taskDlg.model })
+function submitWo() {
+  const m = woDlg.model
+  if (!m.deadline) return ElMessage.warning('请设置任务完成期限（截止日期）')
+  const res = assignWorkOrder({ type: m.type, teamId: m.teamId, planQty: m.planQty, deadline: m.deadline })
   if (!res.ok) return ElMessage.warning(res.msg)
-  taskDlg.open = false
-  ElMessage.success(`已派${res.task.type}任务 ${res.task.taskNo} 给 ${getTeam(res.task.teamId)?.name}，完成期限 ${res.task.deadline}`)
+  woDlg.open = false
+  ElMessage.success(`已派单 ${res.wo.woNo}（${res.wo.type} × ${res.wo.planQty}）给 ${getTeam(res.wo.teamId)?.name}，自动发放二维码 ${res.issued} 块，完成期限 ${res.wo.deadline}`)
 }
-function removeTask(row) {
-  ElMessageBox.confirm(`确认撤销任务 ${row.taskNo}（${row.type}）？`, '撤销任务', { type: 'warning' })
+function cancelWo(row) {
+  ElMessageBox.confirm(`确认撤销工单 ${row.woNo}（${row.type} × ${row.planQty}）？撤销将回收已发放的二维码与设备池`, '撤销工单', { type: 'warning' })
     .then(() => {
-      const idx = plateState.tasks.findIndex((t) => t.id === row.id)
-      if (idx >= 0) plateState.tasks.splice(idx, 1)
-      ElMessage.success('已撤销')
+      const r = cancelWorkOrder(row.id)
+      if (!r.ok) return ElMessage.warning(r.msg)
+      ElMessage.success('已撤销工单，二维码与设备已回收')
     })
     .catch(() => {})
 }
@@ -415,15 +285,10 @@ function removeTask(row) {
   &__sub { font-size: 13px; color: #71717a; margin: 0; }
   &__cta { display: flex; gap: 10px; }
   &__kpi { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
-  &__main { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
-  &__tree { padding: 14px 12px; }
-  &__detail { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 }
 @media (max-width: 1280px) {
   .zg-psplit__kpi { grid-template-columns: repeat(3, 1fr); }
-  .zg-psplit__main { grid-template-columns: 260px 1fr; }
 }
-
 .zg-kpi {
   background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;
   display: flex; flex-direction: column; gap: 2px;
@@ -436,42 +301,21 @@ function removeTask(row) {
   &.warning { border-top: 3px solid #f59e0b; }
   &.danger { border-top: 3px solid #ef4444; }
 }
-
 .zg-panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; }
-.zg-panel__title { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 12px; }
+.zg-panel__title { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 12px; flex-wrap: wrap; }
 .zg-panel__hint { font-size: 12px; font-weight: 400; color: #94a3b8; }
-
-.zg-tnode {
-  display: flex; align-items: center; gap: 6px; font-size: 13px; color: #334155; padding: 2px 0;
-  &__name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  &.is-project { font-weight: 600; color: #1e293b; }
-  &.is-section { color: #475569; }
-}
-.zg-treehint { margin-top: 10px; padding-top: 10px; border-top: 1px dashed #e2e8f0; font-size: 12px; color: #94a3b8; line-height: 1.6; }
-
-.zg-secinfo {
-  &__top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  &__name { font-size: 16px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 8px; }
-  &__path { font-size: 12px; color: #64748b; margin-top: 4px; }
-  &__acts { display: flex; gap: 8px; flex-wrap: wrap; }
-  &__stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
-}
-.zg-mini { background: #f8fafc; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px;
-  span { font-size: 11px; color: #64748b; } b { font-size: 15px; color: #1e293b; } }
-
-.zg-teambar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px;
-  &__lbl { color: #64748b; }
-  &__empty { color: #94a3b8; }
-}
-.zg-teamchip { display: flex; align-items: center; gap: 8px; background: #f1f5f9; border-radius: 8px; padding: 4px 10px; color: #475569;
-  b { color: #1e293b; } }
-
 .zg-prog { display: flex; align-items: center; gap: 8px;
   .el-progress { flex: 1; }
   span { font-size: 12px; color: #64748b; white-space: nowrap; }
 }
+.zg-bom { font-size: 12px; color: #475569; }
+.zg-bomlist { display: flex; flex-wrap: wrap; gap: 6px; }
+.zg-bomchip { font-size: 12px; color: #4338ca; background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 6px; padding: 2px 8px; }
+.zg-stock { color: #4338ca; }
 .zg-code { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 600; color: #6366f1; }
 .zg-muted { color: #cbd5e1; }
+.zg-ok { color: #059669; }
+.zg-bad { color: #dc2626; font-weight: 700; }
 .zg-empty { text-align: center; color: #94a3b8; font-size: 13px; padding: 26px 0; }
 .zg-tip { font-size: 12px; color: #94a3b8; line-height: 1.5; }
 .zg-table {

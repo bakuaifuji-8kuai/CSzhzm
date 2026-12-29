@@ -1,22 +1,21 @@
 <!--
-  力唯中天数智照明 · 二维板实施与验收 · 实施范围管理
+  力唯中天数智照明 · 二维板实施与验收 · 道路管理
   业务域：plate
-  功能：项目 → 线路 → 路段（实施范围）维护：新增 / 编辑 / 删除；路段按场景（已有灯杆 / 新规划路）描述，不依赖灯杆编号
+  功能：道路字典维护（道路名称 + 走向折线 + 地标）；作为「二维板线路 vs 线下实际线路」对比基准
+  说明：二维码生成与派单不预设道路，杆位归属道路由施工队现场上报的定位与道路信息确定
 -->
 <template>
   <section class="zg-pscope">
     <header class="zg-pscope__head">
       <div class="zg-pscope__headline">
-        <div class="zg-pscope__sigil"><el-icon :size="22"><Folder /></el-icon></div>
+        <div class="zg-pscope__sigil"><el-icon :size="22"><MapLocation /></el-icon></div>
         <div class="zg-pscope__copy">
-          <h1 class="zg-pscope__title">实施范围管理</h1>
-          <p class="zg-pscope__sub">项目 → 线路 → 路段 三级实施范围维护（新增 / 编辑 / 删除）· 路段不填写灯杆编号，按「二维板号段」作为后续分包与验收的最小单元</p>
+          <h1 class="zg-pscope__title">道路管理</h1>
+          <p class="zg-pscope__sub">道路字典（名称 + 走向折线 + 地标）· 作为「二维板线路 vs 线下实际线路」对比基准；二维码生成与派单不预设道路，归属由施工队现场上报的定位与道路信息确定</p>
         </div>
       </div>
       <div class="zg-pscope__cta">
-        <el-button @click="openProjectDlg()"><el-icon><Plus /></el-icon>新增项目</el-button>
-        <el-button @click="openLineDlg()"><el-icon><Plus /></el-icon>新增线路</el-button>
-        <el-button type="primary" @click="openSectionDlg()"><el-icon><Plus /></el-icon>新增路段</el-button>
+        <el-button type="primary" @click="openRoadDlg()"><el-icon><Plus /></el-icon>新增道路</el-button>
       </div>
     </header>
 
@@ -30,190 +29,147 @@
     </div>
 
     <div class="zg-pscope__main">
-      <!-- 左：项目-线路-路段 树 -->
-      <aside class="zg-panel zg-pscope__tree">
+      <!-- 左：道路列表 -->
+      <aside class="zg-panel zg-pscope__list">
         <div class="zg-panel__title">
-          <span>项目 / 线路 / 路段</span>
-          <el-tag size="small" effect="plain">{{ plateState.sections.length }} 个路段</el-tag>
+          <span>道路字典</span>
+          <el-tag size="small" effect="plain">{{ plateState.roads.length }} 条</el-tag>
         </div>
-        <el-tree
-          :data="treeData"
-          node-key="id"
-          :props="{ label: 'name', children: 'children' }"
-          default-expand-all
-          highlight-current
-          :expand-on-click-node="false"
-          :current-node-key="activeNode.id"
-          @node-click="onNodeClick"
-        >
-          <template #default="{ data }">
-            <div class="zg-tnode" :class="'is-' + data.type">
-              <el-icon :size="14">
-                <Folder v-if="data.type === 'project'" />
-                <Connection v-else-if="data.type === 'line'" />
-                <Flag v-else />
-              </el-icon>
-              <span class="zg-tnode__name">{{ data.name }}</span>
-              <el-tag v-if="data.type === 'section'" size="small" :type="data.raw.scene === '新规划路' ? 'warning' : 'info'" effect="plain">
-                {{ data.raw.scene === '新规划路' ? '新规划路' : '已有灯杆' }}
-              </el-tag>
-            </div>
-          </template>
-        </el-tree>
+        <div class="zg-roadlist">
+          <button
+            v-for="r in roadRows"
+            :key="r.road.id"
+            class="zg-roaditem"
+            :class="{ 'is-active': activeRoadId === r.road.id }"
+            @click="activeRoadId = r.road.id"
+          >
+            <span class="zg-roaditem__main">
+              <b>{{ r.road.name }}</b>
+              <span>{{ r.km }} km · 杆位 {{ r.poles }}</span>
+            </span>
+            <span class="zg-roaditem__tag" :class="r.pass ? 'ok' : r.poles ? 'bad' : ''">
+              {{ r.poles ? (r.pass ? '对比通过' : '对比不通过') : '暂无上报' }}
+            </span>
+          </button>
+        </div>
+        <div class="zg-tip" style="margin-top: 10px">道路由照明公司维护；施工队在施工小程序端上报时选择所在道路（定位自动匹配附近道路建议），系统按道路基准折线计算线路偏差与相邻间距。</div>
       </aside>
 
-      <!-- 右：节点详情 -->
+      <!-- 右：道路详情 -->
       <div class="zg-pscope__detail">
-        <div v-if="activeRaw" class="zg-panel zg-nodedetail">
-          <div class="zg-nodedetail__top">
-            <div>
-              <div class="zg-nodedetail__name">
-                {{ activeRaw.name }}
-                <el-tag size="small" effect="plain">{{ typeLabel }}</el-tag>
-                <el-tag size="small" effect="plain">{{ activeRaw.code }}</el-tag>
-                <el-tag v-if="activeNode.type === 'section'" size="small" :type="activeRaw.scene === '新规划路' ? 'warning' : 'info'">{{ activeRaw.scene }}</el-tag>
+        <template v-if="activeRoad">
+          <div class="zg-panel">
+            <div class="zg-sec__top">
+              <div>
+                <div class="zg-sec__name">
+                  {{ activeRoad.name }}
+                  <el-tag size="small" effect="plain">{{ activeRoad.id }}</el-tag>
+                  <el-tag size="small" :type="roadCompare.pass ? 'success' : 'danger'" effect="light">{{ roadCompare.pass ? '线路对比通过' : '线路对比不通过' }}</el-tag>
+                </div>
+                <div class="zg-sec__path">起点 {{ activeRoad.landmarks?.[0]?.name || '—' }} → 终点 {{ activeRoad.landmarks?.[activeRoad.landmarks.length - 1]?.name || '—' }} · 全长约 {{ roadKm }} km · 折线 {{ activeRoad.points.length }} 点</div>
               </div>
-              <div class="zg-nodedetail__path">{{ pathText }}</div>
+              <div class="zg-sec__acts">
+                <el-button size="small" @click="openRoadDlg(activeRoad.id)"><el-icon><Edit /></el-icon>编辑</el-button>
+                <el-button size="small" type="danger" plain @click="removeRoadRow(activeRoad)">删除</el-button>
+              </div>
             </div>
-            <div class="zg-nodedetail__acts">
-              <el-button size="small" @click="editActive"><el-icon><Edit /></el-icon>编辑</el-button>
-              <el-button size="small" type="danger" plain @click="removeActive"><el-icon><Delete /></el-icon>删除</el-button>
+
+            <div class="zg-sec__stats">
+              <div class="zg-mini"><span>上报杆位</span><b>{{ roadCompare.points.length }}</b></div>
+              <div class="zg-mini"><span>验收通过</span><b>{{ roadCompare.points.filter((p) => p.positionStatus === '验收通过').length }}</b></div>
+              <div class="zg-mini"><span>平均偏差</span><b>{{ roadCompare.avg }} m</b></div>
+              <div class="zg-mini"><span>最大偏差</span><b :class="{ 'zg-bad': roadCompare.max > roadCompare.config.maxDeviation }">{{ roadCompare.max }} m</b></div>
+              <div class="zg-mini"><span>超差杆位</span><b :class="{ 'zg-bad': roadCompare.overPoints.length }">{{ roadCompare.overPoints.length }} 个</b></div>
+              <div class="zg-mini"><span>间距异常</span><b :class="{ 'zg-bad': roadCompare.spacingIssues.length }">{{ roadCompare.spacingIssues.length }} 处</b></div>
+            </div>
+
+            <div class="zg-mapwrap">
+              <svg :viewBox="`0 0 ${map.W} ${map.H}`" class="zg-map" preserveAspectRatio="xMidYMid meet">
+                <rect x="0" y="0" :width="map.W" :height="map.H" rx="10" fill="#f8fafc" />
+                <polyline :points="map.roadPts" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="8 6" stroke-linecap="round" stroke-linejoin="round" />
+                <g v-for="(p, i) in map.poleDots" :key="p.id">
+                  <circle :cx="p.cx" :cy="p.cy" r="5.5" :fill="p.over ? '#ef4444' : p.positionStatus === '验收通过' ? '#10b981' : '#6366f1'" stroke="#fff" stroke-width="1.5" />
+                  <text :x="p.cx" :y="p.cy - 9" text-anchor="middle" font-size="9" :fill="p.over ? '#dc2626' : '#64748b'">{{ p.seqLabel }}</text>
+                </g>
+                <g v-for="(m, i) in map.marks" :key="'m' + i">
+                  <text :x="m.cx" :y="m.cy" text-anchor="middle" font-size="10" fill="#94a3b8">{{ m.name }}</text>
+                </g>
+              </svg>
+              <div class="zg-legend">
+                <span><i class="dot" style="background: #94a3b8"></i>道路基准走向（线下实际线路）</span>
+                <span><i class="dot" style="background: #6366f1"></i>待验收杆位</span>
+                <span><i class="dot" style="background: #10b981"></i>验收通过</span>
+                <span><i class="dot" style="background: #ef4444"></i>超差杆位</span>
+              </div>
             </div>
           </div>
 
-          <!-- 项目详情 -->
-          <div v-if="activeNode.type === 'project'" class="zg-kv">
-            <div><span>业主单位</span><b>{{ activeRaw.owner || '-' }}</b></div>
-            <div><span>总包单位</span><b>{{ activeRaw.contractor || '-' }}</b></div>
-            <div><span>起止日期</span><b>{{ activeRaw.startDate || '-' }} ~ {{ activeRaw.endDate || '-' }}</b></div>
-            <div><span>状态</span><b>{{ activeRaw.status || '-' }}</b></div>
-            <div><span>下属线路</span><b>{{ lineCount }} 条</b></div>
-            <div><span>下属路段</span><b>{{ sectionCount }} 个</b></div>
+          <!-- 该道路杆位 -->
+          <div class="zg-panel">
+            <div class="zg-panel__title">
+              <span>该道路已上报杆位（{{ roadCompare.points.length }}）</span>
+              <span class="zg-panel__hint">按沿线位置排序 · 偏差 ≤ {{ roadCompare.config.maxDeviation }}m · 间距 {{ roadCompare.config.minSpacing }}~{{ roadCompare.config.maxSpacing }}m</span>
+            </div>
+            <el-table :data="roadCompare.points" stripe size="small" class="zg-table">
+              <el-table-column label="杆位业务编号" width="150">
+                <template #default="{ row }"><span class="zg-code">{{ row.code }}</span></template>
+              </el-table-column>
+              <el-table-column label="位置属性" min-width="190">
+                <template #default="{ row }">{{ row.stakeNo || '—' }} · {{ row.roadSide }}<span v-if="row.desc" class="zg-muted"> · {{ row.desc }}</span></template>
+              </el-table-column>
+              <el-table-column label="定位" width="150">
+                <template #default="{ row }">{{ row.lng.toFixed(6) }}, {{ row.lat.toFixed(6) }}</template>
+              </el-table-column>
+              <el-table-column label="等级/精度" width="110">
+                <template #default="{ row }"><el-tag size="small" :type="row.grade === 'B' ? 'success' : row.grade === 'C' ? 'warning' : 'danger'" effect="light">{{ row.grade }} 级 · {{ row.accuracy }}m</el-tag></template>
+              </el-table-column>
+              <el-table-column label="线路偏差" width="96">
+                <template #default="{ row }"><span :class="row.over ? 'zg-bad' : 'zg-ok'">{{ row.deviation }} m</span></template>
+              </el-table-column>
+              <el-table-column label="施工队" width="150">
+                <template #default="{ row }">{{ getTeam(row.teamId)?.name || '-' }}</template>
+              </el-table-column>
+              <el-table-column label="状态" width="104">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="poleStatusTag(row.positionStatus)">{{ row.positionStatus }}</el-tag>
+                </template>
+              </el-table-column>
+            </el-table>
+            <div v-if="!roadCompare.points.length" class="zg-empty">该道路暂无施工队上报的杆位（二维码不预设道路，归属由现场上报确定）</div>
           </div>
-
-          <!-- 线路详情 -->
-          <div v-else-if="activeNode.type === 'line'" class="zg-kv">
-            <div><span>所属项目</span><b>{{ getProject(activeRaw.projectId)?.name || '-' }}</b></div>
-            <div><span>起点</span><b>{{ activeRaw.startDesc || '-' }}</b></div>
-            <div><span>终点</span><b>{{ activeRaw.endDesc || '-' }}</b></div>
-            <div><span>下属路段</span><b>{{ sectionCount }} 个</b></div>
-          </div>
-
-          <!-- 路段详情 -->
-          <div v-else class="zg-kv">
-            <div><span>所属项目</span><b>{{ projectOfSection(activeRaw)?.name || '-' }}</b></div>
-            <div><span>所属线路</span><b>{{ lineOfSection(activeRaw)?.name || '-' }}</b></div>
-            <div><span>实施场景</span><b>{{ activeRaw.scene }}</b></div>
-            <div><span>起终点</span><b>{{ activeRaw.startDesc || '-' }} → {{ activeRaw.endDesc || '-' }}</b></div>
-            <div><span>长度</span><b>{{ activeRaw.lengthKm }} km</b></div>
-            <div><span>计划二维板数</span><b>{{ activeRaw.planPlateCount || 0 }} 块</b></div>
-            <div v-if="activeRaw.scene === '新规划路'"><span>计划立杆数</span><b>{{ activeRaw.planPoleCount || 0 }} 根</b></div>
-            <div><span>线下实际线路</span><b>基准折线 {{ activeRaw.baseline?.length || 0 }} 点</b></div>
-            <div><span>已生成二维板</span><b>{{ platesOfSection(activeRaw.id).length }} 块</b></div>
-            <div><span>已分包任务</span><b>{{ tasksOfSection(activeRaw.id).length }} 个</b></div>
-          </div>
-        </div>
-        <div v-else class="zg-panel zg-empty">请选择左侧项目 / 线路 / 路段</div>
-
-        <div class="zg-panel zg-tipcard">
-          <div class="zg-tipcard__title"><el-icon><InfoFilled /></el-icon>说明</div>
-          <ul>
-            <li>路段只填写名称、起终点描述、长度与计划数量，<b>不需要灯杆编号</b>；系统按「计划二维板数」生成二维板号段作为分包与验收的最小单元。</li>
-            <li>新规划路路段需要同时填写「计划立杆数」（施工队先立杆、再装板、再坐标采集）；已有灯杆路段只需装板与坐标采集。</li>
-            <li>路段保存后，请到「二维板实施分包」派发任务，到「二维板管理」生成二维码；施工队与工人账号在「施工队与账号」维护。</li>
-          </ul>
-        </div>
+        </template>
+        <div v-else class="zg-panel zg-empty">暂无道路，请点击右上角「新增道路」</div>
       </div>
     </div>
 
-    <!-- 新增 / 编辑项目 -->
-    <el-dialog v-model="projectDlg.open" :title="projectDlg.editId ? '编辑实施项目' : '新增实施项目'" width="520px" destroy-on-close>
-      <el-form :model="projectDlg.model" label-width="92px" label-position="left">
-        <el-form-item label="项目名称" required><el-input v-model="projectDlg.model.name" placeholder="请输入项目名称" /></el-form-item>
-        <el-form-item label="项目编号"><el-input v-model="projectDlg.model.code" placeholder="留空自动生成" /></el-form-item>
-        <el-form-item label="业主单位"><el-input v-model="projectDlg.model.owner" /></el-form-item>
-        <el-form-item label="总包单位"><el-input v-model="projectDlg.model.contractor" /></el-form-item>
-        <el-form-item label="起止日期">
-          <el-date-picker v-model="projectDlg.model.startDate" type="date" value-format="YYYY-MM-DD" placeholder="开工日期" style="width: 46%" />
-          <span style="margin: 0 6px">至</span>
-          <el-date-picker v-model="projectDlg.model.endDate" type="date" value-format="YYYY-MM-DD" placeholder="完工日期" style="width: 46%" />
+    <!-- 新增/编辑道路 -->
+    <el-dialog v-model="roadDlg.open" :title="roadDlg.editId ? '编辑道路' : '新增道路'" width="540px" destroy-on-close>
+      <el-form :model="roadDlg.model" label-width="96px" label-position="left">
+        <el-form-item label="道路名称" required>
+          <el-input v-model="roadDlg.model.name" placeholder="如 湖滨路" />
         </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="projectDlg.open = false">取消</el-button>
-        <el-button type="primary" @click="submitProject">确定</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 新增 / 编辑线路 -->
-    <el-dialog v-model="lineDlg.open" :title="lineDlg.editId ? '编辑照明线路' : '新增照明线路'" width="520px" destroy-on-close>
-      <el-form :model="lineDlg.model" label-width="92px" label-position="left">
-        <el-form-item label="所属项目" required>
-          <el-select v-model="lineDlg.model.projectId" style="width: 100%">
-            <el-option v-for="p in plateState.projects" :key="p.id" :label="p.name" :value="p.id" />
+        <el-form-item label="走向折线">
+          <el-select v-model="roadDlg.model.templateId" style="width: 100%" placeholder="不套用模板（按长度自动生成示意走向）" clearable>
+            <el-option v-for="t in ROAD_PRESETS" :key="t.id" :label="`套用「${t.name}」走向（${t.points.length} 点）`" :value="t.id" />
           </el-select>
+          <div class="zg-tip" style="width: 100%">套用模板将复制该道路的走向折线与地标；不套用则按下方长度生成示意折线</div>
         </el-form-item>
-        <el-form-item label="线路名称" required><el-input v-model="lineDlg.model.name" placeholder="如：五一大道照明线路" /></el-form-item>
-        <el-form-item label="线路编号"><el-input v-model="lineDlg.model.code" placeholder="留空自动生成" /></el-form-item>
-        <el-form-item label="起点"><el-input v-model="lineDlg.model.startDesc" /></el-form-item>
-        <el-form-item label="终点"><el-input v-model="lineDlg.model.endDesc" /></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="lineDlg.open = false">取消</el-button>
-        <el-button type="primary" @click="submitLine">确定</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 新增 / 编辑路段 -->
-    <el-dialog v-model="sectionDlg.open" :title="sectionDlg.editId ? '编辑实施路段' : '新增实施路段'" width="560px" destroy-on-close>
-      <el-form :model="sectionDlg.model" label-width="108px" label-position="left">
-        <el-form-item label="所属线路" required>
-          <el-select v-model="sectionDlg.model.lineId" style="width: 100%">
-            <el-option v-for="l in plateState.lines" :key="l.id" :label="`${l.name}（${getProject(l.projectId)?.name || ''}）`" :value="l.id" />
-          </el-select>
+        <el-form-item v-if="!roadDlg.model.templateId" label="道路长度">
+          <el-input-number v-model="roadDlg.model.lengthKm" :min="0.2" :max="20" :step="0.1" :precision="1" />
+          <span class="zg-tip" style="margin-left: 10px">公里（自动生成示意走向折线）</span>
         </el-form-item>
-        <el-form-item label="路段名称" required><el-input v-model="sectionDlg.model.name" placeholder="如：五一大道东段" /></el-form-item>
-        <el-form-item label="实施场景" required>
-          <el-radio-group v-model="sectionDlg.model.scene">
-            <el-radio value="已有灯杆">已有灯杆</el-radio>
-            <el-radio value="新规划路">新规划路</el-radio>
-          </el-radio-group>
+        <el-form-item v-if="!roadDlg.model.templateId" label="起终点地标">
+          <el-input v-model="roadDlg.model.startDesc" placeholder="起点，如 湘江中路路口" style="width: 48%" />
+          <span style="margin: 0 6px">→</span>
+          <el-input v-model="roadDlg.model.endDesc" placeholder="终点，如 潇湘路口" style="width: 44%" />
         </el-form-item>
-        <el-form-item label="地图选路" required>
-          <div class="zg-picker">
-            <div class="zg-picker__bar">
-              <el-select v-model="picker.roadId" style="width: 140px" @change="onRoadChange">
-                <el-option v-for="r in ROAD_PRESETS" :key="r.id" :label="r.name" :value="r.id" />
-              </el-select>
-              <el-button size="small" :type="picker.mode === 'start' ? 'primary' : ''" @click="picker.mode = 'start'">点选起点</el-button>
-              <el-button size="small" :type="picker.mode === 'end' ? 'primary' : ''" @click="picker.mode = 'end'">点选终点</el-button>
-              <span class="zg-picker__tip">在地图上点击设置{{ picker.mode === 'start' ? '起点' : '终点' }}（自动吸附道路）</span>
-            </div>
-            <svg :viewBox="`0 0 ${MAP_W} ${MAP_H}`" class="zg-picker__map" preserveAspectRatio="none" @click="onMapClick">
-              <rect x="0" y="0" :width="MAP_W" :height="MAP_H" rx="10" fill="#f1f5f9" />
-              <polyline :points="pickerMap.roadPts" fill="none" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" />
-              <polyline :points="pickerMap.selPts" fill="none" stroke="#6366f1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-              <circle :cx="pickerMap.sx" :cy="pickerMap.sy" r="7" fill="#10b981" stroke="#fff" stroke-width="2" />
-              <text :x="pickerMap.sx" :y="pickerMap.sy - 12" text-anchor="middle" font-size="11" fill="#047857">起</text>
-              <circle :cx="pickerMap.ex" :cy="pickerMap.ey" r="7" fill="#ef4444" stroke="#fff" stroke-width="2" />
-              <text :x="pickerMap.ex" :y="pickerMap.ey - 12" text-anchor="middle" font-size="11" fill="#b91c1c">终</text>
-            </svg>
-            <div class="zg-picker__sum">
-              <span>起点：<b>{{ pickerRoad.name }} · {{ pickerStartName }}</b>（{{ pickerStartPt[0].toFixed(4) }}, {{ pickerStartPt[1].toFixed(4) }}）</span>
-              <span>终点：<b>{{ pickerRoad.name }} · {{ pickerEndName }}</b>（{{ pickerEndPt[0].toFixed(4) }}, {{ pickerEndPt[1].toFixed(4) }}）</span>
-              <span>长度：<b>{{ pickerLength }} km</b> · 基准折线 {{ pickerBaseline.length }} 点</span>
-            </div>
-          </div>
-        </el-form-item>
-        <el-form-item label="计划二维板数"><el-input-number v-model="sectionDlg.model.planPlateCount" :min="1" :max="999" /></el-form-item>
-        <el-form-item v-if="sectionDlg.model.scene === '新规划路'" label="计划立杆数"><el-input-number v-model="sectionDlg.model.planPoleCount" :min="1" :max="999" /></el-form-item>
-        <el-form-item v-if="!sectionDlg.editId" label="说明">
-          <span class="zg-tip">在地图上选择道路并点选起终点即可确定路段范围与基准线路（「线下实际线路」），无需手工填写文本；系统按「计划二维板数」生成二维板号段作为分包与验收的最小单元。</span>
+        <el-form-item label="说明">
+          <span class="zg-tip">道路作为「线下实际线路」对比基准；施工端定位后自动给出「定位附近道路」建议并校验所选道路一致性（走廊阈值 {{ plateState.config.corridorBuffer }}m）。</span>
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="sectionDlg.open = false">取消</el-button>
-        <el-button type="primary" @click="submitSection">确定</el-button>
+        <el-button @click="roadDlg.open = false">取消</el-button>
+        <el-button type="primary" @click="submitRoad">保存</el-button>
       </template>
     </el-dialog>
   </section>
@@ -222,158 +178,62 @@
 <script setup>
 import { ref, reactive, computed } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Folder, Connection, Flag, Plus, Edit, Delete, InfoFilled } from '@element-plus/icons-vue'
+import { MapLocation, Plus, Edit } from '@element-plus/icons-vue'
 import {
   plateState,
-  getProject,
-  getLine,
-  getSection,
-  lineOfSection,
-  projectOfSection,
-  tasksOfSection,
-  platesOfSection,
-  addProject,
-  addLine,
-  addSection,
-  updateProject,
-  updateLine,
-  updateSection,
-  removeProject,
-  removeLine,
-  removeSection,
-  ROAD_PRESETS,
+  getRoad,
+  getTeam,
+  addRoad,
+  updateRoad,
+  removeRoad,
+  buildRoadCompare,
+  polylineLengthKm,
   interpolatePolyline,
   projectOnPolyline,
-  subPolyline,
-  polylineLengthKm,
-  landmarkAt,
-  pointToPolylineM
+  ROAD_PRESETS
 } from '@/shared/stores/plateStore.js'
 
-// ---------- 树 ----------
-const treeData = computed(() =>
-  plateState.projects.map((p) => ({
-    id: p.id,
-    name: p.name,
-    type: 'project',
-    raw: p,
-    children: plateState.lines
-      .filter((l) => l.projectId === p.id)
-      .map((l) => ({
-        id: l.id,
-        name: l.name,
-        type: 'line',
-        raw: l,
-        children: plateState.sections
-          .filter((s) => s.lineId === l.id)
-          .map((s) => ({ id: s.id, name: s.name, type: 'section', raw: s }))
-      }))
-  }))
+const activeRoadId = ref(plateState.roads[0]?.id || '')
+const activeRoad = computed(() => getRoad(activeRoadId.value) || null)
+
+const roadRows = computed(() =>
+  plateState.roads.map((r) => {
+    const cmp = buildRoadCompare(r.id)
+    return {
+      road: r,
+      km: polylineLengthKm(r.points).toFixed(2),
+      poles: cmp.points.length,
+      pass: cmp.pass
+    }
+  })
 )
 
-const activeNode = ref({ type: 'section', id: plateState.sections[0]?.id || '' })
-const activeRaw = computed(() => {
-  if (activeNode.value.type === 'project') return getProject(activeNode.value.id)
-  if (activeNode.value.type === 'line') return getLine(activeNode.value.id)
-  return getSection(activeNode.value.id)
-})
-const typeLabel = computed(() => ({ project: '实施项目', line: '照明线路', section: '实施路段' }[activeNode.value.type] || ''))
-const pathText = computed(() => {
-  const n = activeNode.value
-  if (n.type === 'project') return '项目根节点'
-  if (n.type === 'line') return `所属项目：${getProject(activeRaw.value?.projectId)?.name || '-'}`
-  const sec = activeRaw.value
-  return `${projectOfSection(sec)?.name || '-'} / ${lineOfSection(sec)?.name || '-'}`
-})
-const lineCount = computed(() => (activeNode.value.type === 'project' ? plateState.lines.filter((l) => l.projectId === activeNode.value.id).length : 0))
-const sectionCount = computed(() => {
-  if (activeNode.value.type === 'project') return plateState.sections.filter((s) => plateState.lines.some((l) => l.id === s.lineId && l.projectId === activeNode.value.id)).length
-  if (activeNode.value.type === 'line') return plateState.sections.filter((s) => s.lineId === activeNode.value.id).length
-  return 0
-})
-function onNodeClick(data) {
-  activeNode.value = { type: data.type, id: data.id }
-}
+const roadCompare = computed(() => buildRoadCompare(activeRoadId.value) || { road: null, points: [], avg: 0, max: 0, overPoints: [], spacingIssues: [], pass: false, config: plateState.config })
+const roadKm = computed(() => (activeRoad.value ? polylineLengthKm(activeRoad.value.points).toFixed(2) : '0'))
 
-// ---------- KPI ----------
 const kpis = computed(() => {
   const s = plateState
+  const totalKm = s.roads.reduce((sum, r) => sum + polylineLengthKm(r.points), 0)
+  const pending = s.poles.filter((p) => ['待验收', '待复测'].includes(p.positionStatus)).length
+  const passed = s.poles.filter((p) => p.positionStatus === '验收通过').length
+  const over = s.poles.filter((p) => p.offsetM > s.config.maxDeviation).length
   return [
-    { label: '实施项目', value: s.projects.length, sub: '照明公司立项', tone: 'primary' },
-    { label: '照明线路', value: s.lines.length, sub: '项目下线路', tone: 'info' },
-    { label: '实施路段', value: s.sections.length, sub: `新规划路 ${s.sections.filter((x) => x.scene === '新规划路').length} 段`, tone: 'info' },
-    { label: '已有灯杆路段', value: s.sections.filter((x) => x.scene === '已有灯杆').length, sub: '装板 + 坐标采集', tone: 'success' },
-    { label: '计划二维板', value: s.sections.reduce((a, x) => a + (Number(x.planPlateCount) || 0), 0), sub: `已生成 ${s.plates.length} 块`, tone: 'warning' },
-    { label: '已分包任务', value: s.tasks.length, sub: '立杆 / 装板 / 坐标采集', tone: 'primary' }
+    { label: '道路数量', value: s.roads.length, sub: '道路字典（可增删改）', tone: 'primary' },
+    { label: '道路总里程', value: totalKm.toFixed(1), sub: '公里（基准折线）', tone: 'info' },
+    { label: '已上报杆位', value: s.poles.length, sub: '归属由现场上报确定', tone: 'primary' },
+    { label: '待验收 / 待复测', value: pending, sub: '施工端已提交移交', tone: 'warning' },
+    { label: '验收通过', value: passed, sub: `通过率 ${s.poles.length ? Math.round((passed / s.poles.length) * 100) : 100}%`, tone: 'success' },
+    { label: '超差杆位', value: over, sub: `偏差 > ${s.config.maxDeviation}m`, tone: over ? 'danger' : 'success' }
   ]
 })
 
-// ---------- 新增 / 编辑项目 ----------
-const projectDlg = reactive({ open: false, editId: '', model: {} })
-function openProjectDlg(editId) {
-  if (editId) {
-    const p = getProject(editId)
-    projectDlg.editId = editId
-    projectDlg.model = { name: p.name, code: p.code, owner: p.owner, contractor: p.contractor, startDate: p.startDate, endDate: p.endDate }
-  } else {
-    projectDlg.editId = ''
-    projectDlg.model = { name: '', code: '', owner: '长沙城发照明有限公司', contractor: '', startDate: '', endDate: '' }
-  }
-  projectDlg.open = true
-}
-function submitProject() {
-  if (!projectDlg.model.name.trim()) return ElMessage.warning('请输入项目名称')
-  if (projectDlg.editId) {
-    updateProject(projectDlg.editId, { ...projectDlg.model })
-    ElMessage.success('项目已更新')
-  } else {
-    const p = addProject({ ...projectDlg.model })
-    activeNode.value = { type: 'project', id: p.id }
-    ElMessage.success(`已新增项目：${p.name}`)
-  }
-  projectDlg.open = false
-}
-
-// ---------- 新增 / 编辑线路 ----------
-const lineDlg = reactive({ open: false, editId: '', model: {} })
-function openLineDlg(editId) {
-  if (!plateState.projects.length) return ElMessage.warning('请先新增实施项目')
-  if (editId) {
-    const l = getLine(editId)
-    lineDlg.editId = editId
-    lineDlg.model = { projectId: l.projectId, name: l.name, code: l.code, startDesc: l.startDesc, endDesc: l.endDesc }
-  } else {
-    lineDlg.editId = ''
-    lineDlg.model = { projectId: plateState.projects[0].id, name: '', code: '', startDesc: '', endDesc: '' }
-  }
-  lineDlg.open = true
-}
-function submitLine() {
-  if (!lineDlg.model.name.trim()) return ElMessage.warning('请输入线路名称')
-  if (lineDlg.editId) {
-    updateLine(lineDlg.editId, { ...lineDlg.model })
-    ElMessage.success('线路已更新')
-  } else {
-    const l = addLine({ ...lineDlg.model })
-    activeNode.value = { type: 'line', id: l.id }
-    ElMessage.success(`已新增线路：${l.name}`)
-  }
-  lineDlg.open = false
-}
-
-// ---------- 地图选路 / 标注（新增·编辑路段） ----------
-const MAP_W = 560
-const MAP_H = 230
-const picker = reactive({ roadId: ROAD_PRESETS[0].id, tStart: 0.35, tEnd: 0.65, mode: 'start' })
-const pickerRoad = computed(() => ROAD_PRESETS.find((r) => r.id === picker.roadId) || ROAD_PRESETS[0])
-const pickerBaseline = computed(() => subPolyline(pickerRoad.value.points, picker.tStart, picker.tEnd, 6))
-const pickerLength = computed(() => Number(polylineLengthKm(pickerBaseline.value).toFixed(2)))
-const pickerStartName = computed(() => landmarkAt(pickerRoad.value, picker.tStart))
-const pickerEndName = computed(() => landmarkAt(pickerRoad.value, picker.tEnd))
-const pickerStartPt = computed(() => interpolatePolyline(pickerRoad.value.points, picker.tStart))
-const pickerEndPt = computed(() => interpolatePolyline(pickerRoad.value.points, picker.tEnd))
-const pickerMap = computed(() => {
-  const road = pickerRoad.value
+// 道路示意图（道路走向 + 沿线地标 + 该道路杆位）
+const map = computed(() => {
+  const W = 720
+  const H = 220
+  const PAD = 34
+  const road = activeRoad.value
+  if (!road || !road.points || !road.points.length) return { W, H, roadPts: '', poleDots: [], marks: [] }
   const pts = road.points
   const lngs = pts.map((p) => p[0])
   const lats = pts.map((p) => p[1])
@@ -381,140 +241,70 @@ const pickerMap = computed(() => {
   const maxLng = Math.max(...lngs)
   const minLat = Math.min(...lats)
   const maxLat = Math.max(...lats)
-  const midLat = (minLat + maxLat) / 2
-  const kx = Math.cos((midLat * Math.PI) / 180)
-  const dx = Math.max(1e-6, (maxLng - minLng) * kx)
-  const dy = Math.max(1e-6, maxLat - minLat)
-  const PAD = 22
-  const scale = Math.min((MAP_W - PAD * 2) / dx, (MAP_H - PAD * 2) / dy)
-  const ox = (MAP_W - dx * scale) / 2
-  const oy = (MAP_H - dy * scale) / 2
+  const kx = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180)
+  const dx = Math.max(1e-5, (maxLng - minLng) * kx)
+  const dy = Math.max(1e-5, maxLat - minLat)
+  const scale = Math.min((W - PAD * 2) / dx, (H - PAD * 2) / dy)
+  const ox = (W - dx * scale) / 2
+  const oy = (H - dy * scale) / 2
   const x = (lng) => ox + (lng - minLng) * kx * scale
-  const y = (lat) => MAP_H - oy - (lat - minLat) * scale
-  const s = pickerStartPt.value
-  const e = pickerEndPt.value
-  return {
-    x,
-    y,
-    minLng,
-    minLat,
-    kx,
-    scale,
-    ox,
-    oy,
-    roadPts: pts.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' '),
-    selPts: pickerBaseline.value.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' '),
-    sx: x(s[0]),
-    sy: y(s[1]),
-    ex: x(e[0]),
-    ey: y(e[1])
-  }
+  const y = (lat) => H - oy - (lat - minLat) * scale
+  const roadPts = pts.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')
+  const poleDots = roadCompare.value.points.map((p) => {
+    const proj = projectOnPolyline(p.lng, p.lat, pts)
+    const [il, ia] = interpolatePolyline(pts, proj.t)
+    return { id: p.id, cx: x(il), cy: y(ia), over: p.over, positionStatus: p.positionStatus, seqLabel: p.code.slice(-4) }
+  })
+  const marks = (road.landmarks || []).map((m) => {
+    const [il, ia] = interpolatePolyline(pts, m.t)
+    const top = m.t === 0 || m.t === 1
+    return { name: m.name, cx: x(il), cy: y(ia) + (top ? 16 : -12) }
+  })
+  return { W, H, roadPts, poleDots, marks }
 })
-function onMapClick(e) {
-  const rect = e.currentTarget.getBoundingClientRect()
-  const px = ((e.clientX - rect.left) / rect.width) * MAP_W
-  const py = ((e.clientY - rect.top) / rect.height) * MAP_H
-  const m = pickerMap.value
-  const lng = m.minLng + (px - m.ox) / (m.kx * m.scale)
-  const lat = m.minLat + (MAP_H - m.oy - py) / m.scale
-  const { t } = projectOnPolyline(lng, lat, pickerRoad.value.points)
-  if (picker.mode === 'start') picker.tStart = Number(t.toFixed(3))
-  else picker.tEnd = Number(t.toFixed(3))
-}
-function onRoadChange() {
-  picker.tStart = 0.3
-  picker.tEnd = 0.7
-}
-function initPickerForSection(sec) {
-  let road = ROAD_PRESETS.find((r) => r.name === sec.road)
-  if (!road && sec.baseline && sec.baseline.length) {
-    let best = ROAD_PRESETS[0]
-    let bestD = Infinity
-    ROAD_PRESETS.forEach((r) => {
-      const d = pointToPolylineM(sec.baseline[0][0], sec.baseline[0][1], r.points)
-      if (d < bestD) {
-        bestD = d
-        best = r
-      }
-    })
-    road = best
-  }
-  if (!road) road = ROAD_PRESETS[0]
-  picker.roadId = road.id
-  const b = sec.baseline && sec.baseline.length ? sec.baseline : null
-  if (b) {
-    const a = projectOnPolyline(b[0][0], b[0][1], road.points).t
-    const z = projectOnPolyline(b[b.length - 1][0], b[b.length - 1][1], road.points).t
-    picker.tStart = Number(Math.min(a, z).toFixed(3))
-    picker.tEnd = Number(Math.max(a, z).toFixed(3))
-  } else {
-    picker.tStart = 0.3
-    picker.tEnd = 0.7
-  }
-  picker.mode = 'start'
+
+function poleStatusTag(st) {
+  if (st === '验收通过') return 'success'
+  if (st === '待复测') return 'warning'
+  if (st === '驳回待整改') return 'danger'
+  return 'warning'
 }
 
-// ---------- 新增 / 编辑路段 ----------
-const sectionDlg = reactive({ open: false, editId: '', model: {} })
-function openSectionDlg(editId) {
-  if (!plateState.lines.length) return ElMessage.warning('请先新增照明线路')
+// ---------- 新增 / 编辑道路 ----------
+const roadDlg = reactive({ open: false, editId: '', model: {} })
+function openRoadDlg(editId) {
   if (editId) {
-    const s = getSection(editId)
-    sectionDlg.editId = editId
-    sectionDlg.model = { lineId: s.lineId, name: s.name, scene: s.scene, planPlateCount: s.planPlateCount, planPoleCount: s.planPoleCount || s.planPlateCount || 1 }
-    initPickerForSection(s)
+    const r = getRoad(editId)
+    roadDlg.editId = editId
+    roadDlg.model = { name: r.name, templateId: '', lengthKm: Number(polylineLengthKm(r.points).toFixed(1)) || 1, startDesc: r.landmarks?.[0]?.name || '', endDesc: r.landmarks?.[r.landmarks.length - 1]?.name || '' }
   } else {
-    sectionDlg.editId = ''
-    sectionDlg.model = { lineId: plateState.lines[0].id, name: '', scene: '已有灯杆', planPlateCount: 10, planPoleCount: 10 }
-    picker.roadId = ROAD_PRESETS[0].id
-    picker.tStart = 0.35
-    picker.tEnd = 0.65
-    picker.mode = 'start'
+    roadDlg.editId = ''
+    roadDlg.model = { name: '', templateId: '', lengthKm: 1, startDesc: '', endDesc: '' }
   }
-  sectionDlg.open = true
+  roadDlg.open = true
 }
-function submitSection() {
-  if (!sectionDlg.model.name.trim()) return ElMessage.warning('请输入路段名称')
-  const payload = {
-    ...sectionDlg.model,
-    road: pickerRoad.value.name,
-    startDesc: pickerStartName.value || pickerRoad.value.name,
-    endDesc: pickerEndName.value || pickerRoad.value.name,
-    lengthKm: pickerLength.value,
-    baseline: pickerBaseline.value.map((p) => [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))])
-  }
-  if (sectionDlg.editId) {
-    updateSection(sectionDlg.editId, payload)
-    ElMessage.success('路段已更新')
+function submitRoad() {
+  const m = roadDlg.model
+  if (!m.name || !m.name.trim()) return ElMessage.warning('请输入道路名称')
+  if (roadDlg.editId) {
+    const r = updateRoad(roadDlg.editId, { name: m.name, templateId: m.templateId || '', lengthKm: m.templateId ? undefined : m.lengthKm })
+    if (!r.ok) return ElMessage.warning(r.msg)
+    ElMessage.success('道路已更新')
   } else {
-    const s = addSection(payload)
-    activeNode.value = { type: 'section', id: s.id }
-    ElMessage.success(`已新增路段：${s.name}（请到「二维板管理」生成二维板二维码）`)
+    const r = addRoad({ name: m.name, templateId: m.templateId || '', lengthKm: m.lengthKm, startDesc: m.startDesc, endDesc: m.endDesc })
+    if (!r.ok) return ElMessage.warning(r.msg)
+    ElMessage.success(`已新增道路：${r.road.name}`)
+    activeRoadId.value = r.road.id
   }
-  sectionDlg.open = false
+  roadDlg.open = false
 }
-
-// ---------- 编辑 / 删除当前节点 ----------
-function editActive() {
-  const n = activeNode.value
-  if (n.type === 'project') openProjectDlg(n.id)
-  else if (n.type === 'line') openLineDlg(n.id)
-  else openSectionDlg(n.id)
-}
-function removeActive() {
-  const n = activeNode.value
-  const raw = activeRaw.value
-  if (!raw) return
-  const label = { project: '项目', line: '线路', section: '路段' }[n.type]
-  ElMessageBox.confirm(`确认删除${label}「${raw.name}」？`, '删除确认', { type: 'warning' })
+function removeRoadRow(row) {
+  ElMessageBox.confirm(`确认删除道路「${row.name}」？已有上报杆位的道路不能删除`, '删除道路', { type: 'warning' })
     .then(() => {
-      let res
-      if (n.type === 'project') res = removeProject(n.id)
-      else if (n.type === 'line') res = removeLine(n.id)
-      else res = removeSection(n.id)
-      if (!res.ok) return ElMessage.warning(res.msg)
+      const r = removeRoad(row.id)
+      if (!r.ok) return ElMessage.warning(r.msg)
       ElMessage.success('已删除')
-      activeNode.value = { type: 'section', id: plateState.sections[0]?.id || '' }
+      if (activeRoadId.value === row.id) activeRoadId.value = plateState.roads[0]?.id || ''
     })
     .catch(() => {})
 }
@@ -525,14 +315,14 @@ function removeActive() {
   padding: 24px;
   &__head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; padding-bottom: 16px; border-bottom: 1px solid #e2e8f0; }
   &__headline { display: flex; align-items: center; gap: 14px; }
-  &__sigil { width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; display: flex; align-items: center; justify-content: center; }
+  &__sigil { width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; display: flex; align-items: center; justify-content: center; }
   &__copy { display: flex; flex-direction: column; gap: 4px; }
   &__title { font-size: 20px; font-weight: 600; margin: 0; color: #18181b; }
   &__sub { font-size: 13px; color: #71717a; margin: 0; }
   &__cta { display: flex; gap: 10px; }
   &__kpi { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
   &__main { display: grid; grid-template-columns: 300px 1fr; gap: 16px; align-items: start; }
-  &__tree { padding: 14px 12px; }
+  &__list { padding: 14px 12px; }
   &__detail { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 }
 @media (max-width: 1280px) {
@@ -549,42 +339,39 @@ function removeActive() {
   &.info { border-top: 3px solid #0ea5e9; }
   &.success { border-top: 3px solid #10b981; }
   &.warning { border-top: 3px solid #f59e0b; }
+  &.danger { border-top: 3px solid #ef4444; }
 }
 .zg-panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; }
 .zg-panel__title { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 12px; }
-.zg-tnode {
-  display: flex; align-items: center; gap: 6px; font-size: 13px; color: #334155; padding: 2px 0;
-  &__name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  &.is-project { font-weight: 600; color: #1e293b; }
-  &.is-section { color: #475569; }
+.zg-panel__hint { font-size: 12px; font-weight: 400; color: #94a3b8; }
+
+.zg-roadlist { display: flex; flex-direction: column; gap: 6px; }
+.zg-roaditem {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  padding: 9px 10px; border-radius: 9px; border: 1px solid #e2e8f0; background: #fff; cursor: pointer; text-align: left;
+  transition: all 0.18s ease;
+  &:hover { border-color: #c7d2fe; background: #f8faff; }
+  &.is-active { border-color: #818cf8; background: #eef2ff; }
+  &__main { display: flex; flex-direction: column; gap: 2px; b { font-size: 13px; color: #1e293b; } span { font-size: 11px; color: #64748b; } }
+  &__tag { font-size: 11px; color: #94a3b8; white-space: nowrap; &.ok { color: #059669; } &.bad { color: #dc2626; } }
 }
-.zg-nodedetail {
-  &__top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  &__name { font-size: 16px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  &__path { font-size: 12px; color: #64748b; margin-top: 4px; }
-  &__acts { display: flex; gap: 8px; }
-}
-.zg-kv {
-  display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 24px;
-  > div { display: flex; gap: 8px; font-size: 13px; align-items: center; }
-  span { color: #64748b; width: 96px; flex-shrink: 0; }
-  b { color: #1e293b; font-weight: 600; }
-}
-.zg-tipcard {
-  &__title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 8px; }
-  ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; }
-  li { font-size: 12px; color: #64748b; line-height: 1.6; }
-}
-.zg-picker {
-  width: 100%;
-  &__bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-  &__tip { font-size: 11px; color: #94a3b8; }
-  &__map { width: 100%; height: 220px; display: block; border-radius: 10px; cursor: crosshair; border: 1px solid #e2e8f0; }
-  &__sum {
-    margin-top: 8px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #64748b;
-    b { color: #1e293b; font-weight: 600; }
-  }
-}
+
+.zg-sec__top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.zg-sec__name { font-size: 16px; font-weight: 600; color: #1e293b; display: flex; align-items: center; gap: 8px; }
+.zg-sec__path { font-size: 12px; color: #64748b; margin-top: 4px; }
+.zg-sec__acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.zg-sec__stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+.zg-mini { background: #f8fafc; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px;
+  span { font-size: 11px; color: #64748b; } b { font-size: 15px; color: #1e293b; } }
+.zg-mapwrap { display: flex; flex-direction: column; gap: 8px; }
+.zg-map { width: 100%; height: 220px; display: block; border-radius: 10px; }
+.zg-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: #64748b; align-items: center;
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; } }
+.zg-table { width: 100%; }
+.zg-code { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 600; color: #6366f1; }
+.zg-ok { color: #059669; font-weight: 600; }
+.zg-bad { color: #dc2626; font-weight: 700; }
+.zg-muted { color: #94a3b8; }
 .zg-empty { text-align: center; color: #94a3b8; font-size: 13px; padding: 26px 0; }
 .zg-tip { font-size: 12px; color: #94a3b8; line-height: 1.5; }
 </style>

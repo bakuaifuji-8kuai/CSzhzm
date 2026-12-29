@@ -54,7 +54,7 @@
           <el-table-column label="工人账号" width="100" align="center">
             <template #default="{ row }">{{ workersOfTeam(row.id).length }}（启用 {{ workersOfTeam(row.id).filter(isWorkerActive).length }}）</template>
           </el-table-column>
-          <el-table-column label="分包任务" width="90" align="center">
+          <el-table-column label="施工工单" width="90" align="center">
             <template #default="{ row }">{{ taskCountOfTeam(row.id) }} 个</template>
           </el-table-column>
           <el-table-column label="状态" width="80">
@@ -70,7 +70,7 @@
             </template>
           </el-table-column>
         </el-table>
-        <div class="zg-tip" style="margin-top: 10px">派单时「施工队」下拉即来自此处；已有分包任务的施工队不能删除，可停用。</div>
+        <div class="zg-tip" style="margin-top: 10px">派单时「施工队」下拉即来自此处；已有施工工单的施工队不能删除，可停用。</div>
       </div>
 
       <!-- 工人账号 -->
@@ -358,7 +358,7 @@ const kpis = computed(() => {
     { label: '可作业账号', value: active, sub: '启用且在有效期内', tone: 'success' },
     { label: '停用 / 过期', value: s.workers.length - active, sub: '无法登录施工小程序端', tone: 'danger' },
     { label: '已绑定设备', value: s.workers.filter((w) => w.device).length, sub: '一账号一设备', tone: 'warning' },
-    { label: '分包任务', value: s.tasks.length, sub: '按施工队派单', tone: 'primary' }
+    { label: '施工工单', value: s.workOrders.length, sub: '按施工队派单', tone: 'primary' }
   ]
 })
 
@@ -368,7 +368,7 @@ function statusText(w) {
   return '启用'
 }
 function taskCountOfTeam(teamId) {
-  return plateState.tasks.filter((t) => t.teamId === teamId).length
+  return plateState.workOrders.filter((t) => t.teamId === teamId).length
 }
 
 // ---------- 施工队 ----------

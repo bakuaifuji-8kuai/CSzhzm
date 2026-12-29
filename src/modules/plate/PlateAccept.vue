@@ -1,7 +1,8 @@
 <!--
   力唯中天数智照明 · 二维板实施与验收 · 二维板验收
   业务域：plate
-  功能：三类任务验收（立杆 / 装板 / 坐标采集）；坐标采集验收核心 = 二维板线路 vs 线下实际线路 对比报告；驳回 → 整改 → 复验
+  功能：杆位验收（施工队上报的二维码板号 / 道路 / 桩号 / 道路侧 / 定位分级 / 全景照片 / 设备挂接 / 自检）；
+       按道路的「二维板线路 vs 线下实际线路」对比报告；驳回 → 整改 → 复验
 -->
 <template>
   <section class="zg-paccept">
@@ -10,7 +11,7 @@
         <div class="zg-paccept__sigil"><el-icon :size="22"><CircleCheck /></el-icon></div>
         <div class="zg-paccept__copy">
           <h1 class="zg-paccept__title">二维板验收</h1>
-          <p class="zg-paccept__sub">立杆验收 / 装板验收 / 坐标采集验收（二维板线路 vs 线下实际线路对比）· 驳回 → 整改 → 复验</p>
+          <p class="zg-paccept__sub">杆位验收（二维码板号 / 归属道路 / 桩号 / 道路侧 / 定位分级 / 全景照片 EXIF / 设备挂接 / 自检）· 按道路的「二维板线路 vs 线下实际线路」对比报告 · 驳回 → 整改 → 复验</p>
         </div>
       </div>
       <div class="zg-paccept__cta">
@@ -27,228 +28,163 @@
       </div>
     </div>
 
-    <!-- 三类验收页签 -->
     <div class="zg-panel">
       <el-tabs v-model="activeTab" class="zg-accepttabs">
-        <el-tab-pane label="立杆验收" name="install" />
-        <el-tab-pane label="装板验收" name="weld" />
-        <el-tab-pane label="坐标采集验收" name="collect" />
+        <el-tab-pane label="杆位验收" name="pole" />
+        <el-tab-pane label="道路线路对比" name="compare" />
       </el-tabs>
 
-      <!-- ① 立杆验收 -->
-      <div v-show="activeTab === 'install'" class="zg-acceptpane">
+      <!-- ① 杆位验收 -->
+      <div v-show="activeTab === 'pole'" class="zg-acceptpane">
         <div class="zg-filterband">
-          <el-select v-model="installSection" placeholder="全部路段" clearable style="width: 180px">
-            <el-option v-for="s in plateState.sections" :key="s.id" :label="s.name" :value="s.id" />
+          <el-select v-model="fRoad" placeholder="全部道路" clearable style="width: 160px">
+            <el-option v-for="r in plateState.roads" :key="r.id" :label="r.name" :value="r.id" />
           </el-select>
-          <el-select v-model="installStatus" placeholder="全部状态" clearable style="width: 130px">
-            <el-option v-for="st in ['待验收', '通过', '驳回']" :key="st" :label="st" :value="st" />
+          <el-select v-model="fTeam" placeholder="全部施工队" clearable style="width: 170px">
+            <el-option v-for="t in plateState.teams" :key="t.id" :label="t.name" :value="t.id" />
           </el-select>
+          <el-select v-model="fStatus" placeholder="全部状态" clearable style="width: 130px">
+            <el-option v-for="st in statusOptions" :key="st" :label="st" :value="st" />
+          </el-select>
+          <el-input v-model="keyword" placeholder="搜索板号 / 工单" clearable style="width: 180px">
+            <template #prefix><el-icon><Search /></el-icon></template>
+          </el-input>
           <div class="zg-filterband__acts">
-            <el-button size="small" :disabled="!installSel.length" @click="doVerify('install', true)">批量通过（{{ installSel.length }}）</el-button>
-            <el-button size="small" type="danger" plain :disabled="!installSel.length" @click="openReject('install')">批量驳回</el-button>
+            <el-button size="small" :disabled="!poleSel.length" @click="batchVerify(true)">批量通过（{{ poleSel.length }}）</el-button>
+            <el-button size="small" type="danger" plain :disabled="!poleSel.length" @click="openReject(poleSel)">批量驳回</el-button>
           </div>
         </div>
-        <el-table :data="installRows" stripe size="small" class="zg-table" @selection-change="(v) => (installSel = v)">
+        <el-table :data="poleRows" stripe size="small" class="zg-table" @selection-change="(v) => (poleSel = v)">
           <el-table-column type="selection" width="44" />
-          <el-table-column label="灯杆（系统杆号）" width="160">
-            <template #default="{ row }"><span class="zg-code">{{ row.poleNo }}</span></template>
-          </el-table-column>
-          <el-table-column label="路段" width="150">
-            <template #default="{ row }">{{ getSection(row.sectionId)?.name || '-' }}</template>
-          </el-table-column>
-          <el-table-column label="施工队" width="150">
-            <template #default="{ row }">{{ getTeam(getTask(row.taskId)?.teamId)?.name || '-' }}</template>
-          </el-table-column>
-          <el-table-column label="安装坐标" min-width="180">
-            <template #default="{ row }">{{ row.lng.toFixed(6) }}, {{ row.lat.toFixed(6) }}</template>
-          </el-table-column>
-          <el-table-column label="精度" width="80">
-            <template #default="{ row }">{{ row.accuracy }}m</template>
-          </el-table-column>
-          <el-table-column label="安装人" width="90" prop="createdBy" />
-          <el-table-column label="现场材料" width="126">
+          <el-table-column label="杆位业务编号（板号）" width="160">
             <template #default="{ row }">
-              <div class="zg-evcell" @click="openEvidence('install', row)">
+              <span class="zg-code">{{ row.code }}</span>
+              <el-tag v-if="row.grade === 'C'" size="small" type="warning" effect="plain" style="margin-left: 4px">待复测</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="归属道路 / 位置" min-width="190">
+            <template #default="{ row }">
+              <b class="zg-road">{{ row.roadName }}</b>
+              <span class="zg-muted"> · {{ row.roadSide }}</span>
+              <div class="zg-sub">{{ row.stakeNo || '无桩号' }}<span v-if="row.desc"> · {{ row.desc }}</span></div>
+            </template>
+          </el-table-column>
+          <el-table-column label="施工队" width="140">
+            <template #default="{ row }">{{ getTeam(row.teamId)?.name || '-' }}</template>
+          </el-table-column>
+          <el-table-column label="定位" width="128">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.grade === 'B' ? 'success' : row.grade === 'C' ? 'warning' : 'danger'" effect="light">{{ row.grade }} 级 · {{ row.accuracy }}m</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="设备挂接" width="100" align="center">
+            <template #default="{ row }">{{ deviceSummary(row) }}</template>
+          </el-table-column>
+          <el-table-column label="现场材料" width="116">
+            <template #default="{ row }">
+              <div class="zg-evcell" @click="openEvidence(row)">
                 <el-icon><Picture /></el-icon>
-                <span>{{ (row.photos || []).length ? `现场照片 ${row.photos.length} 张` : '无材料' }}</span>
+                <span>{{ (row.photos || []).length ? `全景照片 ${row.photos.length} 张` : '无材料' }}</span>
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="验收状态" width="96">
+          <el-table-column label="验收状态" width="104">
             <template #default="{ row }">
-              <el-tag size="small" :type="verifyTag(row.installVerify)">{{ row.installVerify }}</el-tag>
+              <el-tag size="small" :type="verifyTag(row.positionStatus)">{{ row.positionStatus }}</el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="110">
+          <el-table-column label="操作" width="100">
             <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="openEvidence('install', row)">查看材料</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
-        <div v-if="!installRows.length" class="zg-empty">暂无立杆验收数据（仅「新规划路」路段有立杆任务）</div>
-      </div>
-
-      <!-- ② 装板验收 -->
-      <div v-show="activeTab === 'weld'" class="zg-acceptpane">
-        <div class="zg-filterband">
-          <el-select v-model="weldSection" placeholder="全部路段" clearable style="width: 180px">
-            <el-option v-for="s in plateState.sections" :key="s.id" :label="s.name" :value="s.id" />
-          </el-select>
-          <el-select v-model="weldStatus" placeholder="全部状态" clearable style="width: 130px">
-            <el-option v-for="st in ['待验收', '通过', '驳回']" :key="st" :label="st" :value="st" />
-          </el-select>
-          <div class="zg-filterband__acts">
-            <el-button size="small" :disabled="!weldSel.length" @click="doVerify('weld', true)">批量通过（{{ weldSel.length }}）</el-button>
-            <el-button size="small" type="danger" plain :disabled="!weldSel.length" @click="openReject('weld')">批量驳回</el-button>
-          </div>
-        </div>
-        <el-table :data="weldRows" stripe size="small" class="zg-table" @selection-change="(v) => (weldSel = v)">
-          <el-table-column type="selection" width="44" />
-          <el-table-column label="二维板编号" width="170">
-            <template #default="{ row }">
-              <span class="zg-code">{{ row.plateNo }}</span>
-              <el-tag v-if="row.version > 1" size="small" type="warning" effect="plain" style="margin-left: 4px">v{{ row.version }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="路段" width="150">
-            <template #default="{ row }">{{ getSection(row.sectionId)?.name || '-' }}</template>
-          </el-table-column>
-          <el-table-column label="绑定灯杆" width="150">
-            <template #default="{ row }"><span class="zg-pole">{{ row.poleNo }}</span></template>
-          </el-table-column>
-          <el-table-column label="装板人" width="90" prop="installedBy" />
-          <el-table-column label="装板时间" width="160" prop="installedAt" />
-          <el-table-column label="现场材料" width="126">
-            <template #default="{ row }">
-              <div class="zg-evcell" @click="openEvidence('weld', row)">
-                <el-icon><Picture /></el-icon>
-                <span>{{ weldPhotos(row).length ? `现场照片 ${weldPhotos(row).length} 张` : '无材料' }}</span>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column label="装板验收" width="96">
-            <template #default="{ row }">
-              <el-tag size="small" :type="verifyTag(row.weldVerify)">{{ row.weldVerify }}</el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column label="操作" width="110">
-            <template #default="{ row }">
-              <el-button link type="primary" size="small" @click="openEvidence('weld', row)">查看材料</el-button>
+              <el-button link type="primary" size="small" @click="openEvidence(row)">查看材料</el-button>
             </template>
           </el-table-column>
         </el-table>
-        <div v-if="!weldRows.length" class="zg-empty">暂无装板验收数据</div>
+        <div v-if="!poleRows.length" class="zg-empty">暂无符合条件的杆位上报记录（施工队上报后在此验收）</div>
       </div>
 
-      <!-- ③ 坐标采集验收：二维板线路 vs 线下实际线路 对比 -->
-      <div v-show="activeTab === 'collect'" class="zg-acceptpane">
+      <!-- ② 道路线路对比 -->
+      <div v-show="activeTab === 'compare'" class="zg-acceptpane">
         <div class="zg-filterband">
-          <el-select v-model="collectSectionId" placeholder="选择路段" style="width: 180px">
-            <el-option v-for="s in plateState.sections" :key="s.id" :label="s.name" :value="s.id" />
+          <el-select v-model="compareRoadId" placeholder="选择道路" style="width: 200px">
+            <el-option v-for="r in plateState.roads" :key="r.id" :label="r.name" :value="r.id" />
           </el-select>
-          <el-select v-model="collectTaskId" placeholder="选择坐标采集任务" style="width: 220px">
-            <el-option v-for="t in collectTasks" :key="t.id" :label="`${t.taskNo} · ${getTeam(t.teamId)?.name || ''}（${t.doneQty}/${t.planQty}）`" :value="t.id" />
-          </el-select>
-          <div class="zg-filterband__acts">
-            <el-button size="small" :disabled="!collectSel.length" @click="doVerify('collect', true)">批量通过（{{ collectSel.length }}）</el-button>
-            <el-button size="small" type="danger" plain :disabled="!collectSel.length" @click="openReject('collect')">批量驳回</el-button>
-          </div>
+          <span class="zg-tip">对比基准：道路走向折线（线下实际线路）· 该道路已上报杆位按沿线位置排序 · 阈值 偏差 ≤ {{ report?.config.maxDeviation }}m、间距 {{ report?.config.minSpacing }}~{{ report?.config.maxSpacing }}m</span>
         </div>
 
         <template v-if="report && report.points.length">
-          <!-- 对比报告卡 -->
           <div class="zg-cmp" :class="{ 'is-fail': !report.pass }">
             <div class="zg-cmp__head">
               <div class="zg-cmp__title">
                 <el-icon><Aim /></el-icon>
-                线路对比报告 · {{ report.section.name }}
+                线路对比报告 · {{ report.road.name }}
                 <el-tag size="small" :type="report.pass ? 'success' : 'danger'" effect="dark">{{ report.pass ? '对比通过' : '对比不通过' }}</el-tag>
               </div>
               <div class="zg-cmp__legend">
-                <span><i class="dot dot--base"></i>线下实际线路（基准）</span>
-                <span><i class="dot dot--route"></i>二维板线路（系统采集）</span>
-                <span><i class="dot dot--bad"></i>超差点</span>
+                <span><i class="dot dot--base"></i>线下实际线路（道路基准）</span>
+                <span><i class="dot dot--route"></i>二维板线路（现场上报）</span>
+                <span><i class="dot dot--bad"></i>超差杆位</span>
               </div>
             </div>
-
             <div class="zg-cmp__body">
               <svg v-if="svg" :viewBox="`0 0 ${svg.W} ${svg.H}`" class="zg-cmp__svg" preserveAspectRatio="xMidYMid meet">
                 <rect x="0" y="0" :width="svg.W" :height="svg.H" rx="10" fill="#f8fafc" />
-                <!-- 线下实际线路（基准） -->
                 <polyline :points="svg.baselinePts" fill="none" stroke="#94a3b8" stroke-width="4" stroke-dasharray="8 6" stroke-linecap="round" stroke-linejoin="round" />
-                <!-- 二维板线路（系统采集） -->
                 <polyline :points="svg.routePts" fill="none" :stroke="report.pass ? '#6366f1' : '#f59e0b'" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-                <!-- 采集点 -->
                 <g v-for="d in svg.dots" :key="d.id">
                   <circle :cx="d.cx" :cy="d.cy" r="5.5" :fill="d.over ? '#ef4444' : '#10b981'" stroke="#fff" stroke-width="1.5" />
                   <text :x="d.cx" :y="d.cy - 9" text-anchor="middle" font-size="10" :fill="d.over ? '#dc2626' : '#64748b'">{{ d.seq }}</text>
                 </g>
               </svg>
-
               <div class="zg-cmp__stats">
-                <div class="zg-cmpstat"><span>采集点数</span><b>{{ report.coverage.done }} / {{ report.coverage.plan }}</b></div>
-                <div class="zg-cmpstat"><span>覆盖率</span><b>{{ report.coverage.rate }}%</b></div>
+                <div class="zg-cmpstat"><span>上报杆位</span><b>{{ report.points.length }} 个</b></div>
                 <div class="zg-cmpstat"><span>平均偏差</span><b>{{ report.avg }} m</b></div>
                 <div class="zg-cmpstat" :class="{ bad: report.max > report.config.maxDeviation }"><span>最大偏差</span><b>{{ report.max }} m</b></div>
-                <div class="zg-cmpstat" :class="{ bad: report.overPoints.length }"><span>超差点</span><b>{{ report.overPoints.length }} 个</b></div>
+                <div class="zg-cmpstat" :class="{ bad: report.overPoints.length }"><span>超差杆位</span><b>{{ report.overPoints.length }} 个</b></div>
                 <div class="zg-cmpstat" :class="{ bad: report.spacingIssues.length }"><span>间距异常</span><b>{{ report.spacingIssues.length }} 处</b></div>
                 <div class="zg-cmpstat zg-cmpstat--rule"><span>对比阈值</span><b>偏差 ≤ {{ report.config.maxDeviation }}m · 间距 {{ report.config.minSpacing }}~{{ report.config.maxSpacing }}m</b></div>
               </div>
             </div>
-
             <div v-if="report.overPoints.length || report.spacingIssues.length" class="zg-cmp__issues">
               <div v-for="p in report.overPoints" :key="p.id" class="zg-issue">
-                <el-icon><WarningFilled /></el-icon> {{ p.plateNo }}（{{ p.poleNo }}）偏离线路 {{ p.deviation }}m，超过允许值 {{ report.config.maxDeviation }}m
+                <el-icon><WarningFilled /></el-icon> {{ p.code }}（{{ p.roadSide }} {{ p.stakeNo || '' }}）偏离道路基准 {{ p.deviation }}m，超过允许值 {{ report.config.maxDeviation }}m
               </div>
               <div v-for="(sp, i) in report.spacingIssues" :key="'sp' + i" class="zg-issue">
-                <el-icon><WarningFilled /></el-icon> {{ sp.from }} → {{ sp.to }} 间距 {{ sp.spacing }}m，超出合理范围 {{ report.config.minSpacing }}~{{ report.config.maxSpacing }}m
+                <el-icon><WarningFilled /></el-icon> {{ sp.from }} → {{ sp.to }} {{ sp.hint }}
               </div>
             </div>
           </div>
 
-          <!-- 采集记录表 -->
-          <el-table :data="report.points" stripe size="small" class="zg-table" @selection-change="(v) => (collectSel = v)">
-            <el-table-column type="selection" width="44" />
-            <el-table-column label="二维板编号" width="160">
-              <template #default="{ row }"><span class="zg-code">{{ row.plateNo }}</span></template>
+          <el-table :data="report.points" stripe size="small" class="zg-table">
+            <el-table-column label="杆位业务编号" width="150">
+              <template #default="{ row }"><span class="zg-code">{{ row.code }}</span></template>
             </el-table-column>
-            <el-table-column label="灯杆" width="150">
-              <template #default="{ row }"><span class="zg-pole">{{ row.poleNo }}</span></template>
+            <el-table-column label="位置属性" min-width="170">
+              <template #default="{ row }">{{ row.stakeNo || '—' }} · {{ row.roadSide }}<span v-if="row.desc" class="zg-muted"> · {{ row.desc }}</span></template>
             </el-table-column>
-            <el-table-column label="采集坐标" min-width="170">
+            <el-table-column label="上报坐标" min-width="170">
               <template #default="{ row }">{{ row.lng.toFixed(6) }}, {{ row.lat.toFixed(6) }}</template>
             </el-table-column>
-            <el-table-column label="精度" width="70">
-              <template #default="{ row }">{{ row.accuracy }}m</template>
+            <el-table-column label="等级/精度" width="110">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.grade === 'B' ? 'success' : row.grade === 'C' ? 'warning' : 'danger'" effect="light">{{ row.grade }} 级 · {{ row.accuracy }}m</el-tag>
+              </template>
             </el-table-column>
-            <el-table-column label="线路偏差" width="110">
+            <el-table-column label="线路偏差" width="100">
               <template #default="{ row }">
                 <span :class="row.over ? 'zg-bad' : 'zg-ok'">{{ row.deviation }} m</span>
               </template>
             </el-table-column>
-            <el-table-column label="采集人" width="90" prop="workerName" />
-            <el-table-column label="现场材料" width="126">
-              <template #default="{ row }">
-                <div class="zg-evcell" @click="openEvidence('collect', row)">
-                  <el-icon><Picture /></el-icon>
-                  <span>{{ (row.photos || []).length ? `现场照片 ${row.photos.length} 张` : '无材料' }}</span>
-                </div>
-              </template>
+            <el-table-column label="施工队" width="140">
+              <template #default="{ row }">{{ getTeam(row.teamId)?.name || '-' }}</template>
             </el-table-column>
-            <el-table-column label="验收状态" width="96">
+            <el-table-column label="验收状态" width="104">
               <template #default="{ row }">
-                <el-tag size="small" :type="verifyTag(row.status)">{{ row.status }}</el-tag>
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="110">
-              <template #default="{ row }">
-                <el-button link type="primary" size="small" @click="openEvidence('collect', row)">查看材料</el-button>
+                <el-tag size="small" :type="verifyTag(row.positionStatus)">{{ row.positionStatus }}</el-tag>
               </template>
             </el-table-column>
           </el-table>
         </template>
-        <div v-else class="zg-empty">该路段暂无坐标采集记录，请先在施工小程序端完成「坐标采集任务」</div>
+        <div v-else class="zg-empty">该道路暂无上报杆位，请先在施工小程序端完成杆位上报（归属道路由现场上报确定）</div>
       </div>
     </div>
 
@@ -256,22 +192,20 @@
     <div class="zg-panel zg-rectpanel">
       <div class="zg-panel__title">
         <span>整改单（{{ plateState.rectifications.length }}）</span>
-        <span class="zg-panel__hint">驳回后自动生成整改单 → 施工小程序端「整改任务」重报 → 待复验 → 复验通过自动销项</span>
+        <span class="zg-panel__hint">驳回后自动生成整改单 → 施工小程序端「整改任务」重报（重新定位/道路/照片）→ 待复验 → 复验通过自动销项</span>
       </div>
       <el-table :data="plateState.rectifications" stripe size="small" class="zg-table">
         <el-table-column label="整改单号" width="90">
           <template #default="{ row }"><span class="zg-code">{{ row.id }}</span></template>
         </el-table-column>
-        <el-table-column label="类型" width="90">
-          <template #default="{ row }">
-            <el-tag size="small" :type="row.type === '立杆' ? 'warning' : row.type === '装板' ? 'primary' : 'success'" effect="light">{{ row.type }}</el-tag>
-          </template>
+        <el-table-column label="类型" width="80">
+          <template #default="{ row }"><el-tag size="small" type="warning" effect="light">{{ row.type }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="对象" width="170">
+        <el-table-column label="对象（板号）" width="160">
           <template #default="{ row }"><span class="zg-code">{{ row.targetNo }}</span></template>
         </el-table-column>
-        <el-table-column label="路段" width="140">
-          <template #default="{ row }">{{ getSection(row.sectionId)?.name || '-' }}</template>
+        <el-table-column label="道路" width="120">
+          <template #default="{ row }">{{ row.roadName || getRoad(row.roadId)?.name || '-' }}</template>
         </el-table-column>
         <el-table-column label="驳回原因" min-width="200" prop="reason" show-overflow-tooltip />
         <el-table-column label="状态" width="96">
@@ -287,8 +221,8 @@
       <div v-if="!plateState.rectifications.length" class="zg-empty">暂无整改单</div>
     </div>
 
-    <!-- 验收材料（现场照片 + EXIF 信息 + 证据信息） -->
-    <el-dialog v-model="evDlg.open" :title="`验收材料 · ${evDlg.typeLabel} · ${evDlg.no}`" width="780px" destroy-on-close>
+    <!-- 验收材料（现场照片 + EXIF 信息 + 杆位上报内容） -->
+    <el-dialog v-model="evDlg.open" :title="`验收材料 · 杆位 · ${evDlg.no}`" width="800px" destroy-on-close>
       <div v-if="evDlg.row" class="zg-evidence">
         <div class="zg-evidence__photo">
           <div class="zg-evphoto">
@@ -297,13 +231,13 @@
             <div class="zg-evphoto__wm">
               <div>{{ evDlg.wmTime }}</div>
               <div>{{ evDlg.wmLnglat }}</div>
-              <div>{{ evDlg.no }}</div>
+              <div>{{ evDlg.no }} · {{ evDlg.row.roadName }} {{ evDlg.row.roadSide }}</div>
             </div>
           </div>
           <div class="zg-evidence__thumbs">
             <div v-for="(p, i) in evDlg.photos" :key="i" class="zg-evthumb" :class="{ 'is-on': i === 0 }">{{ p.name }}</div>
           </div>
-          <div class="zg-evidence__hint">水印优先取照片 EXIF 真实数据（拍摄时间 / GPS / 精度），无 EXIF 时退回上报时记录。演示种子数据为占位文件名（无真实图片）；施工小程序端真实上传的照片会解析 EXIF 并随记录保存；生产环境小程序压缩可能剥离 EXIF，建议原图上传或在端内解析后随记录提交。</div>
+          <div class="zg-evidence__hint">水印优先取照片 EXIF 真实数据（拍摄时间 / GPS / 精度），无 EXIF 时退回上报时记录。演示种子数据为占位文件名（无真实图片）；施工小程序端真实上传的全景照片会解析 EXIF 并随记录保存。</div>
         </div>
         <div class="zg-evidence__info">
           <div class="zg-exifbox" :class="{ 'is-bad': evDlg.exif && !evDlg.exifPass, 'is-none': !evDlg.exif }">
@@ -331,6 +265,13 @@
           <div v-for="it in evDlg.items" :key="it.label" class="zg-evirow">
             <span>{{ it.label }}</span><b :class="it.tone || ''">{{ it.value }}</b>
           </div>
+          <div class="zg-evcheck">
+            <div class="zg-evcheck__title">自检项（施工端提交）</div>
+            <div v-for="(c, i) in evDlg.row.selfCheck || []" :key="i" class="zg-exifchk" :class="{ bad: !c.ok }">
+              <el-icon><component :is="c.ok ? CircleCheck : WarningFilled" /></el-icon>
+              <span>{{ c.name }}</span>
+            </div>
+          </div>
         </div>
       </div>
       <template #footer>
@@ -343,10 +284,10 @@
     </el-dialog>
 
     <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDlg.open" title="驳回验收" width="480px" destroy-on-close>
+    <el-dialog v-model="rejectDlg.open" title="驳回验收" width="500px" destroy-on-close>
       <el-form :model="rejectDlg.model" label-width="88px" label-position="left">
         <el-form-item label="驳回对象">
-          <span class="zg-code">{{ rejectDlg.targets.map((t) => t.plateNo || t.poleNo || t.id).join('、') }}</span>
+          <span class="zg-code">{{ rejectDlg.targets.map((t) => t.code).join('、') }}</span>
         </el-form-item>
         <el-form-item label="驳回原因" required>
           <el-select v-model="rejectDlg.model.reason" style="width: 100%">
@@ -357,7 +298,7 @@
           <el-input v-model="rejectDlg.model.remark" type="textarea" :rows="2" placeholder="请输入" />
         </el-form-item>
         <el-form-item label="说明">
-          <span class="zg-tip">驳回后将生成整改单，施工队可在施工小程序端「整改任务」中查看原因并重新上报，重报后进入「待复验」。</span>
+          <span class="zg-tip">驳回后将生成整改单，施工队可在施工小程序端「整改任务」中重新定位 / 选择道路 / 重拍照片后重报，重报后进入「待复验」。</span>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -369,20 +310,16 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { CircleCheck, Iphone, Aim, WarningFilled, Picture, Camera } from '@element-plus/icons-vue'
+import { CircleCheck, Iphone, Aim, WarningFilled, Picture, Camera, Search } from '@element-plus/icons-vue'
 import {
   plateState,
-  getSection,
   getTeam,
-  getTask,
-  getPole,
-  buildRouteCompare,
-  verifyInstall,
-  verifyWeld,
-  verifyCollect,
+  getRoad,
+  buildRoadCompare,
+  verifyPoles,
   haversineM
 } from '@/shared/stores/plateStore.js'
 
@@ -391,77 +328,69 @@ function goMobile() {
   router.push({ path: '/public/mobile', query: { role: 'construct' } }).catch(() => {})
 }
 
-const activeTab = ref('collect')
+const activeTab = ref('pole')
 
 // ---------- KPI ----------
 const kpis = computed(() => {
   const s = plateState
-  const installPend = s.poles.filter((p) => p.installVerify === '待验收').length
-  const weldPend = s.plates.filter((p) => p.poleId && p.status !== '已作废' && p.weldVerify === '待验收').length
-  const collectPend = s.coordRecords.filter((r) => r.status === '待验收').length
-  const passed = s.poles.filter((p) => p.installVerify === '通过').length + s.plates.filter((p) => p.weldVerify === '通过').length + s.coordRecords.filter((r) => r.status === '通过').length
-  const total = passed + installPend + weldPend + collectPend
+  const pending = s.poles.filter((p) => ['待验收', '待复测'].includes(p.positionStatus)).length
+  const passed = s.poles.filter((p) => p.positionStatus === '验收通过').length
   const rectPending = s.rectifications.filter((r) => r.status === '待整改').length
   const rectRecheck = s.rectifications.filter((r) => r.status === '待复验').length
+  const total = s.poles.length
   return [
-    { label: '待验收', value: installPend + weldPend + collectPend, sub: `立杆 ${installPend} · 装板 ${weldPend} · 采集 ${collectPend}`, tone: 'warning' },
+    { label: '待验收', value: pending, sub: `其中 C 级待复测 ${s.poles.filter((p) => p.positionStatus === '待复测').length} 个`, tone: 'warning' },
     { label: '已验收通过', value: passed, sub: `通过率 ${total ? Math.round((passed / total) * 100) : 100}%`, tone: 'success' },
-    { label: '待整改', value: rectPending, sub: '施工小程序端整改重报', tone: 'danger' },
+    { label: '待整改', value: rectPending, sub: '施工端整改重报', tone: 'danger' },
     { label: '待复验', value: rectRecheck, sub: '整改完成待复验', tone: 'info' },
     { label: '整改单总数', value: s.rectifications.length, sub: `已销项 ${s.rectifications.filter((r) => r.status === '已通过').length}`, tone: 'primary' }
   ]
 })
 
-function verifyTag(v) {
-  if (v === '通过') return 'success'
-  if (v === '驳回') return 'danger'
-  if (v === '待验收') return 'warning'
+function verifyTag(st) {
+  if (st === '验收通过') return 'success'
+  if (st === '驳回待整改') return 'danger'
+  if (st === '待复测') return 'warning'
+  if (st === '待验收') return 'warning'
   return 'info'
 }
+function deviceSummary(row) {
+  const d = row.devices || {}
+  const arr = Object.values(d).filter(Boolean)
+  return arr.length ? `已挂接 ${arr.length}` : '—'
+}
 
-// ---------- ① 立杆验收 ----------
-const installSection = ref('')
-const installStatus = ref('')
-const installSel = ref([])
-const installRows = computed(() =>
+// ---------- ① 杆位验收 ----------
+const statusOptions = ['待验收', '待复测', '验收通过', '驳回待整改']
+const fRoad = ref('')
+const fTeam = ref('')
+const fStatus = ref('')
+const keyword = ref('')
+const poleSel = ref([])
+const poleRows = computed(() =>
   plateState.poles
-    .filter((p) => p.installVerify !== '不适用')
-    .filter((p) => (!installSection.value || p.sectionId === installSection.value))
-    .filter((p) => (!installStatus.value || p.installVerify === installStatus.value))
+    .filter((p) => (!fRoad.value || p.roadId === fRoad.value))
+    .filter((p) => (!fTeam.value || p.teamId === fTeam.value))
+    .filter((p) => (!fStatus.value || p.positionStatus === fStatus.value))
+    .filter((p) => {
+      const kw = keyword.value.trim().toUpperCase()
+      if (!kw) return true
+      return p.code.toUpperCase().includes(kw) || (p.woId || '').toUpperCase().includes(kw)
+    })
+    .slice()
+    .sort((a, b) => (a.submittedAt < b.submittedAt ? 1 : -1))
 )
 
-// ---------- ② 装板验收 ----------
-const weldSection = ref('')
-const weldStatus = ref('')
-const weldSel = ref([])
-const weldRows = computed(() =>
-  plateState.plates
-    .filter((p) => p.poleId && p.status !== '已作废' && p.weldVerify)
-    .filter((p) => (!weldSection.value || p.sectionId === weldSection.value))
-    .filter((p) => (!weldStatus.value || p.weldVerify === weldStatus.value))
-)
-
-// ---------- ③ 坐标采集验收 ----------
-const collectSectionId = ref(plateState.sections.find((s) => s.id === 'S2')?.id || plateState.sections[0]?.id || '')
-const collectTaskId = ref('')
-const collectSel = ref([])
-const collectTasks = computed(() => plateState.tasks.filter((t) => t.type === '坐标采集' && t.sectionId === collectSectionId.value))
-watch(
-  collectSectionId,
-  () => {
-    collectTaskId.value = collectTasks.value[0]?.id || ''
-  },
-  { immediate: true }
-)
-const report = computed(() => (collectSectionId.value ? buildRouteCompare(collectSectionId.value, collectTaskId.value || undefined) : null))
-
+// ---------- ② 道路线路对比 ----------
+const compareRoadId = ref(plateState.roads[0]?.id || '')
+const report = computed(() => (compareRoadId.value ? buildRoadCompare(compareRoadId.value) : null))
 const svg = computed(() => {
   const rep = report.value
   if (!rep || !rep.points.length) return null
   const W = 720
   const H = 240
-  const PAD = 28
-  const line = rep.section.baseline
+  const PAD = 30
+  const line = rep.road.points
   const pts = rep.points
   const all = [...line.map((p) => ({ lng: p[0], lat: p[1] })), ...pts.map((p) => ({ lng: p.lng, lat: p.lat }))]
   const lngs = all.map((p) => p.lng)
@@ -470,10 +399,9 @@ const svg = computed(() => {
   const maxLng = Math.max(...lngs)
   const minLat = Math.min(...lats)
   const maxLat = Math.max(...lats)
-  const midLat = (minLat + maxLat) / 2
-  const kx = Math.cos((midLat * Math.PI) / 180)
-  const dx = Math.max(1e-6, (maxLng - minLng) * kx)
-  const dy = Math.max(1e-6, maxLat - minLat)
+  const kx = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180)
+  const dx = Math.max(1e-5, (maxLng - minLng) * kx)
+  const dy = Math.max(1e-5, maxLat - minLat)
   const scale = Math.min((W - PAD * 2) / dx, (H - PAD * 2) / dy)
   const ox = (W - dx * scale) / 2
   const oy = (H - dy * scale) / 2
@@ -481,20 +409,13 @@ const svg = computed(() => {
   const y = (lat) => H - oy - (lat - minLat) * scale
   const baselinePts = line.map((p) => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')
   const routePts = pts.map((p) => `${x(p.lng).toFixed(1)},${y(p.lat).toFixed(1)}`).join(' ')
-  const dots = pts.map((p) => ({ ...p, cx: x(p.lng), cy: y(p.lat) }))
+  const dots = pts.map((p) => ({ ...p, cx: x(p.lng), cy: y(p.lat), seq: p.code.slice(-4) }))
   return { W, H, baselinePts, routePts, dots }
 })
 
-// ---------- 验收材料（现场照片 + EXIF 信息 + 证据信息，先看材料再验收） ----------
-const evDlg = reactive({ open: false, type: '', row: null, typeLabel: '', no: '', photos: [], time: '', lnglat: '', wmTime: '', wmLnglat: '', exif: null, exifChecks: [], exifPass: true, items: [], canVerify: false })
+// ---------- 验收材料（现场照片 + EXIF + 杆位上报内容） ----------
+const evDlg = reactive({ open: false, row: null, no: '', photos: [], time: '', lnglat: '', wmTime: '', wmLnglat: '', exif: null, exifChecks: [], exifPass: true, items: [], canVerify: false })
 
-function weldPhotos(row) {
-  if (row.photos && row.photos.length) return row.photos
-  const pole = getPole(row.poleId)
-  return (pole && pole.photos) || []
-}
-
-/** 兼容种子占位文件名（字符串）与新上传对象 { name, exif } */
 function normPhotos(arr) {
   return (arr || []).filter(Boolean).map((p) => (typeof p === 'string' ? { name: p, exif: null } : p))
 }
@@ -502,7 +423,6 @@ function parseTimeMs(s) {
   if (!s) return NaN
   return new Date(String(s).replace(' ', 'T')).getTime()
 }
-/** 读取照片 EXIF 并做防作弊校验：拍摄时间与提交时间差 ≤ 10 分钟；EXIF GPS 与上报坐标偏差 ≤ 30m */
 function buildExifEvidence(photos, reported) {
   const exif = (photos.find((p) => p && p.exif) || {}).exif || null
   const checks = []
@@ -512,153 +432,82 @@ function buildExifEvidence(photos, reported) {
     if (!isNaN(rt) && !isNaN(et)) {
       const diffMin = Math.abs(rt - et) / 60000
       const ok = diffMin <= 10
-      checks.push({
-        ok,
-        text: ok
-          ? `拍摄时间与提交时间相差 ${diffMin < 1 ? '不足 1' : Math.round(diffMin)} 分钟（≤10 分钟）`
-          : `拍摄时间与提交时间相差 ${Math.round(diffMin)} 分钟，超过 10 分钟，疑似翻拍/旧图`
-      })
+      checks.push({ ok, text: ok ? `拍摄时间与提交时间相差 ${diffMin < 1 ? '不足 1' : Math.round(diffMin)} 分钟（≤10 分钟）` : `拍摄时间与提交时间相差 ${Math.round(diffMin)} 分钟，超过 10 分钟，疑似翻拍/旧图` })
     }
     if (exif.accuracy != null) {
-      const limit = plateState.config.accuracyLimit || 30
-      const ok = exif.accuracy <= limit
-      checks.push({ ok, text: ok ? `EXIF GPS 精度 ${exif.accuracy}m（≤${limit}m）` : `EXIF GPS 精度 ${exif.accuracy}m，超过允许值 ${limit}m` })
+      const ok = exif.accuracy <= 30
+      checks.push({ ok, text: ok ? `EXIF GPS 精度 ${exif.accuracy}m（≤30m）` : `EXIF GPS 精度 ${exif.accuracy}m，超过允许值 30m` })
     }
     if (exif.lng != null && reported.lng != null) {
       const d = haversineM(exif.lng, exif.lat, reported.lng, reported.lat)
       const ok = d <= 30
-      checks.push({
-        ok,
-        text: ok ? `照片 GPS 与上报坐标偏差 ${Math.round(d)}m（≤30m）` : `照片位置与上报坐标不一致（偏差 ${Math.round(d)}m > 30m），疑似翻拍/盗图`
-      })
+      checks.push({ ok, text: ok ? `照片 GPS 与上报坐标偏差 ${Math.round(d)}m（≤30m）` : `照片位置与上报坐标不一致（偏差 ${Math.round(d)}m > 30m），疑似翻拍/盗图` })
     }
   }
   const pass = exif ? checks.every((c) => c.ok) : true
   const wmTime = exif && exif.time ? exif.time : reported.time
-  const wmLnglat =
-    exif && exif.lng != null
-      ? `经度 ${exif.lng.toFixed(6)} · 纬度 ${exif.lat.toFixed(6)} · 精度 ${exif.accuracy != null ? exif.accuracy + 'm' : '—'}`
-      : reported.lnglat
+  const wmLnglat = exif && exif.lng != null ? `经度 ${exif.lng.toFixed(6)} · 纬度 ${exif.lat.toFixed(6)} · 精度 ${exif.accuracy != null ? exif.accuracy + 'm' : '—'}` : reported.lnglat
   return { exif, checks, pass, wmTime, wmLnglat }
 }
 
-function openEvidence(type, row) {
+function openEvidence(row) {
   if (!row) return
-  let photos = []
-  let time = ''
-  let lnglat = ''
-  let items = []
-  let no = ''
-  let typeLabel = ''
-  let canVerify = false
-  if (type === 'install') {
-    typeLabel = '立杆'
-    no = row.poleNo
-    photos = row.photos || []
-    time = row.createdAt
-    lnglat = `经度 ${row.lng.toFixed(6)} · 纬度 ${row.lat.toFixed(6)} · 精度 ${row.accuracy}m`
-    items = [
-      { label: '灯杆（系统杆号）', value: row.poleNo },
-      { label: '所属路段', value: getSection(row.sectionId)?.name || '-' },
-      { label: '施工队', value: getTeam(getTask(row.taskId)?.teamId)?.name || '-' },
-      { label: '安装人', value: row.createdBy || '-' },
-      { label: '安装时间', value: row.createdAt || '-' },
-      { label: '安装坐标', value: `${row.lng.toFixed(6)}, ${row.lat.toFixed(6)}` },
-      { label: '定位精度', value: `${row.accuracy}m` },
-      { label: '关联任务', value: getTask(row.taskId)?.taskNo || '-' },
-      { label: '验收状态', value: row.installVerify, tone: row.installVerify === '通过' ? 'ok' : row.installVerify === '驳回' ? 'bad' : '' }
-    ]
-    canVerify = row.installVerify === '待验收'
-  } else if (type === 'weld') {
-    typeLabel = '装板'
-    no = row.plateNo
-    photos = weldPhotos(row)
-    time = row.installedAt
-    lnglat = row.lng ? `经度 ${row.lng.toFixed(6)} · 纬度 ${row.lat.toFixed(6)} · 精度 ${row.accuracy}m` : '—'
-    items = [
-      { label: '二维板编号', value: row.plateNo },
-      { label: '所属路段', value: getSection(row.sectionId)?.name || '-' },
-      { label: '绑定灯杆', value: row.poleNo || '-' },
-      { label: '装板人', value: row.installedBy || '-' },
-      { label: '装板时间', value: row.installedAt || '-' },
-      { label: '版本', value: `v${row.version || 1}` + (row.replacedBy ? `（已替换为 ${row.replacedBy}）` : '') },
-      { label: '装板坐标', value: row.lng ? `${row.lng.toFixed(6)}, ${row.lat.toFixed(6)}` : '-' },
-      { label: '装板验收状态', value: row.weldVerify, tone: row.weldVerify === '通过' ? 'ok' : row.weldVerify === '驳回' ? 'bad' : '' }
-    ]
-    canVerify = row.weldVerify === '待验收'
-  } else {
-    typeLabel = '坐标采集'
-    no = row.plateNo
-    photos = row.photos || []
-    time = row.submittedAt
-    lnglat = `经度 ${row.lng.toFixed(6)} · 纬度 ${row.lat.toFixed(6)} · 精度 ${row.accuracy}m`
-    items = [
-      { label: '二维板编号', value: row.plateNo },
-      { label: '灯杆', value: row.poleNo || '-' },
-      { label: '所属路段', value: getSection(row.sectionId)?.name || '-' },
-      { label: '采集人', value: row.workerName || '-' },
-      { label: '采集时间', value: row.submittedAt || '-' },
-      { label: '采集坐标', value: `${row.lng.toFixed(6)}, ${row.lat.toFixed(6)}` },
-      { label: '定位精度', value: `${row.accuracy}m` },
-      { label: '线路偏差', value: `${row.deviation} m` + (row.over ? '（超过允许值）' : ''), tone: row.over ? 'bad' : 'ok' },
-      { label: '验收状态', value: row.status, tone: row.status === '通过' ? 'ok' : row.status === '驳回' ? 'bad' : '' }
-    ]
-    canVerify = row.status === '待验收'
-  }
-  photos = normPhotos(photos)
+  const photos = normPhotos(row.photos)
+  const time = row.submittedAt || ''
+  const lnglat = `经度 ${row.lng.toFixed(6)} · 纬度 ${row.lat.toFixed(6)} · 精度 ${row.accuracy}m`
+  const dev = row.devices || {}
+  const devText = ['pole', 'lamp', 'ctrl']
+    .filter((s) => dev[s])
+    .map((s) => `${s === 'pole' ? '杆体' : s === 'lamp' ? '灯具' : '控制器'} ${dev[s]}`)
+    .join(' / ') || '—'
+  const items = [
+    { label: '杆位业务编号', value: row.code },
+    { label: '关联工单', value: row.woId || '-' },
+    { label: '归属道路', value: `${row.roadName}（现场上报确定）` },
+    { label: '位置属性', value: `${row.stakeNo || '无桩号'} · ${row.roadSide}${row.desc ? ' · ' + row.desc : ''}` },
+    { label: '施工队', value: getTeam(row.teamId)?.name || '-' },
+    { label: '上报人 / 时间', value: `${row.workerName || '-'} · ${row.submittedAt || '-'}` },
+    { label: '定位坐标', value: `${row.lng.toFixed(6)}, ${row.lat.toFixed(6)}` },
+    { label: '定位精度 / 等级', value: `${row.accuracy}m · ${row.grade} 级${row.grade === 'C' ? '（待复测）' : ''}`, tone: row.grade === 'C' ? 'warn' : '' },
+    { label: '线路偏差', value: `${row.offsetM} m` + (row.offsetM > plateState.config.maxDeviation ? '（超过允许值）' : ''), tone: row.offsetM > plateState.config.maxDeviation ? 'bad' : 'ok' },
+    { label: '挂接设备', value: devText },
+    { label: '验收状态', value: row.positionStatus, tone: row.positionStatus === '验收通过' ? 'ok' : row.positionStatus === '驳回待整改' ? 'bad' : '' }
+  ]
   const ev = buildExifEvidence(photos, { time, lnglat, lng: row.lng, lat: row.lat })
   Object.assign(evDlg, {
-    open: true, type, row, typeLabel, no, photos, time, lnglat, items, canVerify,
+    open: true, row, no: row.code, photos, time, lnglat, items,
+    canVerify: ['待验收', '待复测'].includes(row.positionStatus),
     exif: ev.exif, exifChecks: ev.checks, exifPass: ev.pass, wmTime: ev.wmTime, wmLnglat: ev.wmLnglat
   })
 }
 function passFromEvidence() {
-  const { type, row } = evDlg
+  const { row } = evDlg
   if (!row) return
-  verifyOne(type, row)
+  const res = verifyPoles([row.id], true)
+  if (res.ok) ElMessage.success(`已通过验收（${res.count} 项）`)
   evDlg.open = false
 }
 function rejectFromEvidence() {
-  const { type, row } = evDlg
+  const { row } = evDlg
   evDlg.open = false
-  openReject(type, [row])
+  openReject([row])
 }
 
 // ---------- 验收操作 ----------
-function verifyOne(type, row) {
-  let res
-  if (type === 'install') res = verifyInstall([row.poleNo], true)
-  else if (type === 'weld') res = verifyWeld([row.plateNo], true)
-  else res = verifyCollect([row.id], true)
-  if (res && res.ok) ElMessage.success(`已通过验收（${res.count} 项）`)
-}
-
-function doVerify(type, pass) {
-  let res
-  if (type === 'install') {
-    if (!installSel.value.length) return
-    res = verifyInstall(installSel.value.map((r) => r.poleNo), pass)
-  } else if (type === 'weld') {
-    if (!weldSel.value.length) return
-    res = verifyWeld(weldSel.value.map((r) => r.plateNo), pass)
-  } else {
-    if (!collectSel.value.length) return
-    res = verifyCollect(collectSel.value.map((r) => r.id), pass)
-  }
-  if (res && res.ok) {
+function batchVerify(pass) {
+  if (!poleSel.value.length) return
+  const res = verifyPoles(poleSel.value.map((r) => r.id), pass)
+  if (res.ok) {
     ElMessage.success(`已通过验收（${res.count} 项）`)
-    installSel.value = []
-    weldSel.value = []
-    collectSel.value = []
+    poleSel.value = []
   }
 }
 
-const rejectReasons = ['坐标偏差大（偏离线路）', '照片不清晰', '板号与灯杆不符', '位置不符（不在规划道路/路段内）', '未按要求安装', '其他']
-const rejectDlg = reactive({ open: false, type: '', targets: [], model: { reason: '', remark: '' } })
-function openReject(type, targets) {
-  const list = targets || (type === 'install' ? installSel.value : type === 'weld' ? weldSel.value : collectSel.value)
+const rejectReasons = ['位置偏差大（偏离道路）', '全景照片不清晰', '道路 / 桩号 / 道路侧填写有误', '设备挂接不符', '其他']
+const rejectDlg = reactive({ open: false, targets: [], model: { reason: '', remark: '' } })
+function openReject(targets) {
+  const list = targets || poleSel.value
   if (!list || !list.length) return ElMessage.warning('请先勾选需要驳回的记录')
-  rejectDlg.type = type
   rejectDlg.targets = list
   rejectDlg.model = { reason: '', remark: '' }
   rejectDlg.open = true
@@ -666,17 +515,11 @@ function openReject(type, targets) {
 function submitReject() {
   if (!rejectDlg.model.reason) return ElMessage.warning('请选择驳回原因')
   const reason = rejectDlg.model.remark ? `${rejectDlg.model.reason}：${rejectDlg.model.remark}` : rejectDlg.model.reason
-  const t = rejectDlg.targets
-  let res
-  if (rejectDlg.type === 'install') res = verifyInstall(t.map((r) => r.poleNo), false, reason)
-  else if (rejectDlg.type === 'weld') res = verifyWeld(t.map((r) => r.plateNo), false, reason)
-  else res = verifyCollect(t.map((r) => r.id), false, reason)
+  const res = verifyPoles(rejectDlg.targets.map((r) => r.id), false, reason)
   rejectDlg.open = false
   if (res && res.ok) {
     ElMessage.success(`已驳回 ${res.count} 项，并生成整改单（施工小程序端「整改任务」可见）`)
-    installSel.value = []
-    weldSel.value = []
-    collectSel.value = []
+    poleSel.value = []
   }
 }
 </script>
@@ -709,7 +552,7 @@ function submitReject() {
   &.danger { border-top: 3px solid #ef4444; }
 }
 .zg-panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-.zg-panel__title { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 12px; }
+.zg-panel__title { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 600; color: #1e293b; margin-bottom: 12px; flex-wrap: wrap; }
 .zg-panel__hint { font-size: 12px; font-weight: 400; color: #94a3b8; }
 .zg-accepttabs {
   :deep(.el-tabs__header) { margin-bottom: 12px; }
@@ -721,9 +564,11 @@ function submitReject() {
   &__acts { margin-left: auto; display: flex; gap: 8px; } }
 .zg-table { width: 100%; }
 .zg-code { font-family: ui-monospace, monospace; font-size: 12px; font-weight: 600; color: #6366f1; }
-.zg-pole { font-family: ui-monospace, monospace; font-size: 12px; color: #0f766e; }
+.zg-road { color: #1e293b; }
+.zg-sub { font-size: 11px; color: #64748b; margin-top: 2px; }
 .zg-ok { color: #059669; font-weight: 600; }
 .zg-bad { color: #dc2626; font-weight: 700; }
+.zg-muted { color: #94a3b8; }
 .zg-empty { text-align: center; color: #94a3b8; font-size: 13px; padding: 26px 0; }
 .zg-tip { font-size: 12px; color: #94a3b8; line-height: 1.5; }
 
@@ -790,7 +635,10 @@ function submitReject() {
   b { color: #1e293b; font-weight: 600; }
   b.ok { color: #059669; }
   b.bad { color: #dc2626; }
+  b.warn { color: #d97706; }
 }
+.zg-evcheck { margin-top: 6px; padding-top: 8px; border-top: 1px dashed #eef2f7;
+  &__title { font-size: 12px; font-weight: 600; color: #64748b; margin-bottom: 2px; } }
 /* EXIF 信息盒 */
 .zg-exifbox {
   border: 1px solid #c7d2fe; background: #f5f7ff; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px;

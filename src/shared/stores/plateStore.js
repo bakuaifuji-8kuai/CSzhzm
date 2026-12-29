@@ -1,26 +1,35 @@
 /**
  * 力唯中天数智照明 · 二维板实施与验收 共享数据
- * 业务域：plate（项目 → 线路 → 路段 → 三类任务(立杆/装板/坐标采集) → 施工队 → 工人 → 二维板 → 坐标采集 → 验收 → 整改）
+ * 业务域：plate（道路库 → 工单/派单（施工队+类型+数量+完成期限+BOM）→ 二维码（全局流水，不预设道路）→ 施工端扫码 + 位置初采（定位分级/道路/桩号/道路侧/照片）+ 设备挂接 + 自检移交 → 杆位档案（归属道路由现场上报确定）→ 验收/按道路对比报告 → 整改）
  * 说明：本系统为腾讯云 COS 纯静态演示，数据保存在浏览器 localStorage（同源同浏览器），
  *      更换浏览器或清除缓存后数据会恢复初始演示数据；不支持多设备共享。
  */
 import { reactive, watch } from 'vue'
 
 export const PLATE_STORAGE_KEY = 'zg_plate_store_v1'
-export const STORE_VERSION = 5
+export const STORE_VERSION = 6
 
 /** 可配置校验阈值 */
 export const DEFAULT_CONFIG = {
-  maxDeviation: 15, // 采集点相对「线下实际线路」基准线的最大允许偏差（米）
-  minSpacing: 15, // 相邻采集点最小间距（米）
-  maxSpacing: 80, // 相邻采集点最大间距（米）
-  accuracyLimit: 30, // GPS 定位精度上限（米）
-  corridorBuffer: 50, // 路段走廊缓冲区（米）
-  samePointMin: 3, // 同点防重（米）
-  matchRadius: 12 // 新规划路装板时匹配已立杆灯杆的最大距离（米）
+  maxDeviation: 15, // 杆位相对道路基准折线（线下实际线路）的最大允许偏差（米）
+  minSpacing: 15, // 同道路相邻杆位最小间距（米）
+  maxSpacing: 80, // 同道路相邻杆位最大间距（米）
+  corridorBuffer: 50, // 定位与所选道路的走廊一致性阈值（米），超出则判定「定位与所选道路不一致」
+  gradeB: 5, // 定位 B 级：精度 ≤5m，可提交
+  gradeC: 15, // 定位 C 级：5~15m，待复测可提交；>15m 为 D 级拒绝
+  samePointMin: 3 // 同点防重（米）
 }
 
 export const TASK_TYPES = ['立杆', '装板', '坐标采集']
+export const ROAD_SIDES = ['东侧', '南侧', '西侧', '北侧', '中央分隔带']
+export const SLOT_LABEL = { pole: '物理杆体', lamp: '灯具', ctrl: '单灯控制器' }
+
+/** 工单默认 BOM：立杆=杆体+灯具+控制器；装板=灯具+控制器；坐标采集=无设备（仅位置初采） */
+export function bomForType(type) {
+  if (type === '立杆') return { pole: { model: '8m 单臂杆', qty: 1 }, lamp: { model: 'LED-120W', qty: 1 }, ctrl: { model: 'ZK-LC-100', qty: 1 } }
+  if (type === '装板') return { pole: { model: '', qty: 0 }, lamp: { model: 'LED-120W', qty: 1 }, ctrl: { model: 'ZK-LC-100', qty: 1 } }
+  return { pole: { model: '', qty: 0 }, lamp: { model: '', qty: 0 }, ctrl: { model: '', qty: 0 } }
+}
 
 // ───────────────────────── 地理计算工具 ─────────────────────────
 export function haversineM(lng1, lat1, lng2, lat2) {
@@ -134,9 +143,7 @@ export function subPolyline(line, t1, t2, n = 6) {
   const b = Math.max(0, Math.min(1, Math.max(t1, t2)))
   const out = []
   const steps = Math.max(1, n)
-  for (let i = 0; i <= steps; i++) {
-    out.push(interpolatePolyline(line, a + ((b - a) * i) / steps))
-  }
+  for (let i = 0; i <= steps; i++) out.push(interpolatePolyline(line, a + ((b - a) * i) / steps))
   return out
 }
 
@@ -155,7 +162,7 @@ export function landmarkAt(road, t) {
   return best.name
 }
 
-/** 预设道路（地图选路/标注用）：长沙示意道路折线 + 地标 */
+/** 道路预设（道路字典：名称 + 走向折线 + 地标），作为「线下实际线路」对比基准 */
 export const ROAD_PRESETS = [
   {
     id: 'R1',
@@ -186,6 +193,18 @@ export const ROAD_PRESETS = [
     name: '岳麓大道',
     points: [[112.938, 28.201], [112.943, 28.2005], [112.948, 28.2], [112.953, 28.1998], [112.958, 28.1995]],
     landmarks: [{ name: '市政府', t: 0 }, { name: '银盆岭', t: 0.55 }, { name: '湘江一桥', t: 1 }]
+  },
+  {
+    id: 'R6',
+    name: '湖滨路',
+    points: [[112.995, 28.19], [112.997, 28.1895], [112.999, 28.189], [113.001, 28.1885]],
+    landmarks: [{ name: '车站路口', t: 0 }, { name: '湖滨公园', t: 0.5 }, { name: '人民路口', t: 1 }]
+  },
+  {
+    id: 'R7',
+    name: '湘江大道',
+    points: [[112.967, 28.2015], [112.9678, 28.198], [112.9686, 28.1946], [112.9694, 28.191], [112.97, 28.1874]],
+    landmarks: [{ name: '湘雅路口', t: 0 }, { name: '五一广场北', t: 0.5 }, { name: '橘子洲大桥东', t: 1 }]
   }
 ]
 
@@ -207,46 +226,39 @@ function nowStr() {
   const p = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`
 }
-
-// ───────────────────────── 初始演示数据（上下游闭环） ─────────────────────────
-const BASELINES = {
-  S1: [
-    [112.976, 28.1955],
-    [112.9783, 28.1959],
-    [112.9806, 28.196],
-    [112.9829, 28.1956],
-    [112.9852, 28.1952]
-  ],
-  S2: [
-    [112.9685, 28.1948],
-    [112.9704, 28.1952],
-    [112.9723, 28.1958],
-    [112.9741, 28.196],
-    [112.976, 28.1955]
-  ],
-  S3: [
-    [112.986, 28.19],
-    [112.9863, 28.1883],
-    [112.9861, 28.1866],
-    [112.9865, 28.1848],
-    [112.9864, 28.1832]
-  ]
+/** 今天（本地日期 YYYY-MM-DD） */
+export function todayYmd() {
+  const d = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+/** 把 YYYY-MM-DD 解析为本地零点时间戳（避免时区误差） */
+function ymdToLocalMs(ymd) {
+  const [y, m, d] = String(ymd || '').split('-').map(Number)
+  if (!y || !m || !d) return NaN
+  return new Date(y, m - 1, d).getTime()
+}
+/** 定位精度分级：B ≤5m 可提交；C 5~15m 待复测可提交；D >15m 拒绝 */
+export function gradeFor(accuracy) {
+  const a = Number(accuracy)
+  if (!Number.isFinite(a)) return 'D'
+  if (a <= DEFAULT_CONFIG.gradeB) return 'B'
+  if (a <= DEFAULT_CONFIG.gradeC) return 'C'
+  return 'D'
+}
+export function gradeText(g) {
+  if (g === 'B') return 'B 级（≤5 米，可以提交）'
+  if (g === 'C') return 'C 级（5–15 米，待复测，可提交）'
+  return 'D 级（>15 米，不能提交，请重新定位）'
 }
 
+// ───────────────────────── 初始演示数据（上下游闭环） ─────────────────────────
 function buildSeed() {
-  const rnd = mulberry32(20261228)
+  const rnd = mulberry32(20261229)
   const projects = [
     { id: 'P1', code: 'ZG-2026-01', name: '2026 长沙市功能照明提升工程（一期）', owner: '长沙城发照明有限公司', contractor: '中照建设集团', startDate: '2026-11-01', endDate: '2027-03-31', status: '进行中' }
   ]
-  const lines = [
-    { id: 'L1', projectId: 'P1', code: 'LX-01', name: '五一大道照明线路', startDesc: '湘江一桥', endDesc: '长沙火车站' },
-    { id: 'L2', projectId: 'P1', code: 'LX-02', name: '芙蓉路照明线路', startDesc: '湘雅路口', endDesc: '侯家塘' }
-  ]
-  const sections = [
-    { id: 'S1', lineId: 'L1', code: 'LD-01-01', name: '五一大道东段', scene: '已有灯杆', startDesc: '五一广场', endDesc: '芙蓉路口', lengthKm: 0.9, planPlateCount: 12, baseline: BASELINES.S1 },
-    { id: 'S2', lineId: 'L1', code: 'LD-01-02', name: '五一大道西段', scene: '新规划路', startDesc: '湘江一桥', endDesc: '五一广场', lengthKm: 0.75, planPlateCount: 10, planPoleCount: 10, baseline: BASELINES.S2 },
-    { id: 'S3', lineId: 'L2', code: 'LD-02-01', name: '芙蓉路南段', scene: '已有灯杆', startDesc: '五一大道口', endDesc: '侯家塘', lengthKm: 0.75, planPlateCount: 10, baseline: BASELINES.S3 }
-  ]
+  const roads = ROAD_PRESETS.map((r) => ({ id: r.id, name: r.name, points: r.points, landmarks: r.landmarks, createdAt: '2026-11-01' }))
   const teams = [
     { id: 'TM1', name: '湘江电力施工队', leader: '张强', phone: '13800001001', credit: 96, qualification: '电力设施承装（修、试）五级', status: '启用', joinedAt: '2026-11-01' },
     { id: 'TM2', name: '麓山照明施工队', leader: '李伟', phone: '13800001002', credit: 92, qualification: '城市及道路照明工程专业承包三级', status: '启用', joinedAt: '2026-11-01' },
@@ -264,242 +276,264 @@ function buildSeed() {
     { id: 'W8', teamId: 'TM3', name: '孙浩', phone: '13800001031', account: '13800001031', role: '工人', status: '启用', validFrom: '2026-11-05', validTo: '2027-03-31', lastLogin: '2026-12-27 14:10:00', device: 'XIAOMI 15' }
   ]
 
-  const tasks = []
   const plates = []
   const poles = []
-  const coordRecords = []
-  const verifyRecords = []
+  const workOrders = []
+  const devicePool = []
   const rectifications = []
-  const plateSeqMap = {}
+  const verifyRecords = []
 
-  const secOf = (id) => sections.find((s) => s.id === id)
-  const lineOf = (sec) => lines.find((l) => l.id === sec.lineId)
-  const plateNoOf = (sec, seq) => `WB-${lineOf(sec).code.slice(-2)}-${sec.code.slice(-2)}-${pad(seq)}`
-  const poleNoOf = (sec, seq) => `LD-${lineOf(sec).code.slice(-2)}-${sec.code.slice(-2)}-${pad(seq)}`
-  const workerName = (id) => (workers.find((w) => w.id === id) || {}).name || ''
+  const roadOf = (id) => roads.find((r) => r.id === id)
+  const teamOf = (id) => teams.find((t) => t.id === id)
+  const workerOf = (id) => workers.find((w) => w.id === id)
 
-  /** 沿基准线生成第 seq 个点位（count 为该路段总数），可叠加偏移 */
-  const pointOn = (sec, seq, count, offsetLng = 0, offsetLat = 0) => {
-    const t = (seq - 0.5) / count
-    const [blng, blat] = interpolatePolyline(sec.baseline, t)
-    const jx = (rnd() - 0.5) * 0.00003
-    const jy = (rnd() - 0.5) * 0.00003
-    return [Number((blng + jx + offsetLng).toFixed(6)), Number((blat + jy + offsetLat).toFixed(6))]
-  }
-
-  const addTask = (no, type, sectionId, teamId, fromSeq, toSeq, planQty, doneQty, status, deadline) => {
-    tasks.push({
-      id: 'TK' + no,
-      taskNo: `T-2026-${pad(no, 3)}`,
-      type,
-      sectionId,
-      teamId,
-      fromSeq: fromSeq || null,
-      toSeq: toSeq || null,
-      planQty,
-      doneQty,
-      status,
-      createdAt: '2026-12-01 09:00:00',
-      deadline: deadline || ''
+  // ---- 工单（直接派给施工队，不指定线路/路段/号段；BOM 决定设备挂接槽位） ----
+  const WO_DEFS = [
+    { no: 1, type: '立杆', teamId: 'TM1', planQty: 6, deadline: '2026-12-26', createdAt: '2026-12-05 09:00:00' },
+    { no: 2, type: '装板', teamId: 'TM1', planQty: 5, deadline: '2026-12-31', createdAt: '2026-12-06 09:00:00' },
+    { no: 3, type: '坐标采集', teamId: 'TM2', planQty: 4, deadline: '2026-12-22', createdAt: '2026-12-07 09:00:00' },
+    { no: 4, type: '立杆', teamId: 'TM3', planQty: 5, deadline: '2027-01-15', createdAt: '2026-12-08 09:00:00' },
+    { no: 5, type: '装板', teamId: 'TM3', planQty: 4, deadline: '2027-01-10', createdAt: '2026-12-10 09:00:00' },
+    { no: 6, type: '立杆', teamId: 'TM2', planQty: 4, deadline: '2026-12-20', createdAt: '2026-12-02 09:00:00' }
+  ]
+  WO_DEFS.forEach((d) => {
+    const woNo = `WO-2026-${pad(d.no, 3)}`
+    workOrders.push({
+      id: woNo,
+      woNo,
+      projectId: 'P1',
+      teamId: d.teamId,
+      type: d.type,
+      planQty: d.planQty,
+      doneQty: 0,
+      deadline: d.deadline,
+      status: '待开始',
+      bom: bomForType(d.type),
+      createdAt: d.createdAt
     })
+  })
+
+  // ---- 设备池：按工单 BOM 生成已签收设备（含少量拦截样例） ----
+  let devPoleSeq = 1
+  let devLampSeq = 1
+  let devCtrlSeq = 1
+  const makeDevice = (type, wo, model) => {
+    let code, maker, assetCode, net = ''
+    if (type === 'pole') {
+      code = `PL-${pad(devPoleSeq++, 4)}`
+      maker = '市政杆件厂'
+      assetCode = `SZ-${code}`
+    } else if (type === 'lamp') {
+      code = `FAC-L${pad(devLampSeq++, 4)}`
+      maker = '华灯厂'
+      assetCode = `HD-${code}`
+    } else {
+      const n = devCtrlSeq++
+      code = `FAC-C${pad(n, 4)}`
+      maker = '智控厂'
+      assetCode = `ZK-${code}`
+      net = `NET-C${pad(n, 4)}`
+    }
+    const dev = { code, type, maker, model, assetCode, net, woId: wo.id, outbound: `LY-2026-${pad(parseInt(wo.woNo.slice(-3), 10), 3)}`, status: '已签收', boundPoleId: '' }
+    devicePool.push(dev)
+    return dev
   }
+  workOrders.forEach((wo) => {
+    ;['pole', 'lamp', 'ctrl'].forEach((slot) => {
+      const b = wo.bom[slot]
+      if (!b || !b.qty) return
+      for (let i = 0; i < wo.planQty * b.qty; i++) makeDevice(slot, wo, b.model)
+    })
+  })
 
-  // ---- 任务（三类）----
-  addTask(1, '装板', 'S1', 'TM1', 1, 8, 8, 8, '待验收', '2026-12-20')
-  addTask(2, '坐标采集', 'S1', 'TM2', 1, 8, 8, 8, '待验收', '2026-12-22')
-  addTask(3, '装板', 'S1', 'TM2', 9, 12, 4, 2, '进行中', '2027-01-10')
-  addTask(4, '坐标采集', 'S1', 'TM1', 9, 12, 4, 0, '待开始', '2026-12-31')
-  addTask(5, '立杆', 'S2', 'TM1', null, null, 10, 8, '进行中', '2027-01-15')
-  addTask(6, '装板', 'S2', 'TM3', 1, 10, 10, 8, '进行中', '2026-12-26')
-  addTask(7, '坐标采集', 'S2', 'TM3', 1, 10, 10, 8, '进行中', '2027-01-15')
-  addTask(8, '装板', 'S3', 'TM2', 1, 10, 10, 0, '待开始', '2027-02-28')
-
-  // ---- 二维板 / 灯杆 / 坐标采集记录 ----
-  const makePlate = (sec, seq, status, weldVerify = '', extra = {}) => {
-    const plateNo = plateNoOf(sec, seq)
+  // ---- 二维码（全局流水 WB-2026-0001，生成时不带道路信息）----
+  const makePlate = (no, batchNo, status, extra = {}) => {
+    const plateNo = `WB-2026-${pad(no, 4)}`
     const p = {
       id: 'PL-' + plateNo,
       plateNo,
-      sectionId: sec.id,
-      seq,
-      batchNo: `PC-2026-${sec.code.slice(-2)}-01`,
+      batchNo,
       status,
-      weldVerify,
+      issuedTo: '',
+      issuedWo: '',
       poleId: '',
-      poleNo: '',
       version: 1,
       replacedBy: '',
       replaceReason: '',
-      issuedTo: '',
-      installedBy: '',
-      installedAt: '',
-      lng: null,
-      lat: null,
-      accuracy: null,
-      photos: [],
-      history: [{ at: '2026-12-01 10:00:00', action: '生成二维码', note: `按路段 ${sec.name} 生成` }],
+      createdAt: '2026-12-01 10:00:00',
+      history: [{ at: '2026-12-01 10:00:00', action: '生成二维码', note: `批量生成（${batchNo}），不带道路信息` }],
       ...extra
     }
     plates.push(p)
-    plateSeqMap[sec.id] = Math.max(plateSeqMap[sec.id] || 0, seq)
     return p
   }
-  const makePole = (sec, seq, { source, installVerify, status, lng, lat, accuracy, createdBy, taskId, plate, photos }) => {
-    const poleNo = poleNoOf(sec, seq)
+
+  // ---- 杆位档案（已上报：归属道路由现场定位 + 道路信息确定）----
+  // spec: [工单号, 道路, 沿线比例 t, 道路侧, 桩号, 位置描述, 精度m, 状态, 上报人, 上报时间, 额外偏移(米, 正=偏北)]
+  const POLE_SPECS = [
+    ['WO-2026-001', 'R6', 0.3, '东侧', 'K0+100', '公交站台东侧', 3.2, '验收通过', 'W1', '2026-12-12 10:20:00'],
+    ['WO-2026-001', 'R6', 0.38, '东侧', 'K0+150', '湖滨公园东侧', 4.1, '待验收', 'W1', '2026-12-20 15:10:00'],
+    ['WO-2026-001', 'R7', 0.4, '西侧', 'K0+320', '江边步道旁', 9.6, '待复测', 'W1', '2026-12-21 09:40:00', -20],
+    ['WO-2026-001', 'R1', 0.5, '北侧', 'K0+880', '五一广场北侧', 2.8, '验收通过', 'W2', '2026-12-13 11:00:00'],
+    ['WO-2026-002', 'R6', 0.46, '南侧', 'K0+210', '潇湘路口南侧', 3.5, '驳回待整改', 'W2', '2026-12-19 14:20:00'],
+    ['WO-2026-002', 'R7', 0.44, '东侧', 'K0+360', '江边绿化带东侧', 4.0, '待验收', 'W1', '2026-12-22 10:05:00'],
+    ['WO-2026-002', 'R2', 0.3, '东侧', 'K0+540', '侯家塘北口', 3.9, '待验收', 'W2', '2026-12-23 16:30:00'],
+    ['WO-2026-003', 'R4', 0.3, '西侧', 'K0+450', '湖南大学西门', 3.0, '验收通过', 'W4', '2026-12-14 09:30:00'],
+    ['WO-2026-003', 'R4', 0.33, '西侧', 'K0+500', '岳麓书院西侧', 3.3, '验收通过', 'W4', '2026-12-14 09:50:00'],
+    ['WO-2026-003', 'R5', 0.4, '北侧', 'K0+620', '市政府北侧', 11.2, '验收通过', 'W5', '2026-12-15 10:10:00'],
+    ['WO-2026-003', 'R5', 0.43, '北侧', 'K0+680', '银盆岭北侧', 4.6, '验收通过', 'W5', '2026-12-15 10:30:00'],
+    ['WO-2026-004', 'R1', 0.514, '南侧', 'K0+920', '芙蓉广场南侧', 3.6, '待验收', 'W7', '2026-12-24 11:20:00'],
+    ['WO-2026-004', 'R1', 0.528, '南侧', 'K0+970', '建湘路口南侧', 4.4, '待验收', 'W8', '2026-12-24 11:45:00'],
+    ['WO-2026-006', 'R2', 0.32, '西侧', 'K0+580', '侯家塘西', 3.1, '验收通过', 'W4', '2026-12-11 09:10:00'],
+    ['WO-2026-006', 'R2', 0.34, '西侧', 'K0+630', '南二环北口', 3.4, '验收通过', 'W4', '2026-12-11 09:35:00'],
+    ['WO-2026-006', 'R3', 0.5, '东侧', 'K0+700', '太平街口东侧', 2.9, '验收通过', 'W5', '2026-12-12 14:00:00'],
+    ['WO-2026-006', 'R3', 0.53, '东侧', 'K0+760', '橘子洲大桥东', 3.7, '验收通过', 'W5', '2026-12-12 14:20:00']
+  ]
+  const POLE_STATUS_TO_PLATE = { 待验收: '初采待确认', 待复测: '待复测', 验收通过: '验收通过', 驳回待整改: '待整改' }
+
+  POLE_SPECS.forEach((sp, i) => {
+    const [woId, roadId, t, roadSide, stakeNo, desc, accuracy, status, workerId, submittedAt, offM] = sp
+    const road = roadOf(roadId)
+    const wo = workOrders.find((w) => w.id === woId)
+    const worker = workerOf(workerId)
+    const plateNo = `WB-2026-${pad(i + 1, 4)}`
+    const plate = makePlate(i + 1, i < 12 ? 'PC-2026-01' : 'PC-2026-02', POLE_STATUS_TO_PLATE[status], {
+      issuedTo: wo.teamId,
+      issuedWo: wo.id,
+      poleId: 'PO-' + plateNo,
+      createdAt: '2026-12-01 10:00:00'
+    })
+    plate.history.push({ at: submittedAt, action: '扫码绑定并上报', note: `${worker.name} 上报：${road.name} ${roadSide}` })
+    if (status === '验收通过') plate.history.push({ at: '2026-12-16 10:00:00', action: '验收通过', note: '验收通过' })
+    if (status === '驳回待整改') plate.history.push({ at: '2026-12-25 10:30:00', action: '验收驳回', note: '全景照片不清晰，请重拍并核对道路侧' })
+
+    const [blng, blat] = interpolatePolyline(road.points, t)
+    const jitter = (rnd() - 0.5) * 0.00003
+    let pLng = blng + jitter * 0.5
+    let pLat = blat + jitter
+    if (offM) {
+      // 沿道路法线方向偏移（米），用于演示「超差」杆位
+      const [aLng, aLat] = interpolatePolyline(road.points, Math.max(0, t - 0.02))
+      const [bLng, bLat] = interpolatePolyline(road.points, Math.min(1, t + 0.02))
+      const kk = Math.cos((blat * Math.PI) / 180)
+      const dx = (bLng - aLng) * 111320 * kk
+      const dy = (bLat - aLat) * 110540
+      const len = Math.hypot(dx, dy) || 1
+      pLng += ((-dy / len) * offM) / (111320 * kk)
+      pLat += ((dx / len) * offM) / 110540
+    }
+    const lng = Number(pLng.toFixed(6))
+    const lat = Number(pLat.toFixed(6))
+    const grade = gradeFor(accuracy)
+    const { t: posT, dist } = projectOnPolyline(lng, lat, road.points)
+
     const pole = {
-      id: 'PO-' + poleNo,
-      poleNo,
-      sectionId: sec.id,
-      plateId: plate ? plate.id : '',
-      plateNo: plate ? plate.plateNo : '',
-      lng,
-      lat,
-      accuracy,
-      status,
-      source,
-      installVerify,
-      photos: photos || [],
-      createdBy,
-      createdAt: '2026-12-18 10:00:00',
-      taskId: taskId || ''
-    }
-    poles.push(pole)
-    return pole
-  }
-  const makeCoordRecord = (sec, plate, pole, seq, count, { taskId, workerId, teamId, offsetLng = 0, offsetLat = 0, accuracy = 10, status = '待验收' }) => {
-    const [lng, lat] = pointOn(sec, seq, count, offsetLng, offsetLat)
-    const deviation = pointToPolylineM(lng, lat, sec.baseline)
-    const rec = {
-      id: `CR-${plate.plateNo}`,
-      plateNo: plate.plateNo,
-      poleId: pole.id,
-      poleNo: pole.poleNo,
-      sectionId: sec.id,
-      taskId,
-      lng,
-      lat,
-      accuracy,
-      deviation: Number(deviation.toFixed(1)),
-      qualified: deviation <= DEFAULT_CONFIG.maxDeviation && accuracy <= DEFAULT_CONFIG.accuracyLimit,
+      id: 'PO-' + plateNo,
+      code: plateNo,
+      plateNo,
+      woId,
+      teamId: wo.teamId,
       workerId,
-      workerName: workerName(workerId),
-      teamId,
-      photos: [`采集现场-${plate.plateNo}.jpg`],
-      submittedAt: '2026-12-20 15:30:00',
-      status
+      workerName: worker.name,
+      roadId: road.id,
+      roadName: road.name,
+      stakeNo,
+      roadSide,
+      desc,
+      lng,
+      lat,
+      accuracy,
+      grade,
+      mapAux: '',
+      photos: [{ kind: 'panorama', name: `全景-${plateNo}.jpg`, exif: null }],
+      devices: { pole: '', lamp: '', ctrl: '' },
+      selfCheck: [],
+      positionStatus: status,
+      verify: status === '验收通过' ? '通过' : status === '驳回待整改' ? '驳回' : '待验收',
+      verifyRemark: status === '驳回待整改' ? '全景照片不清晰，请重拍并核对道路侧' : '',
+      offsetM: Number(dist.toFixed(1)),
+      posT: Number(posT.toFixed(4)),
+      submittedAt,
+      createdAt: submittedAt,
+      rectifyCount: status === '驳回待整改' ? 1 : 0
     }
-    coordRecords.push(rec)
-    return rec
-  }
-
-  // ===== S1 五一大道东段（已有灯杆，12 块板）=====
-  {
-    const sec = secOf('S1')
-    const count = 12
-    for (let seq = 1; seq <= count; seq++) {
-      if (seq <= 8) {
-        // 已装板 + 已采集（装板 1~5 已验收通过，6~8 待验收；坐标采集 1~8 待验收）
-        const plate = makePlate(sec, seq, '已采集', seq <= 5 ? '通过' : '待验收')
-        plate.photos = [`装板现场-${plate.plateNo}.jpg`]
-        const rec = makeCoordRecord(sec, plate, { id: 'PO-' + poleNoOf(sec, seq), poleNo: poleNoOf(sec, seq) }, seq, count, {
-          taskId: 'TK2',
-          workerId: 'W4',
-          teamId: 'TM2',
-          accuracy: 8 + Math.floor(rnd() * 6)
-        })
-        const pole = makePole(sec, seq, { source: '已有灯杆', installVerify: '不适用', status: '已采集', lng: rec.lng, lat: rec.lat, accuracy: rec.accuracy, createdBy: '张强', plate, photos: [`装板现场-${plate.plateNo}.jpg`] })
-        plate.poleId = pole.id
-        plate.poleNo = pole.poleNo
-        plate.lng = rec.lng
-        plate.lat = rec.lat
-        plate.accuracy = rec.accuracy
-        plate.installedBy = seq <= 8 ? '张强' : ''
-        plate.installedAt = '2026-12-18 10:20:00'
-        plate.issuedTo = 'TM1'
-      } else if (seq <= 10) {
-        // 已装板，待采集（装板任务 3 完成 2 块）
-        const plate = makePlate(sec, seq, '已装板', '待验收')
-        plate.photos = [`装板现场-${plate.plateNo}.jpg`]
-        const [lng, lat] = pointOn(sec, seq, count)
-        const pole = makePole(sec, seq, { source: '已有灯杆', installVerify: '不适用', status: '已装板', lng, lat, accuracy: 12, createdBy: '李伟', plate, photos: [`装板现场-${plate.plateNo}.jpg`] })
-        plate.poleId = pole.id
-        plate.poleNo = pole.poleNo
-        plate.lng = lng
-        plate.lat = lat
-        plate.accuracy = 12
-        plate.installedBy = '李伟'
-        plate.installedAt = '2026-12-22 14:05:00'
-        plate.issuedTo = 'TM2'
-      } else {
-        // 已发放，待安装
-        makePlate(sec, seq, '已发放', '', { issuedTo: 'TM2' })
+    // 绑定该工单已签收设备（按上报顺序依次占用下一个空闲设备）
+    ;['pole', 'lamp', 'ctrl'].forEach((slot) => {
+      const b = wo.bom[slot]
+      if (!b || !b.qty) return
+      const dev = devicePool.find((d) => d.type === slot && d.woId === woId && d.status === '已签收' && !d.boundPoleId && d.model === b.model)
+      if (dev) {
+        dev.boundPoleId = pole.id
+        pole.devices[slot] = dev.code
       }
+    })
+    const needSlots = ['pole', 'lamp', 'ctrl'].filter((s) => wo.bom[s] && wo.bom[s].qty > 0)
+    pole.selfCheck = [
+      { name: '二维码已扫码识别并绑定当前杆位', ok: true },
+      { name: needSlots.length ? `杆体/灯具/控制器挂接完成（${needSlots.length}/${needSlots.length}）` : '本任务无需挂接设备', ok: true },
+      { name: `位置初采完成（${grade} 级，${grade === 'C' ? '待复测' : '初采待确认'}）`, ok: true },
+      { name: '周边环境 + 道路全景照片已拍', ok: true },
+      { name: '现场无未闭环异常', ok: true }
+    ]
+    poles.push(pole)
+  })
+
+  // 驳回样例生成整改单（施工端「整改任务」可见）
+  rectifications.push({
+    id: 'RC1',
+    type: '杆位',
+    targetNo: 'WB-2026-0005',
+    poleId: 'PO-WB-2026-0005',
+    woId: 'WO-2026-002',
+    roadId: 'R6',
+    roadName: '湖滨路',
+    reason: '全景照片不清晰，请重拍并核对道路侧',
+    status: '待整改',
+    createdAt: '2026-12-25 10:30:00',
+    resolvedAt: '',
+    reworkCount: 0
+  })
+
+  // ---- 已发放待作业的二维码（发给未完成工单，供施工端扫码） ----
+  let seqNo = 18
+  workOrders.forEach((wo) => {
+    const remaining = wo.planQty - poles.filter((p) => p.woId === wo.id).length
+    for (let i = 0; i < remaining; i++) {
+      const p = makePlate(seqNo, 'PC-2026-02', '已发放', { issuedTo: wo.teamId, issuedWo: wo.id })
+      p.history.push({ at: '2026-12-10 09:00:00', action: '发放', note: `随工单 ${wo.id} 发放给 ${teamOf(wo.teamId).name}` })
+      seqNo++
     }
+  })
+  // ---- 库存已制板二维码 ----
+  for (let i = 0; i < 12; i++) {
+    makePlate(seqNo, 'PC-2026-03', '已制板')
+    seqNo++
   }
 
-  // ===== S2 五一大道西段（新规划路，10 根杆 / 10 块板：1~8 已完成立杆+装板+采集，9~10 待立杆→装板→采集）=====
-  {
-    const sec = secOf('S2')
-    const count = 10
-    for (let seq = 1; seq <= count; seq++) {
-      if (seq <= 8) {
-        const plate = makePlate(sec, seq, '已采集', '待验收')
-        plate.photos = [`装板现场-${plate.plateNo}.jpg`]
-        // 立杆任务 5：1~5 已验收通过，6~8 待验收
-        const [plng, plat] = pointOn(sec, seq, count)
-        const pole = makePole(sec, seq, {
-          source: '立杆',
-          installVerify: seq <= 5 ? '通过' : '待验收',
-          status: '已采集',
-          lng: plng,
-          lat: plat,
-          accuracy: 11,
-          createdBy: '张强',
-          taskId: 'TK5',
-          plate,
-          photos: [`立杆现场-${poleNoOf(sec, seq)}.jpg`]
-        })
-        plate.poleId = pole.id
-        plate.poleNo = pole.poleNo
-        plate.installedBy = '王勇'
-        plate.installedAt = '2026-12-19 11:10:00'
-        plate.issuedTo = 'TM3'
-        // 坐标采集任务 7：seq 6 故意偏移超差（演示线路对比报告）
-        const offsetLat = seq === 6 ? -0.00022 : 0
-        const rec = makeCoordRecord(sec, plate, pole, seq, count, {
-          taskId: 'TK7',
-          workerId: 'W7',
-          teamId: 'TM3',
-          offsetLat,
-          accuracy: 9 + Math.floor(rnd() * 8)
-        })
-        pole.lng = rec.lng
-        pole.lat = rec.lat
-        pole.accuracy = rec.accuracy
-        plate.lng = rec.lng
-        plate.lat = rec.lat
-        plate.accuracy = rec.accuracy
-      } else {
-        // 9~10：已发放，待立杆 → 装板 → 坐标采集（演示施工端完整作业链路）
-        makePlate(sec, seq, '已发放', '', { issuedTo: 'TM3' })
-      }
-    }
-  }
+  // ---- 拦截样例设备（设备挂接演示：型号不符 / 他工单 / 已退库 / 待签收） ----
+  devicePool.push(
+    { code: 'FAC-L9007', type: 'lamp', maker: '华灯厂', model: 'LED-60W', assetCode: 'HD-FAC-L9007', net: '', woId: 'WO-2026-001', outbound: 'LY-2026-001', status: '已签收', boundPoleId: '' },
+    { code: 'FAC-L7001', type: 'lamp', maker: '华灯厂', model: 'LED-120W', assetCode: 'HD-FAC-L7001', net: '', woId: 'WO-2026-002', outbound: 'LY-2026-002', status: '已签收', boundPoleId: '' },
+    { code: 'FAC-L8001', type: 'lamp', maker: '华灯厂', model: 'LED-120W', assetCode: 'HD-FAC-L8001', net: '', woId: 'WO-2026-001', outbound: 'LY-2026-001', status: '已退库', boundPoleId: '' },
+    { code: 'PL-0091', type: 'pole', maker: '市政杆件厂', model: '8m 单臂杆', assetCode: 'SZ-PL-0091', net: '', woId: 'WO-2026-001', outbound: 'LY-2026-001', status: '待签收', boundPoleId: '' }
+  )
 
-  // ===== S3 芙蓉路南段（已有灯杆，10 块板已制板待发放）=====
-  {
-    const sec = secOf('S3')
-    for (let seq = 1; seq <= 10; seq++) {
-      makePlate(sec, seq, '已制板', '')
-    }
-  }
+  // ---- 工单状态与已移交数量 ----
+  workOrders.forEach((wo) => {
+    const ps = poles.filter((p) => p.woId === wo.id)
+    wo.doneQty = ps.length
+    const hasRect = rectifications.some((r) => r.woId === wo.id && ['待整改', '待复验'].includes(r.status))
+    const allPass = ps.length > 0 && ps.every((p) => p.positionStatus === '验收通过')
+    if (hasRect) wo.status = '整改中'
+    else if (wo.doneQty >= wo.planQty) wo.status = allPass ? '已通过' : '待验收'
+    else if (wo.doneQty === 0) wo.status = '待开始'
+    else wo.status = '进行中'
+  })
 
-  // ===== 施工队入驻申请（外部施工队注册审核） =====
   const applications = [
     { id: 'AP1', applyNo: 'RZ-2026-001', teamName: '星城安装施工队', creditCode: '91430100MA4T0001X', qualification: '施工劳务资质', leader: '王勇', phone: '13800001003', projectId: 'P1', remark: '已通过审核并进场施工', status: '已通过', createdAt: '2026-11-05 09:00:00', reviewedAt: '2026-11-05 15:00:00', reviewRemark: '资质齐全，同意入驻（已生成施工队与队长账号）', teamId: 'TM3' },
-    { id: 'AP2', applyNo: 'RZ-2026-002', teamName: '天心市政施工队', creditCode: '91430100MA4T0002X', qualification: '市政公用工程施工总承包三级', leader: '周建国', phone: '13900002001', projectId: 'P1', remark: '申请参与五一大道西段（新规划路）施工', status: '待审核', createdAt: '2026-12-26 10:20:00', reviewedAt: '', reviewRemark: '', teamId: '' }
+    { id: 'AP2', applyNo: 'RZ-2026-002', teamName: '天心市政施工队', creditCode: '91430100MA4T0002X', qualification: '市政公用工程施工总承包三级', leader: '周建国', phone: '13900002001', projectId: 'P1', remark: '申请参与照明设施施工', status: '待审核', createdAt: '2026-12-26 10:20:00', reviewedAt: '', reviewRemark: '', teamId: '' }
   ]
-  // ===== 工人邀请码（队长邀请工人自助注册） =====
   const invites = [
     { id: 'INV1', code: 'ZG2026', teamId: 'TM1', createdBy: '张强', remark: '邀请 刘洋 入场（已使用）', status: '已使用', createdAt: '2026-11-01 09:30:00', usedAt: '2026-11-01 10:00:00', workerId: 'W2' },
     { id: 'INV2', code: 'ZG8899', teamId: 'TM1', createdBy: '张强', remark: '待使用邀请码（演示：施工小程序端注册用）', status: '待使用', createdAt: '2026-12-27 16:00:00', usedAt: '', workerId: '' }
@@ -508,21 +542,33 @@ function buildSeed() {
   return {
     version: STORE_VERSION,
     projects,
-    lines,
-    sections,
+    roads,
     teams,
     workers,
-    tasks,
+    workOrders,
     plates,
     poles,
-    coordRecords,
-    verifyRecords,
+    devicePool,
     rectifications,
+    verifyRecords,
     applications,
     invites,
     config: { ...DEFAULT_CONFIG },
-    seq: { task: 9, section: 4, line: 3, project: 2, plate: 0, pole: 0, rect: 1, verify: 1, team: 4, worker: 9, application: 3, invite: 3 },
-    plateSeqMap
+    seq: {
+      wo: 7,
+      plate: seqNo,
+      batch: 4,
+      rect: 2,
+      verify: 1,
+      team: 4,
+      worker: 9,
+      application: 3,
+      invite: 3,
+      road: 8,
+      devicePole: devPoleSeq,
+      deviceLamp: devLampSeq,
+      deviceCtrl: devCtrlSeq
+    }
   }
 }
 
@@ -577,35 +623,20 @@ export function resetPlateStore() {
 
 // ───────────────────────── 查询辅助 ─────────────────────────
 export const getProject = (id) => plateState.projects.find((p) => p.id === id)
-export const getLine = (id) => plateState.lines.find((l) => l.id === id)
-export const getSection = (id) => plateState.sections.find((s) => s.id === id)
+export const getRoad = (id) => plateState.roads.find((r) => r.id === id)
+export const getRoadByName = (name) => plateState.roads.find((r) => r.name === name)
 export const getTeam = (id) => plateState.teams.find((t) => t.id === id)
 export const getWorker = (id) => plateState.workers.find((w) => w.id === id)
-export const lineOfSection = (sec) => (sec ? getLine(sec.lineId) : null)
-export const projectOfSection = (sec) => {
-  const line = lineOfSection(sec)
-  return line ? getProject(line.projectId) : null
-}
-export const workersOfTeam = (teamId) => plateState.workers.filter((w) => w.teamId === teamId)
-export const tasksOfSection = (sectionId) => plateState.tasks.filter((t) => t.sectionId === sectionId)
-export const platesOfSection = (sectionId) => plateState.plates.filter((p) => p.sectionId === sectionId).sort((a, b) => a.seq - b.seq)
-export const polesOfSection = (sectionId) => plateState.poles.filter((p) => p.sectionId === sectionId)
 export const getPlate = (plateNo) => plateState.plates.find((p) => p.plateNo === plateNo)
-export const getPole = (id) => plateState.poles.find((p) => p.id === id)
-export const getTask = (id) => plateState.tasks.find((t) => t.id === id)
-export const plateSeq = (plateNo) => {
-  const m = String(plateNo || '').match(/(\d{4})(?:-R\d+)?$/)
-  return m ? Number(m[1]) : 0
-}
+export const getPole = (idOrCode) => plateState.poles.find((p) => p.id === idOrCode || p.code === idOrCode || p.plateNo === idOrCode)
+export const getWorkOrder = (id) => plateState.workOrders.find((w) => w.id === id)
+export const workersOfTeam = (teamId) => plateState.workers.filter((w) => w.teamId === teamId)
+export const polesOfRoad = (roadId) => plateState.poles.filter((p) => p.roadId === roadId)
+export const polesOfWorkOrder = (woId) => plateState.poles.filter((p) => p.woId === woId)
+export const platesOfWorkOrder = (woId) => plateState.plates.filter((p) => p.issuedWo === woId)
+export const stockPlates = () => plateState.plates.filter((p) => p.status === '已制板')
 
-/** 生成号段文本：0001~0008 */
-export const rangeText = (task) => {
-  if (!task) return '-'
-  if (task.type === '立杆') return `计划 ${task.planQty} 根`
-  return `${pad(task.fromSeq)}~${pad(task.toSeq)}`
-}
-
-/** 任务状态标签色 */
+/** 任务/工单状态标签色 */
 export function taskStatusTag(status) {
   if (status === '已通过') return 'success'
   if (status === '待验收') return 'warning'
@@ -614,15 +645,18 @@ export function taskStatusTag(status) {
   return 'info'
 }
 
-/** 把 YYYY-MM-DD 解析为本地零点时间戳（避免时区误差） */
-function ymdToLocalMs(ymd) {
-  const [y, m, d] = String(ymd || '').split('-').map(Number)
-  if (!y || !m || !d) return NaN
-  return new Date(y, m - 1, d).getTime()
+/** 二维板状态标签色 */
+export function plateStatusTag(status) {
+  if (status === '验收通过') return 'success'
+  if (status === '初采待确认' || status === '待复测') return 'warning'
+  if (status === '已作废') return 'info'
+  if (status === '待整改') return 'danger'
+  if (status === '已发放') return 'primary'
+  return 'info'
 }
 
 /**
- * 任务完成期限状态（派单列表 / 施工端任务卡共用）
+ * 任务/工单完成期限状态（派单列表 / 施工端任务卡共用）
  * 返回 { deadline, daysLeft, overdue, dueSoon, finished, tone, text }
  * tone：done 已完成 / danger 已逾期 / warning 今天到期或 ≤3 天临期 / normal 正常 / none 未设期限
  */
@@ -638,120 +672,68 @@ export function taskDeadlineState(task) {
   return { deadline, daysLeft, overdue: false, dueSoon: false, finished: false, tone: 'normal', text: `剩余 ${daysLeft} 天` }
 }
 
-/** 二维板状态标签色 */
-export function plateStatusTag(status) {
-  if (status === '验收通过') return 'success'
-  if (status === '已采集') return 'primary'
-  if (status === '已装板') return 'warning'
-  if (status === '已作废') return 'danger'
-  if (status === '待整改') return 'danger'
-  if (status === '已发放') return 'info'
-  return ''
-}
-
-// ───────────────────────── 基础维护（项目 / 线路 / 路段） ─────────────────────────
-function autoBaseline(lengthKm) {
-  // 生成一条沿东西向的示意基准折线（用于新建路段的「线下实际线路」对比基准）
-  const span = Math.max(0.2, Number(lengthKm) || 1) * 0.01019
-  const lng0 = 112.96 + (plateState.sections.length % 5) * 0.004
-  const lat0 = 28.187 + (plateState.sections.length % 3) * 0.002
+// ───────────────────────── 道路管理（道路字典：名称 + 走向折线 + 地标） ─────────────────────────
+function autoRoadPoints(lengthKm) {
+  const span = Math.max(0.3, Number(lengthKm) || 1) * 0.01019
+  const idx = plateState.roads.length
+  const lng0 = 112.955 + (idx % 5) * 0.008
+  const lat0 = 28.183 + (idx % 3) * 0.003
   return [
     [Number(lng0.toFixed(6)), Number(lat0.toFixed(6))],
-    [Number((lng0 + span * 0.25).toFixed(6)), Number((lat0 + 0.0004).toFixed(6))],
-    [Number((lng0 + span * 0.5).toFixed(6)), Number((lat0 + 0.0006).toFixed(6))],
-    [Number((lng0 + span * 0.75).toFixed(6)), Number((lat0 + 0.0002).toFixed(6))],
+    [Number((lng0 + span * 0.5).toFixed(6)), Number((lat0 + 0.0004).toFixed(6))],
     [Number((lng0 + span).toFixed(6)), Number(lat0.toFixed(6))]
   ]
 }
 
-export function addProject({ code, name, owner, contractor, startDate, endDate }) {
-  const id = 'P' + plateState.seq.project++
-  const p = { id, code: code || `ZG-2026-${pad(plateState.seq.project - 1, 2)}`, name, owner: owner || '长沙城发照明有限公司', contractor: contractor || '', startDate: startDate || '', endDate: endDate || '', status: '进行中' }
-  plateState.projects.push(p)
-  return p
+export function addRoad({ name, templateId, lengthKm, startDesc, endDesc }) {
+  const n = String(name || '').trim()
+  if (!n) return { ok: false, msg: '请输入道路名称' }
+  if (plateState.roads.some((r) => r.name === n)) return { ok: false, msg: `道路「${n}」已存在` }
+  const tpl = templateId ? ROAD_PRESETS.find((r) => r.id === templateId) : null
+  const points = tpl ? tpl.points.map((p) => [...p]) : autoRoadPoints(lengthKm)
+  const landmarks = tpl
+    ? tpl.landmarks.map((m) => ({ ...m }))
+    : [{ name: startDesc || '起点', t: 0 }, { name: endDesc || '终点', t: 1 }]
+  const id = 'R' + plateState.seq.road++
+  const road = { id, name: n, points, landmarks, createdAt: todayYmd() }
+  plateState.roads.push(road)
+  return { ok: true, road }
 }
 
-export function addLine({ projectId, code, name, startDesc, endDesc }) {
-  const id = 'L' + plateState.seq.line++
-  const line = { id, projectId, code: code || `LX-${pad(plateState.seq.line - 1, 2)}`, name, startDesc: startDesc || '', endDesc: endDesc || '' }
-  plateState.lines.push(line)
-  return line
-}
-
-export function addSection({ lineId, code, name, scene, startDesc, endDesc, lengthKm, planPlateCount, planPoleCount, road, baseline }) {
-  const id = 'S' + plateState.seq.section++
-  const sec = {
-    id,
-    lineId,
-    code: code || `LD-${pad(plateState.seq.section - 1, 2)}`,
-    name,
-    scene: scene || '已有灯杆',
-    road: road || '',
-    startDesc: startDesc || '',
-    endDesc: endDesc || '',
-    lengthKm: Number(lengthKm) || 1,
-    planPlateCount: Number(planPlateCount) || 0,
-    planPoleCount: scene === '新规划路' ? Number(planPoleCount) || Number(planPlateCount) || 0 : undefined,
-    baseline: Array.isArray(baseline) && baseline.length >= 2 ? baseline : autoBaseline(lengthKm)
+export function updateRoad(id, patch) {
+  const r = getRoad(id)
+  if (!r) return { ok: false, msg: '道路不存在' }
+  const n = patch.name !== undefined ? String(patch.name).trim() : r.name
+  if (!n) return { ok: false, msg: '请输入道路名称' }
+  if (n !== r.name && plateState.roads.some((x) => x.id !== id && x.name === n)) return { ok: false, msg: `道路「${n}」已存在` }
+  const oldName = r.name
+  r.name = n
+  if (patch.templateId) {
+    const tpl = ROAD_PRESETS.find((x) => x.id === patch.templateId)
+    if (tpl) {
+      r.points = tpl.points.map((p) => [...p])
+      r.landmarks = tpl.landmarks.map((m) => ({ ...m }))
+    }
   }
-  plateState.sections.push(sec)
-  return sec
+  if (patch.lengthKm && !patch.templateId) {
+    r.points = autoRoadPoints(patch.lengthKm)
+  }
+  if (n !== oldName) {
+    plateState.poles.forEach((p) => {
+      if (p.roadId === id) p.roadName = n
+    })
+    plateState.rectifications.forEach((x) => {
+      if (x.roadId === id) x.roadName = n
+    })
+  }
+  return { ok: true, road: r }
 }
 
-export function updateProject(id, patch) {
-  const p = getProject(id)
-  if (!p) return { ok: false, msg: '项目不存在' }
-  Object.assign(p, { name: patch.name ?? p.name, code: patch.code ?? p.code, owner: patch.owner ?? p.owner, contractor: patch.contractor ?? p.contractor, startDate: patch.startDate ?? p.startDate, endDate: patch.endDate ?? p.endDate })
-  return { ok: true, project: p }
-}
-
-export function removeProject(id) {
-  if (plateState.lines.some((l) => l.projectId === id)) return { ok: false, msg: '该项目下仍有线路，请先删除线路' }
-  const i = plateState.projects.findIndex((p) => p.id === id)
-  if (i < 0) return { ok: false, msg: '项目不存在' }
-  plateState.projects.splice(i, 1)
-  return { ok: true }
-}
-
-export function updateLine(id, patch) {
-  const l = getLine(id)
-  if (!l) return { ok: false, msg: '线路不存在' }
-  Object.assign(l, { name: patch.name ?? l.name, code: patch.code ?? l.code, startDesc: patch.startDesc ?? l.startDesc, endDesc: patch.endDesc ?? l.endDesc, projectId: patch.projectId ?? l.projectId })
-  return { ok: true, line: l }
-}
-
-export function removeLine(id) {
-  if (plateState.sections.some((s) => s.lineId === id)) return { ok: false, msg: '该线路下仍有路段，请先删除路段' }
-  const i = plateState.lines.findIndex((l) => l.id === id)
-  if (i < 0) return { ok: false, msg: '线路不存在' }
-  plateState.lines.splice(i, 1)
-  return { ok: true }
-}
-
-export function updateSection(id, patch) {
-  const s = getSection(id)
-  if (!s) return { ok: false, msg: '路段不存在' }
-  Object.assign(s, {
-    name: patch.name ?? s.name,
-    code: patch.code ?? s.code,
-    scene: patch.scene ?? s.scene,
-    road: patch.road ?? s.road,
-    startDesc: patch.startDesc ?? s.startDesc,
-    endDesc: patch.endDesc ?? s.endDesc,
-    lengthKm: patch.lengthKm !== undefined ? Number(patch.lengthKm) || s.lengthKm : s.lengthKm,
-    planPlateCount: patch.planPlateCount !== undefined ? Number(patch.planPlateCount) || s.planPlateCount : s.planPlateCount,
-    planPoleCount: patch.planPoleCount !== undefined ? Number(patch.planPoleCount) || s.planPoleCount : s.planPoleCount,
-    baseline: Array.isArray(patch.baseline) && patch.baseline.length >= 2 ? patch.baseline : s.baseline
-  })
-  return { ok: true, section: s }
-}
-
-export function removeSection(id) {
-  if (plateState.tasks.some((t) => t.sectionId === id)) return { ok: false, msg: '该路段已有分包任务，不能删除' }
-  if (plateState.plates.some((p) => p.sectionId === id)) return { ok: false, msg: '该路段已生成二维板，不能删除' }
-  const i = plateState.sections.findIndex((s) => s.id === id)
-  if (i < 0) return { ok: false, msg: '路段不存在' }
-  plateState.sections.splice(i, 1)
+export function removeRoad(id) {
+  if (plateState.poles.some((p) => p.roadId === id)) return { ok: false, msg: '该道路已有上报杆位，不能删除' }
+  const i = plateState.roads.findIndex((r) => r.id === id)
+  if (i < 0) return { ok: false, msg: '道路不存在' }
+  plateState.roads.splice(i, 1)
   return { ok: true }
 }
 
@@ -760,7 +742,7 @@ export function removeSection(id) {
 export function isWorkerActive(worker) {
   if (!worker) return false
   if (worker.status !== '启用') return false
-  const today = new Date().toISOString().slice(0, 10)
+  const today = todayYmd()
   if (worker.validTo && worker.validTo < today) return false
   if (worker.validFrom && worker.validFrom > today) return false
   return true
@@ -775,7 +757,7 @@ export function markWorkerLogin(id) {
 export function addTeam({ name, leader, phone, credit, qualification }) {
   if (!name || !name.trim()) return { ok: false, msg: '请输入施工队名称' }
   const id = 'TM' + plateState.seq.team++
-  const team = { id, name: name.trim(), leader: leader || '', phone: phone || '', credit: Number(credit) || 80, qualification: qualification || '', status: '启用', joinedAt: new Date().toISOString().slice(0, 10) }
+  const team = { id, name: name.trim(), leader: leader || '', phone: phone || '', credit: Number(credit) || 80, qualification: qualification || '', status: '启用', joinedAt: todayYmd() }
   plateState.teams.push(team)
   return { ok: true, team }
 }
@@ -788,7 +770,7 @@ export function updateTeam(id, patch) {
 }
 
 export function removeTeam(id) {
-  if (plateState.tasks.some((t) => t.teamId === id)) return { ok: false, msg: '该施工队已有分包任务，不能删除（可停用）' }
+  if (plateState.workOrders.some((w) => w.teamId === id)) return { ok: false, msg: '该施工队已有施工工单，不能删除（可停用）' }
   if (plateState.workers.some((w) => w.teamId === id)) return { ok: false, msg: '该施工队下仍有工人账号，请先移除或调整' }
   const i = plateState.teams.findIndex((t) => t.id === id)
   if (i < 0) return { ok: false, msg: '施工队不存在' }
@@ -811,7 +793,7 @@ export function addWorker({ teamId, name, phone, account, role, validFrom, valid
     account: acc,
     role: role || '工人',
     status: '启用',
-    validFrom: validFrom || new Date().toISOString().slice(0, 10),
+    validFrom: validFrom || todayYmd(),
     validTo: validTo || '2027-03-31',
     lastLogin: '',
     device: ''
@@ -853,13 +835,6 @@ export function removeWorker(id) {
 }
 
 // ───────────────────────── 施工队入驻申请（外部注册审核） ─────────────────────────
-/** 今天（本地日期 YYYY-MM-DD） */
-export function todayYmd() {
-  const d = new Date()
-  const p = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
-}
-
 /** 外部施工队提交入驻申请（未登录也可提交；也可由照明公司代录） */
 export function submitApplication({ teamName, creditCode, qualification, leader, phone, projectId, remark }) {
   if (!teamName || !teamName.trim()) return { ok: false, msg: '请输入施工队名称' }
@@ -954,570 +929,476 @@ export function registerWorkerByInvite({ code, name, phone }) {
 
 /** 角色权限矩阵（用于「施工队与账号」页权限说明） */
 export const ROLE_PERMISSIONS = [
-  { role: '照明公司管理员', owner: '照明公司', allow: '全部权限：实施范围（项目/线路/路段）、分包派单、二维板生成/发放/换板、验收与整改、施工队入驻审核、账号启停', deny: '—' },
-  { role: '照明公司验收员 / 监理', owner: '照明公司', allow: '查看验收材料（含 EXIF）、通过 / 驳回 / 批量通过 / 抽检、整改复验', deny: '不可分包、不可改实施范围、不可管理账号' },
-  { role: '施工队队长', owner: '外部施工队', allow: '查看本队任务与上报记录、生成邀请码邀请本队工人、申请停用本队工人（照明公司备案）', deny: '不可验收、不可看其它队伍、不可改实施范围' },
-  { role: '施工队工人', owner: '外部施工队', allow: '仅本队任务：立杆上报、扫码装板、坐标采集、整改重报（只能上报，不能修改已提交记录）', deny: '不可验收、不可看其它队伍数据、不可导出' }
+  { role: '照明公司管理员', owner: '照明公司', allow: '全部权限：道路管理、工单派单（施工队/类型/数量/完成期限/BOM）、二维码生成/发放/换板、杆位验收与整改、施工队入驻审核、账号启停', deny: '—' },
+  { role: '照明公司验收员 / 监理', owner: '照明公司', allow: '查看验收材料（道路/桩号/道路侧/定位/照片 EXIF/设备/自检）、通过 / 驳回 / 批量通过、整改复验、按道路对比报告', deny: '不可派单、不可改道路、不可管理账号' },
+  { role: '施工队队长', owner: '外部施工队', allow: '查看本队工单与上报记录、生成邀请码邀请本队工人、申请停用本队工人（照明公司备案）', deny: '不可验收、不可看其它队伍、不可改道路' },
+  { role: '施工队工人', owner: '外部施工队', allow: '仅本队工单：扫码识别二维码板、位置初采（定位/道路/桩号/道路侧/照片）、设备挂接、自检移交、整改重报', deny: '不可验收、不可看其它队伍数据、不可导出' }
 ]
 
-// ───────────────────────── 分包（派任务） ─────────────────────────
-export function assignTask({ type, sectionId, teamId, fromSeq, toSeq, planQty, deadline }) {
-  const sec = getSection(sectionId)
-  if (!sec) return { ok: false, msg: '路段不存在' }
-  if (!teamId) return { ok: false, msg: '请选择施工队' }
-  // 完成期限必填：不得早于今天，不得晚于项目结束日期
+// ───────────────────────── 二维码（二维板）：全局流水、不带道路信息 ─────────────────────────
+/** 批量生成二维码：全局流水号 WB-YYYY-0001 起，生成时不带任何道路信息 */
+export function generatePlates(count) {
+  const n = Number(count) || 0
+  if (n <= 0) return { ok: false, msg: '请输入生成数量' }
+  if (n > 200) return { ok: false, msg: '单次最多生成 200 块' }
+  const y = new Date().getFullYear()
+  const batchNo = `PC-${y}-${pad(plateState.seq.batch++, 2)}`
+  const created = []
+  for (let i = 0; i < n; i++) {
+    const no = plateState.seq.plate++
+    const plateNo = `WB-${y}-${pad(no, 4)}`
+    const p = {
+      id: 'PL-' + plateNo,
+      plateNo,
+      batchNo,
+      status: '已制板',
+      issuedTo: '',
+      issuedWo: '',
+      poleId: '',
+      version: 1,
+      replacedBy: '',
+      replaceReason: '',
+      createdAt: nowStr(),
+      history: [{ at: nowStr(), action: '生成二维码', note: `批量生成（${batchNo}），不带道路信息` }]
+    }
+    plateState.plates.push(p)
+    created.push(p)
+  }
+  return { ok: true, created, batchNo }
+}
+
+/** 批量发放二维码给施工队（可关联工单）；不指定数量时按传入 plateNos 发放 */
+export function issuePlates({ teamId, woId, count, plateNos }) {
+  const team = getTeam(teamId)
+  if (!team) return { ok: false, msg: '请选择施工队' }
+  if (team.status === '停用') return { ok: false, msg: '该施工队已停用，不能发放' }
+  let wo = null
+  if (woId) {
+    wo = getWorkOrder(woId)
+    if (!wo) return { ok: false, msg: '工单不存在' }
+    if (wo.teamId !== teamId) return { ok: false, msg: '工单不属于所选施工队' }
+  }
+  let targets = []
+  if (Array.isArray(plateNos) && plateNos.length) {
+    targets = plateNos.map((no) => getPlate(no)).filter((p) => p && p.status === '已制板')
+    if (!targets.length) return { ok: false, msg: '所选二维码不是「已制板」状态，不能发放' }
+  } else {
+    const n = Number(count) || 0
+    if (n <= 0) return { ok: false, msg: '请填写发放数量' }
+    const stock = plateState.plates.filter((p) => p.status === '已制板')
+    if (stock.length < n) return { ok: false, msg: `库存「已制板」二维码只有 ${stock.length} 块，请先生成二维码` }
+    targets = stock.slice(0, n)
+  }
+  const now = nowStr()
+  targets.forEach((p) => {
+    p.status = '已发放'
+    p.issuedTo = teamId
+    p.issuedWo = wo ? wo.id : ''
+    p.history.push({ at: now, action: '发放', note: `发放给 ${team.name}${wo ? '（工单 ' + wo.id + '）' : ''}` })
+  })
+  return { ok: true, plates: targets }
+}
+
+/** 更换/替换二维码板：旧板作废，新板继承杆位绑定，版本 +1 */
+export function replacePlate(oldPlateNo, reason) {
+  const old = getPlate(oldPlateNo)
+  if (!old) return { ok: false, msg: '二维码不存在' }
+  if (old.status === '已作废') return { ok: false, msg: '该二维码已作废' }
+  if (!old.poleId) return { ok: false, msg: '该二维码尚未绑定杆位，无需更换' }
+  const version = (old.version || 1) + 1
+  const base = old.plateNo.replace(/-R\d+$/, '')
+  const newPlateNo = `${base}-R${version}`
+  if (getPlate(newPlateNo)) return { ok: false, msg: '新版本二维码已存在' }
+  const now = nowStr()
+  const pole = plateState.poles.find((p) => p.id === old.poleId)
+  const np = {
+    id: 'PL-' + newPlateNo,
+    plateNo: newPlateNo,
+    batchNo: old.batchNo,
+    status: old.status,
+    issuedTo: old.issuedTo,
+    issuedWo: old.issuedWo,
+    poleId: old.poleId,
+    version,
+    replacedBy: '',
+    replaceReason: '',
+    createdAt: now,
+    history: [{ at: now, action: '更换替换', note: `替换 ${old.plateNo}（${reason || '现场破损'}），继承杆位 ${pole ? pole.code : ''}` }]
+  }
+  plateState.plates.push(np)
+  old.status = '已作废'
+  old.replacedBy = newPlateNo
+  old.replaceReason = reason || '现场破损'
+  old.history.push({ at: now, action: '作废', note: `更换为 ${newPlateNo}（${reason || '现场破损'}）` })
+  if (pole) {
+    pole.plateNo = newPlateNo
+    pole.plateNoHistory = [...(pole.plateNoHistory || []), { from: old.plateNo, to: newPlateNo, at: now }]
+  }
+  return { ok: true, plate: np }
+}
+
+// ───────────────────────── 工单（直接派给施工队，不指定线路/路段/号段） ─────────────────────────
+/** 根据杆位档案刷新工单状态与已移交数量 */
+function refreshWoStatus(wo) {
+  if (!wo) return
+  const ps = plateState.poles.filter((p) => p.woId === wo.id)
+  wo.doneQty = ps.length
+  const hasRect = plateState.rectifications.some((r) => r.woId === wo.id && ['待整改', '待复验'].includes(r.status))
+  const allPass = ps.length > 0 && ps.every((p) => p.positionStatus === '验收通过')
+  if (hasRect) wo.status = '整改中'
+  else if (wo.doneQty >= wo.planQty) wo.status = allPass ? '已通过' : '待验收'
+  else if (wo.doneQty === 0) wo.status = '待开始'
+  else wo.status = '进行中'
+}
+
+/** 生成工单 BOM 对应的已签收设备池（照明公司派单时自动领用签收，施工端扫码挂接时校验） */
+function generatePoolForWo(wo) {
+  const outbound = `LY-2026-${pad(parseInt(String(wo.woNo).slice(-3), 10), 3)}`
+  ;['pole', 'lamp', 'ctrl'].forEach((slot) => {
+    const b = wo.bom[slot]
+    if (!b || !b.qty) return
+    for (let i = 0; i < wo.planQty * b.qty; i++) {
+      let code, maker, assetCode, net = ''
+      if (slot === 'pole') {
+        code = `PL-${pad(plateState.seq.devicePole++, 4)}`
+        maker = '市政杆件厂'
+        assetCode = `SZ-${code}`
+      } else if (slot === 'lamp') {
+        code = `FAC-L${pad(plateState.seq.deviceLamp++, 4)}`
+        maker = '华灯厂'
+        assetCode = `HD-${code}`
+      } else {
+        const n = plateState.seq.deviceCtrl++
+        code = `FAC-C${pad(n, 4)}`
+        maker = '智控厂'
+        assetCode = `ZK-${code}`
+        net = `NET-C${pad(n, 4)}`
+      }
+      plateState.devicePool.push({ code, type: slot, maker, model: b.model, assetCode, net, woId: wo.id, outbound, status: '已签收', boundPoleId: '' })
+    }
+  })
+}
+
+/** 派单给施工队：类型 + 计划数量 + 完成期限（必填）；自动发放计划数量二维码 + 生成已签收设备池 */
+export function assignWorkOrder({ type, teamId, planQty, deadline, projectId }) {
+  if (!TASK_TYPES.includes(type)) return { ok: false, msg: '请选择任务类型' }
+  const team = getTeam(teamId)
+  if (!team) return { ok: false, msg: '请选择施工队' }
+  if (team.status === '停用') return { ok: false, msg: '该施工队已停用，不能派单' }
+  const qty = Number(planQty) || 0
+  if (qty <= 0 || qty > 30) return { ok: false, msg: '计划数量应为 1~30' }
   const due = String(deadline || '').trim()
   if (!due) return { ok: false, msg: '请设置任务完成期限（截止日期）' }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) return { ok: false, msg: '完成期限格式不正确，请重新选择' }
   const today = todayYmd()
   if (due < today) return { ok: false, msg: `完成期限不能早于今天（${today}）` }
-  const proj = projectOfSection(sec)
+  const pid = projectId || plateState.projects[0]?.id || 'P1'
+  const proj = getProject(pid)
   if (proj && proj.endDate && due > proj.endDate) return { ok: false, msg: `完成期限不能晚于项目结束日期（${proj.endDate}）` }
-  let plan = 0
-  let from = null
-  let to = null
-  if (type === '立杆') {
-    plan = Number(planQty) || 0
-    if (plan <= 0) return { ok: false, msg: '请填写计划立杆数量' }
-  } else {
-    from = Number(fromSeq)
-    to = Number(toSeq)
-    if (!from || !to || from > to) return { ok: false, msg: '请填写正确的二维板号段（起止序号）' }
-    const secPlates = platesOfSection(sectionId)
-    const maxSeq = secPlates.length ? Math.max(...secPlates.map((p) => p.seq)) : 0
-    if (to > maxSeq) return { ok: false, msg: `该路段二维板只生成到 ${pad(maxSeq)} 号，请先在「二维板管理」生成二维码` }
-    plan = to - from + 1
-  }
-  // 号段重叠校验（同类型任务）
-  if (type !== '立杆') {
-    const overlap = plateState.tasks.find((t) => t.type === type && t.sectionId === sectionId && t.fromSeq && from <= t.toSeq && to >= t.fromSeq)
-    if (overlap) return { ok: false, msg: `号段与已有任务 ${overlap.taskNo}（${pad(overlap.fromSeq)}~${pad(overlap.toSeq)}）重叠` }
-  }
-  const no = plateState.seq.task++
-  const task = {
-    id: 'TK' + no,
-    taskNo: `T-2026-${pad(no, 3)}`,
-    type,
-    sectionId,
+  const stock = plateState.plates.filter((p) => p.status === '已制板')
+  if (stock.length < qty) return { ok: false, msg: `库存二维码不足（已制板 ${stock.length} 块），请先到「二维板管理」生成至少 ${qty} 块二维码` }
+  const no = plateState.seq.wo++
+  const woNo = `WO-2026-${pad(no, 3)}`
+  const wo = {
+    id: woNo,
+    woNo,
+    projectId: pid,
     teamId,
-    fromSeq: from,
-    toSeq: to,
-    planQty: plan,
+    type,
+    planQty: qty,
     doneQty: 0,
+    deadline: due,
     status: '待开始',
-    createdAt: nowStr(),
-    deadline: due
+    bom: bomForType(type),
+    createdAt: nowStr()
   }
-  plateState.tasks.push(task)
-  return { ok: true, task }
-}
-
-// ───────────────────────── 二维板（生成 / 发放 / 更换替换） ─────────────────────────
-export function plateNoOf(section, seq) {
-  const line = lineOfSection(section)
-  return `WB-${line ? line.code.slice(-2) : '00'}-${section.code.slice(-2)}-${pad(seq)}`
-}
-
-export function generatePlates(sectionId, count) {
-  const sec = getSection(sectionId)
-  if (!sec) return { ok: false, msg: '路段不存在' }
-  const n = Number(count) || 0
-  if (n <= 0) return { ok: false, msg: '请输入生成数量' }
-  let maxSeq = plateState.plates.filter((p) => p.sectionId === sectionId).reduce((m, p) => Math.max(m, p.seq), 0)
-  const batchNo = `PC-2026-${sec.code.slice(-2)}-${pad((plateState.plateSeqMap[sectionId] || 0) + 1, 2)}`
-  const created = []
-  for (let i = 0; i < n; i++) {
-    maxSeq += 1
-    const plateNo = plateNoOf(sec, maxSeq)
-    const p = {
-      id: 'PL-' + plateNo,
-      plateNo,
-      sectionId,
-      seq: maxSeq,
-      batchNo,
-      status: '已制板',
-      weldVerify: '',
-      poleId: '',
-      poleNo: '',
-      version: 1,
-      replacedBy: '',
-      replaceReason: '',
-      issuedTo: '',
-      installedBy: '',
-      installedAt: '',
-      lng: null,
-      lat: null,
-      accuracy: null,
-      history: [{ at: nowStr(), action: '生成二维码', note: `按路段 ${sec.name} 生成` }]
-    }
-    plateState.plates.push(p)
-    created.push(p)
-  }
-  plateState.plateSeqMap[sectionId] = maxSeq
-  return { ok: true, created }
-}
-
-export function issuePlates(sectionId, fromSeq, toSeq, teamId) {
-  const from = Number(fromSeq)
-  const to = Number(toSeq)
-  const targets = plateState.plates.filter((p) => p.sectionId === sectionId && p.seq >= from && p.seq <= to && p.status === '已制板')
-  if (!targets.length) return { ok: false, msg: '号段内没有「已制板」可发放的二维板' }
+  plateState.workOrders.unshift(wo)
+  // 自动发放计划数量二维码给该工单/施工队
+  const targets = stock.slice(0, qty)
+  const now = nowStr()
   targets.forEach((p) => {
     p.status = '已发放'
     p.issuedTo = teamId
-    p.history.push({ at: nowStr(), action: '发放', note: `发放给 ${(getTeam(teamId) || {}).name || teamId}` })
+    p.issuedWo = wo.id
+    p.history.push({ at: now, action: '发放', note: `随工单 ${wo.id} 发放给 ${team.name}` })
   })
-  return { ok: true, count: targets.length }
+  generatePoolForWo(wo)
+  return { ok: true, wo, issued: targets.length }
 }
 
-/** 更换/替换二维板：旧板作废，新板继承灯杆与坐标，版本 +1 */
-export function replacePlate(oldPlateNo, reason) {
-  const old = getPlate(oldPlateNo)
-  if (!old) return { ok: false, msg: '二维板不存在' }
-  if (old.status === '已作废') return { ok: false, msg: '该二维板已作废' }
-  if (!old.poleId) return { ok: false, msg: '该二维板尚未绑定灯杆，无需更换' }
-  const version = (old.version || 1) + 1
-  const newPlateNo = `${old.plateNo.replace(/-R\d+$/, '')}-R${version}`
-  const sec = getSection(old.sectionId)
-  const pole = getPole(old.poleId)
-  const np = {
-    id: 'PL-' + newPlateNo,
-    plateNo: newPlateNo,
-    sectionId: old.sectionId,
-    seq: old.seq,
-    batchNo: old.batchNo,
-    status: '已装板',
-    weldVerify: '待验收',
-    poleId: old.poleId,
-    poleNo: old.poleNo,
-    version,
-    replacedBy: '',
-    replaceReason: '',
-    issuedTo: old.issuedTo,
-    installedBy: '换板作业',
-    installedAt: nowStr(),
-    lng: old.lng,
-    lat: old.lat,
-    accuracy: old.accuracy,
-    history: [
-      { at: nowStr(), action: '换板生成', note: `替换 ${old.plateNo}（${reason || '未填写原因'}）` },
-      { at: nowStr(), action: '继承灯杆', note: `绑定灯杆 ${old.poleNo}（坐标沿用）` }
-    ]
+/** 撤销工单（仅未开工：无杆位上报）：回收二维码与设备池 */
+export function cancelWorkOrder(id) {
+  const wo = getWorkOrder(id)
+  if (!wo) return { ok: false, msg: '工单不存在' }
+  if (plateState.poles.some((p) => p.woId === id)) return { ok: false, msg: '该工单已有杆位上报，不能撤销' }
+  plateState.plates.forEach((p) => {
+    if (p.issuedWo === id && p.status === '已发放') {
+      p.status = '已制板'
+      p.issuedTo = ''
+      p.issuedWo = ''
+      p.history.push({ at: nowStr(), action: '工单撤销回收', note: `工单 ${id} 撤销，二维码回收为已制板` })
+    }
+  })
+  plateState.devicePool = plateState.devicePool.filter((d) => d.woId !== id)
+  const i = plateState.workOrders.findIndex((w) => w.id === id)
+  if (i >= 0) plateState.workOrders.splice(i, 1)
+  return { ok: true }
+}
+
+// ───────────────────────── 施工端上报：扫码 + 位置初采 + 设备挂接 + 自检移交 ─────────────────────────
+/** 校验设备是否可挂接到指定工单的槽位（型号/工单/签收状态/是否被占用） */
+export function checkDeviceForWo({ woId, slot, code, excludePoleId = '' }) {
+  const wo = getWorkOrder(woId)
+  if (!wo) return { ok: false, msg: '工单不存在' }
+  const bom = wo.bom && wo.bom[slot]
+  const norm = String(code || '').trim().toUpperCase()
+  const dev = plateState.devicePool.find((d) => d.code.toUpperCase() === norm)
+  if (!dev) return { ok: false, msg: `未知设备编码 ${code}，不能挂接` }
+  if (dev.type !== slot) return { ok: false, msg: `${SLOT_LABEL[slot]}只能挂接对应类型设备（${dev.code} 类型不符）` }
+  if (dev.status !== '已签收') return { ok: false, msg: `${dev.code} 当前状态为「${dev.status}」，不可挂接` }
+  if (dev.woId !== wo.id) return { ok: false, msg: `${dev.code} 属于其他工单（${dev.woId}），不可挂接` }
+  if (!bom || !bom.qty) return { ok: false, msg: '本工单该槽位无需挂接设备' }
+  if (dev.model !== bom.model) return { ok: false, msg: `型号不符：${dev.code} 为 ${dev.model}，任务要求 ${bom.model}` }
+  if (dev.boundPoleId && dev.boundPoleId !== excludePoleId) return { ok: false, msg: `${dev.code} 已被其他杆位挂接` }
+  return { ok: true, device: dev }
+}
+
+function validateDevices(wo, devices, excludePoleId = '') {
+  const bom = wo.bom || {}
+  const out = {}
+  const used = new Set()
+  for (const slot of ['pole', 'lamp', 'ctrl']) {
+    const qty = bom[slot] && bom[slot].qty ? Number(bom[slot].qty) : 0
+    if (qty <= 0) continue
+    const code = devices && devices[slot] ? String(devices[slot]).trim() : ''
+    if (!code) return { ok: false, msg: `请挂接${SLOT_LABEL[slot]}` }
+    if (used.has(code.toUpperCase())) return { ok: false, msg: '同一设备不能重复挂接' }
+    const r = checkDeviceForWo({ woId: wo.id, slot, code, excludePoleId })
+    if (!r.ok) return r
+    used.add(code.toUpperCase())
+    out[slot] = code
   }
-  plateState.plates.push(np)
-  old.status = '已作废'
-  old.replacedBy = newPlateNo
-  old.replaceReason = reason || ''
-  old.history.push({ at: nowStr(), action: '作废（换板）', note: `原因：${reason || '未填写'}；新板：${newPlateNo}` })
-  if (pole) {
-    pole.plateId = np.id
-    pole.plateNo = newPlateNo
-    pole.status = '已装板'
-  }
-  return { ok: true, plate: np, old }
+  return { ok: true, devices: out }
 }
 
-// ───────────────────────── 移动端上报（立杆 / 装板 / 坐标采集） ─────────────────────────
-function nextPoleNo(sec) {
-  const line = lineOfSection(sec)
-  const seq = plateState.poles.filter((p) => p.sectionId === sec.id).length + 1
-  return `LD-${line ? line.code.slice(-2) : '00'}-${sec.code.slice(-2)}-${pad(seq)}`
+function buildSelfCheck({ plate, road, roadSide, grade, photo, devices, wo }) {
+  const bom = (wo && wo.bom) || {}
+  const needSlots = ['pole', 'lamp', 'ctrl'].filter((s) => bom[s] && bom[s].qty > 0)
+  const boundN = needSlots.filter((s) => devices && devices[s]).length
+  return [
+    { name: '二维码已扫码识别并绑定当前杆位', ok: !!plate },
+    { name: needSlots.length ? `杆体/灯具/控制器挂接完成（${boundN}/${needSlots.length}）` : '本任务无需挂接设备', ok: boundN === needSlots.length },
+    { name: `位置初采完成（${grade} 级，${grade === 'C' ? '待复测' : '初采待确认'}）`, ok: !!road && !!roadSide },
+    { name: '周边环境 + 道路全景照片已拍', ok: !!(photo && photo.name) },
+    { name: '现场无未闭环异常', ok: true }
+  ]
 }
 
-/** 立杆任务上报：生成灯杆档案（待装板） */
-export function submitPoleInstall({ taskId, workerId, lng, lat, accuracy, photo }) {
-  const task = getTask(taskId)
-  if (!task || task.type !== '立杆') return { ok: false, msg: '立杆任务不存在' }
-  if (task.doneQty >= task.planQty) return { ok: false, msg: '该立杆任务计划数量已全部完成' }
-  const sec = getSection(task.sectionId)
+/** 校验位置初采参数（提交/整改共用）：返回 { ok, msg, road, grade, posT, offsetM } */
+function checkPositionInput({ lng, lat, accuracy, roadId, stakeNo, roadSide, photo }) {
+  const cfg = plateState.config
+  const road = getRoad(roadId)
+  if (!road) return { ok: false, msg: '请选择所在道路' }
+  if (!ROAD_SIDES.includes(roadSide)) return { ok: false, msg: '请选择道路侧' }
+  const st = String(stakeNo || '').trim()
+  if (st && !/^K\d+\+\d{3}(\.\d)?$/.test(st)) return { ok: false, msg: '桩号格式应为 K{公里}+{三位米数}，如 K0+120' }
+  if (lng == null || lat == null) return { ok: false, msg: '请先获取定位' }
+  const grade = gradeFor(accuracy)
+  if (grade === 'D') return { ok: false, msg: `定位精度 ${Number(accuracy).toFixed(1)}m 属于 D 级（>${cfg.gradeC}m），请走到空旷处重新定位` }
+  const { t: posT, dist: offsetM } = projectOnPolyline(lng, lat, road.points)
+  if (offsetM > cfg.corridorBuffer) return { ok: false, msg: `定位与所选道路不一致（距${road.name} ${offsetM.toFixed(0)}m，超过${cfg.corridorBuffer}m），请核对道路或重新定位` }
+  if (!photo || !photo.name) return { ok: false, msg: '请拍摄周边环境 + 道路全景照片' }
+  return { ok: true, road, grade, posT: Number(posT.toFixed(4)), offsetM: Number(offsetM.toFixed(1)), stakeNo: st }
+}
+
+/** 施工端提交移交：扫码绑定二维码 + 位置初采 + 设备挂接 + 自检 → 生成杆位档案（归属道路由现场上报确定） */
+export function submitPolePosition({ woId, plateNo, workerId, roadId, stakeNo, roadSide, desc, lng, lat, accuracy, mapAux, photo, devices }) {
+  const wo = getWorkOrder(woId)
+  if (!wo) return { ok: false, msg: '工单不存在' }
   const worker = getWorker(workerId)
   if (!isWorkerActive(worker)) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
-  const dev = pointToPolylineM(lng, lat, sec.baseline)
-  if (dev > state().config.corridorBuffer) return { ok: false, msg: `定位点偏离规划道路 ${dev.toFixed(0)}m，超出允许范围（${state().config.corridorBuffer}m）` }
-  // 同点防重：3m 内已有灯杆
-  const dup = plateState.poles.find((p) => p.sectionId === sec.id && haversineM(p.lng, p.lat, lng, lat) < state().config.samePointMin)
-  if (dup) return { ok: false, msg: `3 米内已存在灯杆档案 ${dup.poleNo}，请确认位置` }
-  const poleNo = nextPoleNo(sec)
+  if (worker.teamId !== wo.teamId) return { ok: false, msg: '该工单不属于你所在的施工队' }
+  if (wo.doneQty >= wo.planQty) return { ok: false, msg: '该工单计划数量已全部完成' }
+  const plate = getPlate(plateNo)
+  if (!plate) return { ok: false, msg: '请先扫码识别二维板二维码' }
+  if (plate.status !== '已发放') return { ok: false, msg: `二维码 ${plate.plateNo} 当前状态为「${plate.status}」，不能重复绑定` }
+  if (plate.issuedTo !== wo.teamId || (plate.issuedWo && plate.issuedWo !== wo.id)) return { ok: false, msg: `二维码 ${plate.plateNo} 未发放给本工单，请核对` }
+  const chk = checkPositionInput({ lng, lat, accuracy, roadId, stakeNo, roadSide, photo })
+  if (!chk.ok) return chk
+  const devRes = validateDevices(wo, devices, '')
+  if (!devRes.ok) return devRes
+
+  const now = nowStr()
+  const poleId = 'PO-' + plate.plateNo
   const pole = {
-    id: 'PO-' + poleNo,
-    poleNo,
-    sectionId: sec.id,
-    plateId: '',
-    plateNo: '',
+    id: poleId,
+    code: plate.plateNo,
+    plateNo: plate.plateNo,
+    woId: wo.id,
+    teamId: wo.teamId,
+    workerId,
+    workerName: worker.name,
+    roadId: chk.road.id,
+    roadName: chk.road.name,
+    stakeNo: chk.stakeNo,
+    roadSide,
+    desc: String(desc || '').trim(),
     lng,
     lat,
     accuracy: accuracy ?? 10,
-    status: '待装板',
-    source: '立杆',
-    installVerify: '待验收',
-    photos: photo ? [photo] : [],
-    createdBy: worker ? worker.name : '',
-    createdAt: nowStr(),
-    taskId: task.id
+    grade: chk.grade,
+    mapAux: mapAux || '',
+    photos: [{ kind: 'panorama', name: photo.name, exif: photo.exif || null }],
+    devices: devRes.devices,
+    selfCheck: buildSelfCheck({ plate, road: chk.road, roadSide, grade: chk.grade, photo, devices: devRes.devices, wo }),
+    positionStatus: chk.grade === 'C' ? '待复测' : '待验收',
+    verify: '待验收',
+    verifyRemark: '',
+    offsetM: chk.offsetM,
+    posT: chk.posT,
+    submittedAt: now,
+    createdAt: now,
+    rectifyCount: 0
   }
   plateState.poles.push(pole)
-  task.doneQty += 1
-  task.status = task.doneQty >= task.planQty ? '待验收' : '进行中'
+  plate.status = chk.grade === 'C' ? '待复测' : '初采待确认'
+  plate.poleId = pole.id
+  plate.history.push({ at: now, action: '扫码绑定并上报', note: `${worker.name} 上报：${chk.road.name} ${roadSide}${chk.stakeNo ? ' ' + chk.stakeNo : ''}` })
+  Object.values(devRes.devices).forEach((code) => {
+    const d = plateState.devicePool.find((x) => x.code === code)
+    if (d) d.boundPoleId = pole.id
+  })
+  refreshWoStatus(wo)
+  return { ok: true, pole, plate }
+}
+
+/** 施工端整改重报：重新位置初采（定位/道路/桩号/道路侧/照片）→ 待复验 */
+export function submitPoleRectify({ poleId, workerId, lng, lat, accuracy, roadId, stakeNo, roadSide, desc, photo }) {
+  const pole = getPole(poleId)
+  if (!pole) return { ok: false, msg: '杆位不存在' }
+  const rect = plateState.rectifications.find((r) => r.poleId === pole.id && ['待整改', '待复验'].includes(r.status))
+  if (!rect) return { ok: false, msg: '未找到待处理的整改单' }
+  if (rect.status !== '待整改') return { ok: false, msg: '该整改单已提交，等待复验' }
+  const worker = getWorker(workerId)
+  if (!isWorkerActive(worker)) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
+  if (worker.teamId !== pole.teamId) return { ok: false, msg: '该整改单不属于你所在的施工队' }
+  const chk = checkPositionInput({ lng, lat, accuracy, roadId, stakeNo, roadSide, photo })
+  if (!chk.ok) return chk
+  const now = nowStr()
+  Object.assign(pole, {
+    roadId: chk.road.id,
+    roadName: chk.road.name,
+    stakeNo: chk.stakeNo,
+    roadSide,
+    desc: String(desc || '').trim(),
+    lng,
+    lat,
+    accuracy: accuracy ?? 10,
+    grade: chk.grade,
+    offsetM: chk.offsetM,
+    posT: chk.posT,
+    submittedAt: now,
+    positionStatus: chk.grade === 'C' ? '待复测' : '待验收',
+    verify: '待验收',
+    verifyRemark: ''
+  })
+  pole.photos = [{ kind: 'panorama', name: photo.name, exif: photo.exif || null }]
+  pole.rectifyCount = (pole.rectifyCount || 0) + 1
+  pole.selfCheck = buildSelfCheck({ plate: getPlate(pole.plateNo), road: chk.road, roadSide, grade: chk.grade, photo, devices: pole.devices || {}, wo: getWorkOrder(pole.woId) || { bom: {} } })
+  const plate = getPlate(pole.plateNo)
+  if (plate) {
+    plate.status = chk.grade === 'C' ? '待复测' : '初采待确认'
+    plate.history.push({ at: now, action: '整改重报', note: `${worker.name} 重新采集位置（${chk.road.name} ${roadSide}）` })
+  }
+  rect.status = '待复验'
+  rect.reworkCount = (rect.reworkCount || 0) + 1
+  refreshWoStatus(getWorkOrder(pole.woId))
   return { ok: true, pole }
 }
 
-/** 装板任务上报：绑定二维板与灯杆（已有灯杆：建档；新规划路：匹配已立杆待装板灯杆） */
-export function submitPlateWeld({ taskId, plateNo, workerId, lng, lat, accuracy, photo }) {
-  const task = getTask(taskId)
-  if (!task || task.type !== '装板') return { ok: false, msg: '装板任务不存在' }
-  const plate = getPlate(plateNo)
-  if (!plate) return { ok: false, msg: '二维码不存在，请扫描有效的二维板' }
-  if (plate.sectionId !== task.sectionId) return { ok: false, msg: '该二维板不属于本任务路段' }
-  if (plate.seq < task.fromSeq || plate.seq > task.toSeq) return { ok: false, msg: `该二维板（${pad(plate.seq)}）不在你的任务号段 ${pad(task.fromSeq)}~${pad(task.toSeq)} 内` }
-  if (plate.status !== '已发放') return { ok: false, msg: `该二维板当前状态为「${plate.status}」，不能重复装板` }
-  if (task.doneQty >= task.planQty) return { ok: false, msg: '该装板任务计划数量已全部完成' }
-  const sec = getSection(task.sectionId)
-  const worker = getWorker(workerId)
-  if (!isWorkerActive(worker)) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
-  const cfg = state().config
-  const dev = pointToPolylineM(lng, lat, sec.baseline)
-  if (dev > cfg.corridorBuffer) return { ok: false, msg: `定位点偏离路段 ${dev.toFixed(0)}m，超出允许范围（${cfg.corridorBuffer}m）` }
-  if ((accuracy ?? 0) > cfg.accuracyLimit) return { ok: false, msg: `定位精度 ${accuracy}m 超过允许值 ${cfg.accuracyLimit}m，请重新定位` }
-
-  let pole = null
-  if (sec.scene === '新规划路') {
-    // 匹配最近的「已立杆、待装板」灯杆
-    const candidates = plateState.poles.filter((p) => p.sectionId === sec.id && p.status === '待装板' && !p.plateId)
-    if (!candidates.length) return { ok: false, msg: '本路段没有「已立杆待装板」的灯杆，请先完成灯杆安装任务' }
-    let nearest = null
-    let minD = Infinity
-    candidates.forEach((c) => {
-      const d = haversineM(c.lng, c.lat, lng, lat)
-      if (d < minD) {
-        minD = d
-        nearest = c
-      }
-    })
-    if (minD > cfg.matchRadius) return { ok: false, msg: `附近 ${cfg.matchRadius}m 内没有已立杆待装板灯杆（最近 ${nearest.poleNo} 距离 ${minD.toFixed(1)}m），请核对位置` }
-    pole = nearest
-    pole.plateId = plate.id
-    pole.plateNo = plate.plateNo
-    pole.status = '已装板'
-    pole.photos = photo ? [photo] : pole.photos
-    plate.lng = pole.lng
-    plate.lat = pole.lat
-    plate.accuracy = pole.accuracy
-  } else {
-    // 已有灯杆：装板时首次建档（灯杆无编号也没关系，系统自动生成系统杆号）
-    const dup = plateState.poles.find((p) => p.sectionId === sec.id && haversineM(p.lng, p.lat, lng, lat) < cfg.samePointMin)
-    if (dup) return { ok: false, msg: `该位置已有灯杆档案 ${dup.poleNo}（已装板），请核对是否重复上报` }
-    const poleNo = nextPoleNo(sec)
-    pole = {
-      id: 'PO-' + poleNo,
-      poleNo,
-      sectionId: sec.id,
-      plateId: plate.id,
-      plateNo: plate.plateNo,
-      lng,
-      lat,
-      accuracy: accuracy ?? 10,
-      status: '已装板',
-      source: '已有灯杆',
-      installVerify: '不适用',
-      photos: photo ? [photo] : [],
-      createdBy: worker ? worker.name : '',
-      createdAt: nowStr(),
-      taskId: task.id
-    }
-    plateState.poles.push(pole)
-    plate.lng = lng
-    plate.lat = lat
-    plate.accuracy = accuracy ?? 10
-  }
-  plate.status = '已装板'
-  plate.weldVerify = '待验收'
-  plate.poleId = pole.id
-  plate.poleNo = pole.poleNo
-  plate.installedBy = worker ? worker.name : ''
-  plate.installedAt = nowStr()
-  plate.photos = photo ? [photo] : plate.photos || []
-  plate.issuedTo = task.teamId
-  plate.history.push({ at: nowStr(), action: '装板绑定', note: `工人 ${worker ? worker.name : '-'} 绑定灯杆 ${pole.poleNo}` })
-  task.doneQty += 1
-  task.status = task.doneQty >= task.planQty ? '待验收' : '进行中'
-  return { ok: true, plate, pole }
-}
-
-/** 坐标采集任务上报：采集灯杆经纬度，计算与线下实际线路基准的偏差 */
-export function submitCoordCollect({ taskId, plateNo, workerId, lng, lat, accuracy, photo }) {
-  const task = getTask(taskId)
-  if (!task || task.type !== '坐标采集') return { ok: false, msg: '坐标采集任务不存在' }
-  const plate = getPlate(plateNo)
-  if (!plate) return { ok: false, msg: '二维码不存在' }
-  if (plate.sectionId !== task.sectionId) return { ok: false, msg: '该二维板不属于本任务路段' }
-  if (plate.seq < task.fromSeq || plate.seq > task.toSeq) return { ok: false, msg: `该二维板（${pad(plate.seq)}）不在你的任务号段 ${pad(task.fromSeq)}~${pad(task.toSeq)} 内` }
-  if (!plate.poleId) return { ok: false, msg: '该二维板尚未装板，请先完成装板任务' }
-  if (!['已装板', '待整改'].includes(plate.status)) return { ok: false, msg: `该二维板当前状态为「${plate.status}」，不能采集坐标` }
-  const cfg = state().config
-  if ((accuracy ?? 0) > cfg.accuracyLimit) return { ok: false, msg: `定位精度 ${accuracy}m 超过允许值 ${cfg.accuracyLimit}m，请重新定位` }
-  const sec = getSection(task.sectionId)
-  const worker = getWorker(workerId)
-  if (!isWorkerActive(worker)) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
-  const pole = getPole(plate.poleId)
-  const deviation = pointToPolylineM(lng, lat, sec.baseline)
-  const qualified = deviation <= cfg.maxDeviation
-  // 同点防重：同路段其它已采集点位 3m 内不允许重复
-  const dup = plateState.coordRecords.find((r) => r.sectionId === sec.id && r.plateNo !== plate.plateNo && haversineM(r.lng, r.lat, lng, lat) < cfg.samePointMin)
-  if (dup) return { ok: false, msg: `该位置已有采集记录（${dup.plateNo}），请勿重复采集` }
-  // 覆盖旧记录（重采）
-  plateState.coordRecords = plateState.coordRecords.filter((r) => r.plateNo !== plate.plateNo)
-  const rec = {
-    id: `CR-${plate.plateNo}-${Date.now()}`,
-    plateNo: plate.plateNo,
-    poleId: plate.poleId,
-    poleNo: plate.poleNo,
-    sectionId: sec.id,
-    taskId: task.id,
-    lng,
-    lat,
-    accuracy: accuracy ?? 10,
-    deviation: Number(deviation.toFixed(1)),
-    qualified,
-    workerId,
-    workerName: worker ? worker.name : '',
-    teamId: task.teamId,
-    photos: photo ? [photo] : [],
-    submittedAt: nowStr(),
-    status: '待验收'
-  }
-  plateState.coordRecords.push(rec)
-  plate.status = '已采集'
-  plate.lng = lng
-  plate.lat = lat
-  plate.accuracy = accuracy ?? 10
-  plate.history.push({ at: nowStr(), action: '坐标采集', note: `偏差 ${rec.deviation}m（${qualified ? '合格' : '超差'}）` })
-  if (pole) {
-    pole.lng = lng
-    pole.lat = lat
-    pole.accuracy = accuracy ?? 10
-    pole.status = '已采集'
-  }
-  // doneQty 以「该任务号段内已采集板数」为准
-  task.doneQty = plateState.coordRecords.filter((r) => r.taskId === task.id).length
-  if (task.doneQty >= task.planQty) task.status = '待验收'
-  else if (task.status === '待开始') task.status = '进行中'
-  return { ok: true, record: rec, qualified }
-}
-
 // ───────────────────────── 验收 / 驳回 / 整改 ─────────────────────────
-function addRectification({ type, targetNo, sectionId, taskId, reason }) {
-  const id = 'RC' + plateState.seq.rect++
-  const rect = { id, type, targetNo, sectionId, taskId, reason: reason || '验收不通过', status: '待整改', createdAt: nowStr(), resolvedAt: '', reworkCount: 0 }
-  plateState.rectifications.unshift(rect)
-  return rect
-}
-
-function closeRectifyIfAny(type, targetNo) {
-  const rect = plateState.rectifications.find((r) => r.type === type && r.targetNo === targetNo && ['待整改', '待复验'].includes(r.status))
-  if (rect) {
-    rect.status = '已通过'
-    rect.resolvedAt = nowStr()
-  }
-}
-
-/** 立杆验收（按灯杆） */
-export function verifyInstall(poleNos, pass, reason) {
+/** 杆位验收：通过 → 位置已确认；驳回 → 生成整改单 → 施工端整改重报 → 待复验 */
+export function verifyPoles(poleIds, pass, remark) {
   let n = 0
-  poleNos.forEach((no) => {
-    const pole = plateState.poles.find((p) => p.poleNo === no)
-    if (!pole || pole.installVerify === '不适用') return
+  const now = nowStr()
+  poleIds.forEach((key) => {
+    const pole = getPole(key)
+    if (!pole) return
+    if (pass && pole.positionStatus === '验收通过') return
+    const plate = getPlate(pole.plateNo)
+    const rect = plateState.rectifications.find((r) => r.poleId === pole.id && ['待整改', '待复验'].includes(r.status))
     if (pass) {
-      pole.installVerify = '通过'
-      closeRectifyIfAny('立杆', no)
+      pole.positionStatus = '验收通过'
+      pole.verify = '通过'
+      pole.verifyRemark = remark || ''
+      if (plate) {
+        plate.status = '验收通过'
+        plate.history.push({ at: now, action: '验收通过', note: remark || '验收通过' })
+      }
+      if (rect) {
+        rect.status = '已通过'
+        rect.resolvedAt = now
+      }
     } else {
-      pole.installVerify = '驳回'
-      addRectification({ type: '立杆', targetNo: no, sectionId: pole.sectionId, taskId: pole.taskId, reason })
+      pole.positionStatus = '驳回待整改'
+      pole.verify = '驳回'
+      pole.verifyRemark = remark || '验收不通过'
+      if (plate) {
+        plate.status = '待整改'
+        plate.history.push({ at: now, action: '验收驳回', note: remark || '验收不通过' })
+      }
+      if (rect) {
+        rect.status = '待整改'
+        rect.reason = remark || rect.reason
+      } else {
+        const no = plateState.seq.rect++
+        plateState.rectifications.unshift({
+          id: 'RC' + no,
+          type: '杆位',
+          targetNo: pole.code,
+          poleId: pole.id,
+          woId: pole.woId,
+          roadId: pole.roadId,
+          roadName: pole.roadName,
+          reason: remark || '验收不通过',
+          status: '待整改',
+          createdAt: now,
+          resolvedAt: '',
+          reworkCount: 0
+        })
+      }
     }
+    plateState.verifyRecords.push({ id: 'VR' + plateState.seq.verify++, at: now, targetNo: pole.code, pass: !!pass, remark: remark || '', roadName: pole.roadName })
     n += 1
+    refreshWoStatus(getWorkOrder(pole.woId))
   })
-  refreshTaskStatusBySection()
   return { ok: true, count: n }
 }
 
-/** 装板验收（按二维板） */
-export function verifyWeld(plateNos, pass, reason) {
-  let n = 0
-  plateNos.forEach((no) => {
-    const plate = getPlate(no)
-    if (!plate || plate.status === '已作废' || !plate.weldVerify || plate.weldVerify === '通过') return
-    if (pass) {
-      plate.weldVerify = '通过'
-      closeRectifyIfAny('装板', no)
-    } else {
-      plate.weldVerify = '驳回'
-      addRectification({ type: '装板', targetNo: no, sectionId: plate.sectionId, taskId: '', reason })
-    }
-    n += 1
-  })
-  refreshTaskStatusBySection()
-  return { ok: true, count: n }
-}
-
-/** 坐标采集验收（按采集记录 id） */
-export function verifyCollect(recordIds, pass, reason) {
-  let n = 0
-  recordIds.forEach((id) => {
-    const rec = plateState.coordRecords.find((r) => r.id === id)
-    if (!rec) return
-    const plate = getPlate(rec.plateNo)
-    const pole = getPole(rec.poleId)
-    if (pass) {
-      rec.status = '通过'
-      if (plate) plate.status = '验收通过'
-      if (pole) pole.status = '验收通过'
-      closeRectifyIfAny('坐标采集', rec.plateNo)
-    } else {
-      rec.status = '驳回'
-      if (plate) plate.status = '待整改'
-      if (pole) pole.status = '待整改'
-      addRectification({ type: '坐标采集', targetNo: rec.plateNo, sectionId: rec.sectionId, taskId: rec.taskId, reason })
-    }
-    n += 1
-  })
-  refreshTaskStatusBySection()
-  return { ok: true, count: n }
-}
-
-/** 根据验收结果刷新任务状态（所有项均通过 → 已通过） */
-function refreshTaskStatusBySection() {
-  plateState.tasks.forEach((task) => {
-    const sec = getSection(task.sectionId)
-    if (!sec) return
-    if (task.type === '立杆') {
-      const poles = plateState.poles.filter((p) => p.taskId === task.id)
-      if (poles.length && poles.every((p) => p.installVerify === '通过')) task.status = '已通过'
-      else if (poles.some((p) => p.installVerify === '驳回')) task.status = '整改中'
-      else if (poles.length && poles.every((p) => ['通过', '待验收'].includes(p.installVerify))) task.status = task.doneQty >= task.planQty ? '待验收' : '进行中'
-    } else if (task.type === '装板') {
-      const plates = plateState.plates.filter((p) => p.sectionId === task.sectionId && p.seq >= task.fromSeq && p.seq <= task.toSeq && p.status !== '已作废')
-      if (plates.length && plates.every((p) => p.weldVerify === '通过')) task.status = '已通过'
-      else if (plates.some((p) => p.weldVerify === '驳回')) task.status = '整改中'
-    } else if (task.type === '坐标采集') {
-      const recs = plateState.coordRecords.filter((r) => r.taskId === task.id)
-      if (recs.length && recs.every((r) => r.status === '通过')) task.status = '已通过'
-      else if (recs.some((r) => r.status === '驳回')) task.status = '整改中'
-    }
-  })
-}
-
-/** 整改重报：工人重新定位/拍照上报（按整改单） */
-export function submitRectify({ rectificationId, workerId, lng, lat, accuracy, photo }) {
-  if (!isWorkerActive(getWorker(workerId))) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
-  const rect = plateState.rectifications.find((r) => r.id === rectificationId)
-  if (!rect) return { ok: false, msg: '整改单不存在' }
-  if (rect.status !== '待整改') return { ok: false, msg: '该整改单已处理' }
-  const cfg = state().config
-  if (rect.type === '坐标采集') {
-    const plate = getPlate(rect.targetNo)
-    if (!plate) return { ok: false, msg: '二维板不存在' }
-    if ((accuracy ?? 0) > cfg.accuracyLimit) return { ok: false, msg: `定位精度 ${accuracy}m 超过允许值 ${cfg.accuracyLimit}m，请重新定位` }
-    const sec = getSection(plate.sectionId)
-    const worker = getWorker(workerId)
-    const deviation = pointToPolylineM(lng, lat, sec.baseline)
-    const qualified = deviation <= cfg.maxDeviation
-    if (!qualified) return { ok: false, msg: `新定位点仍偏离线路 ${deviation.toFixed(0)}m（允许 ≤${cfg.maxDeviation}m），请走到灯杆下重新定位` }
-    // 用新采集覆盖旧记录
-    const old = plateState.coordRecords.find((r) => r.plateNo === plate.plateNo)
-    if (old) {
-      old.lng = lng
-      old.lat = lat
-      old.accuracy = accuracy ?? 10
-      old.deviation = Number(deviation.toFixed(1))
-      old.qualified = true
-      old.status = '待验收'
-      old.submittedAt = nowStr()
-      old.workerId = workerId
-      old.workerName = worker ? worker.name : ''
-      old.photos = photo ? [photo] : old.photos
-    } else {
-      plateState.coordRecords.push({ id: `CR-${plate.plateNo}-${Date.now()}`, plateNo: plate.plateNo, poleId: plate.poleId, poleNo: plate.poleNo, sectionId: plate.sectionId, taskId: rect.taskId, lng, lat, accuracy: accuracy ?? 10, deviation: Number(deviation.toFixed(1)), qualified: true, workerId, workerName: worker ? worker.name : '', teamId: worker ? worker.teamId : '', photos: photo ? [photo] : [], submittedAt: nowStr(), status: '待验收' })
-    }
-    plate.status = '已采集'
-    plate.lng = lng
-    plate.lat = lat
-    plate.history.push({ at: nowStr(), action: '整改重报', note: `新偏差 ${deviation.toFixed(1)}m` })
-    const pole = getPole(plate.poleId)
-    if (pole) {
-      pole.lng = lng
-      pole.lat = lat
-      pole.status = '已采集'
-    }
-    rect.status = '待复验'
-    rect.reworkCount = (rect.reworkCount || 0) + 1
-    return { ok: true }
-  }
-  if (rect.type === '装板') {
-    const plate = getPlate(rect.targetNo)
-    if (!plate) return { ok: false, msg: '二维板不存在' }
-    plate.weldVerify = '待验收'
-    plate.history.push({ at: nowStr(), action: '整改重报', note: '重新提交装板验收' })
-    rect.status = '待复验'
-    rect.reworkCount = (rect.reworkCount || 0) + 1
-    return { ok: true }
-  }
-  if (rect.type === '立杆') {
-    const pole = plateState.poles.find((p) => p.poleNo === rect.targetNo)
-    if (!pole) return { ok: false, msg: '灯杆不存在' }
-    if (lng && lat) {
-      pole.lng = lng
-      pole.lat = lat
-    }
-    pole.installVerify = '待验收'
-    rect.status = '待复验'
-    rect.reworkCount = (rect.reworkCount || 0) + 1
-    return { ok: true }
-  }
-  return { ok: false, msg: '未知整改类型' }
-}
-
-// ───────────────────────── 线路对比报告（坐标采集验收核心） ─────────────────────────
-/**
- * 生成某路段（可按任务过滤）的「二维板线路 vs 线下实际线路」对比报告
- */
-export function buildRouteCompare(sectionId, taskId) {
-  const sec = getSection(sectionId)
-  if (!sec) return null
-  const cfg = state().config
-  const recs = plateState.coordRecords
-    .filter((r) => r.sectionId === sectionId && (!taskId || r.taskId === taskId))
-    .sort((a, b) => plateSeq(a.plateNo) - plateSeq(b.plateNo))
-  const points = recs.map((r) => ({
-    ...r,
-    seq: plateSeq(r.plateNo),
-    deviation: Number(pointToPolylineM(r.lng, r.lat, sec.baseline).toFixed(1)),
-    over: pointToPolylineM(r.lng, r.lat, sec.baseline) > cfg.maxDeviation
-  }))
-  const deviations = points.map((p) => p.deviation)
+// ───────────────────────── 按道路的「二维板线路 vs 线下实际线路」对比报告 ─────────────────────────
+export function buildRoadCompare(roadId) {
+  const road = getRoad(roadId)
+  if (!road) return null
+  const cfg = plateState.config
+  const pts = plateState.poles
+    .filter((p) => p.roadId === roadId)
+    .map((p) => {
+      const { t, dist } = projectOnPolyline(p.lng, p.lat, road.points)
+      return { ...p, posT: t, deviation: Number(dist.toFixed(1)), over: dist > cfg.maxDeviation }
+    })
+    .sort((a, b) => a.posT - b.posT)
+  const deviations = pts.map((p) => p.deviation)
   const avg = deviations.length ? Number((deviations.reduce((a, b) => a + b, 0) / deviations.length).toFixed(1)) : 0
   const max = deviations.length ? Math.max(...deviations) : 0
-  const overPoints = points.filter((p) => p.over)
-  // 相邻间距
+  const overPoints = pts.filter((p) => p.over)
   const spacingIssues = []
-  const spacings = []
-  for (let i = 1; i < points.length; i++) {
-    const d = Number(haversineM(points[i - 1].lng, points[i - 1].lat, points[i].lng, points[i].lat).toFixed(1))
-    spacings.push(d)
-    if (d < cfg.minSpacing || d > cfg.maxSpacing) {
-      spacingIssues.push({ from: points[i - 1].plateNo, to: points[i].plateNo, spacing: d })
-    }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]
+    const b = pts[i + 1]
+    const d = Number(haversineM(a.lng, a.lat, b.lng, b.lat).toFixed(1))
+    if (d < cfg.minSpacing) spacingIssues.push({ from: a.code, to: b.code, spacing: d, hint: `间距 ${d}m 小于 ${cfg.minSpacing}m` })
+    else if (d > cfg.maxSpacing) spacingIssues.push({ from: a.code, to: b.code, spacing: d, hint: `间距 ${d}m 大于 ${cfg.maxSpacing}m` })
   }
-  const task = taskId ? getTask(taskId) : null
-  const plan = task ? task.planQty : points.length
-  const coverage = { done: points.length, plan, rate: plan ? Math.round((points.length / plan) * 100) : 100 }
-  const pass = points.length > 0 && overPoints.length === 0 && spacingIssues.length === 0 && points.length >= plan
-  return { section: sec, points, avg, max, overPoints, spacingIssues, spacings, coverage, pass, config: cfg }
-}
-
-function state() {
-  return plateState
-}
-
-/** 取某施工队的任务列表（含工人视角过滤） */
-export function teamTasks(teamId) {
-  return plateState.tasks.filter((t) => t.teamId === teamId)
+  const pass = pts.length > 0 && overPoints.length === 0 && spacingIssues.length === 0
+  return { road, points: pts, avg, max, overPoints, spacingIssues, pass, config: cfg }
 }
