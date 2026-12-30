@@ -7,7 +7,7 @@
 import { reactive, watch } from 'vue'
 
 export const PLATE_STORAGE_KEY = 'zg_plate_store_v1'
-export const STORE_VERSION = 8
+export const STORE_VERSION = 9
 
 /** 可配置校验阈值 */
 export const DEFAULT_CONFIG = {
@@ -226,6 +226,7 @@ export const ROAD_PRESETS = [
     id: 'R9',
     name: '芙蓉路高架',
     kind: 'viaduct',
+    overRoadId: 'R2', // 正下方地面道路（芙蓉路）：施工端定位后同时推送「桥上 / 桥下」由施工人员选择
     points: [[112.9861, 28.19], [112.9865, 28.1855], [112.9863, 28.181], [112.9867, 28.1762], [112.9866, 28.1728], [112.9869, 28.168]],
     landmarks: [{ name: '五一大道口（高架起点）', t: 0 }, { name: '侯家塘', t: 0.62 }, { name: '南二环', t: 1 }]
   }
@@ -281,7 +282,7 @@ function buildSeed() {
   const projects = [
     { id: 'P1', code: 'ZG-2026-01', name: '2026 长沙市功能照明提升工程（一期）', owner: '长沙城发照明有限公司', contractor: '中照建设集团', startDate: '2026-11-01', endDate: '2027-03-31', status: '进行中' }
   ]
-  const roads = ROAD_PRESETS.map((r) => ({ id: r.id, name: r.name, kind: r.kind, points: r.points, landmarks: r.landmarks, createdAt: '2026-11-01' }))
+  const roads = ROAD_PRESETS.map((r) => ({ id: r.id, name: r.name, kind: r.kind, overRoadId: r.overRoadId || '', points: r.points, landmarks: r.landmarks, createdAt: '2026-11-01' }))
   const teams = [
     { id: 'TM1', name: '湘江电力施工队', leader: '张强', phone: '13800001001', credit: 96, qualification: '电力设施承装（修、试）五级', status: '启用', joinedAt: '2026-11-01' },
     { id: 'TM2', name: '麓山照明施工队', leader: '李伟', phone: '13800001002', credit: 92, qualification: '城市及道路照明工程专业承包三级', status: '启用', joinedAt: '2026-11-01' },
