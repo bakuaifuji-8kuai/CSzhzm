@@ -304,13 +304,23 @@
 
                   <div class="zg-ez-card">
                     <div class="zg-ez-sec">第 3 步：选所在道路 <em>必选</em></div>
-                    <div v-if="cNearRoad && cNearRoad.id !== cFlow.roadId" class="zg-ez-suggest">
-                      <span>定位附近道路：<b>{{ cNearRoad.name }}</b></span>
-                      <button class="zg-ez-btn zg-ez-btn--mini" @click="cUseNearRoad">采用</button>
+                    <div v-if="cNearSuggest.length" class="zg-ez-suggest">
+                      <div v-for="r in cNearSuggest" :key="r.id" class="zg-ez-suggest__row">
+                        <span>定位附近：<b>{{ r.name }}</b><em v-if="r.kind === 'viaduct'" class="zg-ez-kind">高架</em></span>
+                        <button class="zg-ez-btn zg-ez-btn--mini" @click="cPickRoad(r.id)">采用</button>
+                      </div>
                     </div>
-                    <div class="zg-ez-grid">
-                      <button v-for="r in plateState.roads" :key="r.id" class="zg-ez-opt" :class="{ 'is-on': cFlow.roadId === r.id }" @click="cPickRoad(r.id)">{{ r.name }}</button>
-                    </div>
+                    <template v-for="g in cRoadGroups" :key="g.key">
+                      <div class="zg-ez-roadgrp">
+                        <span class="zg-ez-roadgrp__t">{{ g.label }}</span>
+                        <em>{{ g.hint }}</em>
+                      </div>
+                      <div class="zg-ez-grid">
+                        <button v-for="r in g.roads" :key="r.id" class="zg-ez-opt" :class="{ 'is-on': cFlow.roadId === r.id }" @click="cPickRoad(r.id)">
+                          {{ r.name }}<em v-if="r.kind === 'viaduct'" class="zg-ez-kind">高架</em>
+                        </button>
+                      </div>
+                    </template>
                     <div v-if="cRoadMismatch" class="zg-ez-err">定位与所选道路不一致（离{{ cRoadName }} {{ cRoadDist }} 米），请核对道路或重新定位</div>
                   </div>
 
@@ -379,7 +389,7 @@
                   <div class="zg-ez-card">
                     <div class="zg-ez-sec">杆位信息</div>
                     <div class="zg-ez-kv"><span>杆位编号</span><b>{{ cFlow.plateNo || '—' }}</b></div>
-                    <div class="zg-ez-kv"><span>所在道路</span><b>{{ cRoadName || '—' }} {{ cFlow.roadSide }}</b></div>
+                    <div class="zg-ez-kv"><span>所在道路</span><b>{{ cRoadName || '—' }}<em v-if="cRoad?.kind === 'viaduct'" class="zg-ez-kind">高架</em> {{ cFlow.roadSide }}</b></div>
                     <div class="zg-ez-kv"><span>定位</span><b>{{ cFlow.grade || '—' }} 级 · {{ cFlow.accuracy || '—' }} 米</b></div>
                     <div class="zg-ez-kv"><span>桩号</span><b>{{ cFlow.stakeNo || '未填' }}</b></div>
                     <div class="zg-ez-kv"><span>挂接设备</span><b>{{ cDevSummary }}</b></div>
@@ -611,6 +621,7 @@ import {
   haversineM,
   taskDeadlineState,
   ROAD_SIDES,
+  ROAD_KIND_GROUPS,
   SLOT_LABEL
 } from '@/shared/stores/plateStore.js'
 
@@ -737,7 +748,7 @@ const cFlow = reactive({
   open: false, mode: 'new', done: false,
   woId: '', plateNo: '', rectifyId: '', targetNo: '', reason: '',
   roadId: '', roadSide: '', stakeNo: '', desc: '',
-  lng: null, lat: null, accuracy: null, grade: '', nearRoadId: '',
+  lng: null, lat: null, accuracy: null, grade: '',
   photo: null, exifMsg: '', exifBad: false,
   devices: { pole: '', lamp: '', ctrl: '' },
   deviceInfo: { pole: null, lamp: null, ctrl: null },
@@ -762,7 +773,23 @@ const cStepKey = computed(() => cSteps.value[cStep.value]?.key || 'pos')
 // 道路相关
 const cRoad = computed(() => (cFlow.roadId ? getRoad(cFlow.roadId) : null))
 const cRoadName = computed(() => cRoad.value?.name || '')
-const cNearRoad = computed(() => (cFlow.nearRoadId ? getRoad(cFlow.nearRoadId) : null))
+// 选路按层级分组：地面道路 / 高架·桥梁
+const cRoadGroups = computed(() =>
+  ROAD_KIND_GROUPS.map((g) => ({ ...g, roads: plateState.roads.filter((r) => (r.kind || 'ground') === g.key) })).filter((g) => g.roads.length)
+)
+// 附近道路建议：最近一条 + 另一层级最近一条（高架与地面同线时两条都给，避免高架被地面顶替）
+const cNearSuggest = computed(() => {
+  if (cFlow.lng == null) return []
+  const buf = plateState.config.corridorBuffer
+  const list = plateState.roads
+    .map((r) => ({ road: r, dist: pointToPolylineM(cFlow.lng, cFlow.lat, r.points) }))
+    .filter((x) => x.dist <= buf)
+    .sort((a, b) => a.dist - b.dist)
+  if (!list.length) return []
+  const firstKind = list[0].road.kind || 'ground'
+  const other = list.find((x) => (x.road.kind || 'ground') !== firstKind)
+  return (other ? [list[0], other] : [list[0]]).map((x) => x.road).filter((r) => r.id !== cFlow.roadId)
+})
 const cRoadDist = computed(() => {
   if (cFlow.lng == null || !cRoad.value) return 0
   return Math.round(pointToPolylineM(cFlow.lng, cFlow.lat, cRoad.value.points))
@@ -779,7 +806,7 @@ function resetFlow() {
     open: false, mode: 'new', done: false,
     woId: '', plateNo: '', rectifyId: '', targetNo: '', reason: '',
     roadId: '', roadSide: '', stakeNo: '', desc: '',
-    lng: null, lat: null, accuracy: null, grade: '', nearRoadId: '',
+    lng: null, lat: null, accuracy: null, grade: '',
     photo: null, exifMsg: '', exifBad: false,
     devices: { pole: '', lamp: '', ctrl: '' },
     deviceInfo: { pole: null, lamp: null, ctrl: null },
@@ -830,23 +857,10 @@ function cLocate() {
   cFlow.lat = lat
   cFlow.accuracy = accuracy
   cFlow.grade = gradeFor(accuracy)
-  let best = null
-  let bestD = Infinity
-  roads.forEach((rd) => {
-    const d = pointToPolylineM(lng, lat, rd.points)
-    if (d < bestD) {
-      bestD = d
-      best = rd
-    }
-  })
-  cFlow.nearRoadId = best ? best.id : ''
   cExifCheck()
 }
 function cPickRoad(id) {
   cFlow.roadId = id
-}
-function cUseNearRoad() {
-  if (cFlow.nearRoadId) cFlow.roadId = cFlow.nearRoadId
 }
 
 // 拍照留证：真实上传图片并用 exifr 读取 EXIF（拍摄时间 / GPS / 精度 / 设备 / 分辨率）
@@ -1506,10 +1520,22 @@ function go(path) {
   &.is-D { background: #fef2f2; border-color: #fecaca; b { color: #b91c1c; } }
 }
 .zg-ez-suggest {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  display: flex; flex-direction: column; gap: 6px;
   background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 10px; padding: 7px 10px;
   span { font-size: 13.5px; color: #3730a3; } b { font-size: 15px; }
+  &__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 }
+.zg-ez-roadgrp {
+  display: flex; align-items: baseline; gap: 6px; margin: 12px 0 6px;
+  &__t { font-size: 14px; font-weight: 800; color: #334155; }
+  em { font-style: normal; font-size: 12px; color: #94a3b8; }
+}
+.zg-ez-kind {
+  display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 5px; font-style: normal;
+  font-size: 11px; font-weight: 800; vertical-align: 1px;
+  background: #fef3c7; color: #b45309; border: 1px solid #fde68a;
+}
+.zg-ez-opt.is-on .zg-ez-kind { background: rgba(255, 255, 255, 0.22); color: #fff; border-color: rgba(255, 255, 255, 0.45); }
 .zg-ez-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; &--3 { grid-template-columns: 1fr 1fr 1fr; } }
 .zg-ez-opt {
   min-height: 46px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; color: #1e293b;

@@ -318,6 +318,7 @@ import {
   plateState,
   getTeam,
   getRoad,
+  roadKindLabel,
   buildRoadCompare,
   verifyPoles,
   haversineM
@@ -468,6 +469,7 @@ function openEvidence(row) {
     { label: '杆位业务编号', value: row.code },
     { label: '关联工单', value: row.woId || '-' },
     { label: '归属道路', value: `${row.roadName}（现场上报确定）` },
+    { label: '安装层级', value: roadKindLabel(row.roadKind || getRoad(row.roadId)?.kind), tone: (row.roadKind || getRoad(row.roadId)?.kind) === 'viaduct' ? 'warn' : '' },
     { label: '位置属性', value: `${row.stakeNo || '无桩号'} · ${row.roadSide}${row.desc ? ' · ' + row.desc : ''}` },
     { label: '施工队', value: getTeam(row.teamId)?.name || '-' },
     { label: '上报人 / 时间', value: `${row.workerName || '-'} · ${row.submittedAt || '-'}` },

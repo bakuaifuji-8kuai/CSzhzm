@@ -7,7 +7,7 @@
 import { reactive, watch } from 'vue'
 
 export const PLATE_STORAGE_KEY = 'zg_plate_store_v1'
-export const STORE_VERSION = 7
+export const STORE_VERSION = 8
 
 /** 可配置校验阈值 */
 export const DEFAULT_CONFIG = {
@@ -22,6 +22,14 @@ export const DEFAULT_CONFIG = {
 
 export const TASK_TYPES = ['立杆', '装板', '信息采集']
 export const ROAD_SIDES = ['东侧', '南侧', '西侧', '北侧', '中央分隔带']
+// 道路层级：地面道路 / 高架·桥梁（施工端选路按层级分组，高架与地面同线时两条都提示）
+export const ROAD_KIND_GROUPS = [
+  { key: 'ground', label: '地面道路', hint: '普通市政道路' },
+  { key: 'viaduct', label: '高架 · 桥梁', hint: '高架桥 / 跨江大桥' }
+]
+export function roadKindLabel(kind) {
+  return kind === 'viaduct' ? '高架 · 桥梁' : '地面道路'
+}
 export const SLOT_LABEL = { pole: '物理杆体', lamp: '灯具', ctrl: '单灯控制器' }
 export const SLOT_KEYS = ['pole', 'lamp', 'ctrl']
 
@@ -161,44 +169,65 @@ export const ROAD_PRESETS = [
   {
     id: 'R1',
     name: '五一大道',
+    kind: 'ground',
     points: [[112.9588, 28.1948], [112.963, 28.1952], [112.9672, 28.1958], [112.9715, 28.196], [112.976, 28.1955], [112.9805, 28.1962], [112.9852, 28.196], [112.99, 28.1953], [112.9948, 28.1948]],
     landmarks: [{ name: '湘江一桥', t: 0 }, { name: '五一广场', t: 0.45 }, { name: '芙蓉路口', t: 0.68 }, { name: '长沙火车站', t: 1 }]
   },
   {
     id: 'R2',
     name: '芙蓉路',
+    kind: 'ground',
     points: [[112.986, 28.19], [112.9864, 28.1855], [112.9862, 28.181], [112.9866, 28.1762], [112.9865, 28.1728], [112.9868, 28.168]],
     landmarks: [{ name: '五一大道口', t: 0 }, { name: '侯家塘', t: 0.62 }, { name: '南二环', t: 1 }]
   },
   {
     id: 'R3',
     name: '湘江中路',
+    kind: 'ground',
     points: [[112.961, 28.201], [112.962, 28.1975], [112.9632, 28.1935], [112.964, 28.189], [112.9646, 28.1845]],
     landmarks: [{ name: '湘雅路口', t: 0 }, { name: '太平街口', t: 0.5 }, { name: '橘子洲大桥', t: 1 }]
   },
   {
     id: 'R4',
     name: '麓山南路',
+    kind: 'ground',
     points: [[112.947, 28.19], [112.9452, 28.1865], [112.9435, 28.183], [112.9418, 28.1795], [112.94, 28.176]],
     landmarks: [{ name: '湖南大学', t: 0 }, { name: '岳麓书院', t: 0.5 }, { name: '中南大学', t: 1 }]
   },
   {
     id: 'R5',
     name: '岳麓大道',
+    kind: 'ground',
     points: [[112.938, 28.201], [112.943, 28.2005], [112.948, 28.2], [112.953, 28.1998], [112.958, 28.1995]],
     landmarks: [{ name: '市政府', t: 0 }, { name: '银盆岭', t: 0.55 }, { name: '湘江一桥', t: 1 }]
   },
   {
     id: 'R6',
     name: '湖滨路',
+    kind: 'ground',
     points: [[112.995, 28.19], [112.997, 28.1895], [112.999, 28.189], [113.001, 28.1885]],
     landmarks: [{ name: '车站路口', t: 0 }, { name: '湖滨公园', t: 0.5 }, { name: '人民路口', t: 1 }]
   },
   {
     id: 'R7',
     name: '湘江大道',
+    kind: 'ground',
     points: [[112.967, 28.2015], [112.9678, 28.198], [112.9686, 28.1946], [112.9694, 28.191], [112.97, 28.1874]],
     landmarks: [{ name: '湘雅路口', t: 0 }, { name: '五一广场北', t: 0.5 }, { name: '橘子洲大桥东', t: 1 }]
+  },
+  {
+    id: 'R8',
+    name: '橘子洲大桥',
+    kind: 'viaduct',
+    points: [[112.9588, 28.1948], [112.9555, 28.1955], [112.9525, 28.1962], [112.9492, 28.197], [112.946, 28.1978]],
+    landmarks: [{ name: '五一广场西（东桥头）', t: 0 }, { name: '橘子洲', t: 0.45 }, { name: '溁湾镇（西桥头）', t: 1 }]
+  },
+  {
+    id: 'R9',
+    name: '芙蓉路高架',
+    kind: 'viaduct',
+    points: [[112.9861, 28.19], [112.9865, 28.1855], [112.9863, 28.181], [112.9867, 28.1762], [112.9866, 28.1728], [112.9869, 28.168]],
+    landmarks: [{ name: '五一大道口（高架起点）', t: 0 }, { name: '侯家塘', t: 0.62 }, { name: '南二环', t: 1 }]
   }
 ]
 
@@ -252,7 +281,7 @@ function buildSeed() {
   const projects = [
     { id: 'P1', code: 'ZG-2026-01', name: '2026 长沙市功能照明提升工程（一期）', owner: '长沙城发照明有限公司', contractor: '中照建设集团', startDate: '2026-11-01', endDate: '2027-03-31', status: '进行中' }
   ]
-  const roads = ROAD_PRESETS.map((r) => ({ id: r.id, name: r.name, points: r.points, landmarks: r.landmarks, createdAt: '2026-11-01' }))
+  const roads = ROAD_PRESETS.map((r) => ({ id: r.id, name: r.name, kind: r.kind, points: r.points, landmarks: r.landmarks, createdAt: '2026-11-01' }))
   const teams = [
     { id: 'TM1', name: '湘江电力施工队', leader: '张强', phone: '13800001001', credit: 96, qualification: '电力设施承装（修、试）五级', status: '启用', joinedAt: '2026-11-01' },
     { id: 'TM2', name: '麓山照明施工队', leader: '李伟', phone: '13800001002', credit: 92, qualification: '城市及道路照明工程专业承包三级', status: '启用', joinedAt: '2026-11-01' },
@@ -437,6 +466,7 @@ function buildSeed() {
       workerName: worker.name,
       roadId: road.id,
       roadName: road.name,
+      roadKind: road.kind || 'ground',
       stakeNo,
       roadSide,
       desc,
@@ -560,7 +590,7 @@ function buildSeed() {
       worker: 9,
       application: 3,
       invite: 3,
-      road: 8,
+      road: 10,
       devicePole: devPoleSeq,
       deviceLamp: devLampSeq,
       deviceCtrl: devCtrlSeq
@@ -1136,6 +1166,7 @@ export function submitPolePosition({ woId, plateNo, workerId, roadId, stakeNo, r
     workerName: worker.name,
     roadId: chk.road.id,
     roadName: chk.road.name,
+    roadKind: chk.road.kind || 'ground',
     stakeNo: chk.stakeNo,
     roadSide,
     desc: String(desc || '').trim(),
@@ -1193,6 +1224,7 @@ export function submitPoleRectify({ poleId, workerId, lng, lat, accuracy, roadId
   Object.assign(pole, {
     roadId: chk.road.id,
     roadName: chk.road.name,
+    roadKind: chk.road.kind || 'ground',
     stakeNo: chk.stakeNo,
     roadSide,
     desc: String(desc || '').trim(),
