@@ -282,7 +282,7 @@
                     </template>
                     <template v-else>
                       <button class="zg-ez-btn zg-ez-btn--primary" @click="cOpenScan">点这里 扫二维码板</button>
-                      <div class="zg-ez-hint">对准二维码板拍照，或点「模拟扫码」</div>
+                      <div class="zg-ez-hint">点下面按钮 拍照识别（演示：模拟拍照，不用选图片）</div>
                     </template>
                   </div>
 
@@ -333,11 +333,10 @@
 
                   <div class="zg-ez-card">
                     <div class="zg-ez-sec">第 5 步：拍全景照片 <em>必拍</em></div>
-                    <label class="zg-ez-btn zg-ez-btn--photo" :class="{ 'is-ok': !!cFlow.photo }">
-                      <input type="file" accept="image/*" capture="environment" class="zg-ez-file" @change="cPhotoFile" />
+                    <button class="zg-ez-btn zg-ez-btn--photo" :class="{ 'is-ok': !!cFlow.photo }" @click="cSimPhoto">
                       <template v-if="!cFlow.photo">点这里 拍照（周边环境 + 道路全景）</template>
                       <template v-else>✓ 已拍照：{{ cFlow.photo.name }}（点这里重拍）</template>
-                    </label>
+                    </button>
                     <div v-if="cFlow.photo && cFlow.photo.exif" class="zg-ez-exif">
                       <div>拍摄时间：{{ cFlow.photo.exif.time || '—' }}</div>
                       <div>照片定位：{{ cFlow.photo.exif.lng != null ? cFlow.photo.exif.lng.toFixed(5) + ', ' + cFlow.photo.exif.lat.toFixed(5) : '—' }}</div>
@@ -481,7 +480,7 @@
           </div>
         </template>
 
-        <!-- 扫码取景框（老年机简易版：大按钮，真实识别二维码图片 / 模拟扫码） -->
+        <!-- 扫码取景框（老年机简易版：大按钮，拍照识别为演示模拟，不弹文件选择） -->
         <div v-if="role === 'construct' && cScan.open" class="zg-scan">
           <div class="zg-scan__bar">
             <span>扫二维码板</span>
@@ -498,11 +497,7 @@
             <div class="zg-scan__msg" :class="{ 'is-err': cScan.isErr }">{{ cScan.msg || '把二维码板放进框里，点下面按钮' }}</div>
           </div>
           <div class="zg-scan__acts">
-            <label class="zg-scan__filebtn">
-              <input type="file" accept="image/*" capture="environment" class="zg-scan__file" @change="cScanFile" />
-              {{ cScan.busy ? '正在识别…' : '拍照识别二维码' }}
-            </label>
-            <button class="zg-scan__sim" @click="cSimulateScan">模拟扫码（演示用）</button>
+            <button class="zg-scan__filebtn" :disabled="cScan.busy" @click="cSimulateScan">{{ cScan.busy ? '正在识别…' : '拍照识别二维码' }}</button>
           </div>
           <div class="zg-scan__tip">只认本工单已发放的二维码板，一块板只能绑一个杆位</div>
         </div>
@@ -521,10 +516,7 @@
                 <span>把铭牌放这里</span>
               </div>
             </div>
-            <label class="zg-scan__filebtn">
-              <input type="file" accept="image/*" capture="environment" class="zg-scan__file" @change="cDevOcrFile" />
-              {{ cDevSheet.busy ? '正在识别…' : '拍照识别出厂编号' }}
-            </label>
+            <button class="zg-scan__filebtn" :disabled="cDevSheet.busy" @click="cDevSimOcr">{{ cDevSheet.busy ? '正在识别…' : '拍照识别出厂编号' }}</button>
           </template>
           <template v-else>
             <div class="zg-sheet__tip">对准{{ SLOT_LABEL[cDevSheet.slot] }}上的二维码拍照识别</div>
@@ -537,11 +529,7 @@
                 <i class="zg-scan__line"></i>
               </div>
             </div>
-            <label class="zg-scan__filebtn">
-              <input type="file" accept="image/*" capture="environment" class="zg-scan__file" @change="cDevQrFile" />
-              {{ cDevSheet.busy ? '正在识别…' : '拍照识别设备二维码' }}
-            </label>
-            <button class="zg-scan__sim" @click="cDevSimScan">模拟扫码（演示用）</button>
+            <button class="zg-scan__filebtn" :disabled="cDevSheet.busy" @click="cDevSimScan">{{ cDevSheet.busy ? '正在识别…' : '拍照识别设备二维码' }}</button>
           </template>
           <div v-if="cDevSheet.msg" class="zg-sheet__msg" :class="{ 'is-err': cDevSheet.isErr }">{{ cDevSheet.msg }}</div>
           <div class="zg-sheet__manual">
@@ -634,7 +622,7 @@ const roles = [
   { key: 'ops', name: '运维小程序端', icon: Monitor, desc: '面向片区运维人员的移动工作台：接收派单、现场处置、提交完成并回传结果。', features: ['待接单 / 处理中 / 已完成 工单列表', '工单接单、查看详情、提交完成', '处理时长与工单编号追溯（与 PC 工单同源）', '弱网离线补传以说明形式体现'] },
   { key: 'service', name: '服务小程序端', icon: User, desc: '面向市民与用电单位的对外服务入口：报装进度查询、故障上报、账单查询与缴纳。', features: ['我的报装进度与历史记录', '故障上报（路段 + 类型 + 描述）与办理状态跟踪', '电费账单明细与在线缴费模拟', '上报记录自动进入 PC 公众服务台账'] },
   { key: 'admin', name: '管理小程序端', icon: DataBoard, desc: '面向管理人员的移动看数与审批入口：关键指标速览、待办审批、快捷跳转。', features: ['亮灯率 / 在线率 / 待审批 / 告警 四项核心指标', '待审批事项列表，支持通过、驳回', '快捷跳转控制中心大屏、工单、告警页面', '审批结果实时更新列表状态'] },
-  { key: 'construct', name: '施工小程序端', icon: Location, desc: '面向二维板施工队（老年机简易版）：大字大按钮，三步完成：位置采集 → 挂设备 → 检查提交；数据与 PC 端二维板模块同源。', features: ['老年机简易版：大字大按钮，一屏只做一件事，能点就不打字，底部固定「下一步 / 确认提交」', '位置采集：扫码识别二维码板（真实解码 / 模拟扫码）→ 定位（B 级 ≤5m 可提交 / C 级 5–15m 待复测 / D 级 >15m 拒绝重采）→ 道路（定位附近道路建议「采用」+ 定位与所选道路 50m 一致性校验）→ 道路侧五选一 → 拍全景照片（读取 EXIF）', '桩号、位置描述选填，不填也能提交', '挂设备：从本工单已签收设备里点选（杆体 / 灯具 / 控制器），型号不符、他工单、已退库、待签收、重复挂接均拦截', '检查提交：5 项自检全绿才可提交，提交后显示杆位编号与「初采待确认」流转进度', '整改任务：驳回后按整改单重新定位 / 选道路 / 拍照片重报 → 待复验'] }
+  { key: 'construct', name: '施工小程序端', icon: Location, desc: '面向二维板施工队（老年机简易版）：大字大按钮，三步完成：位置采集 → 挂设备 → 检查提交；数据与 PC 端二维板模块同源。', features: ['老年机简易版：大字大按钮，一屏只做一件事，能点就不打字，底部固定「下一步 / 确认提交」', '位置采集：扫码识别二维码板（演示：模拟拍照识别）→ 定位（B 级 ≤5m 可提交 / C 级 5–15m 待复测 / D 级 >15m 拒绝重采）→ 道路（地面 / 高架·桥梁分组 + 定位附近道路建议「采用」+ 50m 一致性校验）→ 道路侧五选一 → 拍全景照片（演示：模拟拍照，自动生成带 EXIF 的照片）', '桩号、位置描述选填，不填也能提交', '挂设备：灯杆拍照 OCR 识别出厂编号，灯具 / 单灯控制器扫二维码（演示：模拟拍照识别，扫不出可手工输入），已退库、已被挂接、类型不符均拦截', '检查提交：5 项自检全绿才可提交，提交后显示杆位编号与「初采待确认」流转进度', '整改任务：驳回后按整改单重新定位 / 选道路 / 拍照片重报 → 待复验'] }
 ]
 const role = ref(['ops', 'service', 'admin', 'construct'].includes(route.query.role) ? route.query.role : 'ops')
 const currentRole = computed(() => roles.find((r) => r.key === role.value))
@@ -863,44 +851,31 @@ function cPickRoad(id) {
   cFlow.roadId = id
 }
 
-// 拍照留证：真实上传图片并用 exifr 读取 EXIF（拍摄时间 / GPS / 精度 / 设备 / 分辨率）
+// 拍照留证（演示环境模拟拍照，不弹文件选择）：按当前定位与时间生成一张带 EXIF 的全景照片
 function formatExifTime(d) {
   const dt = d instanceof Date ? d : new Date(d)
   if (isNaN(dt.getTime())) return ''
   const p = (n) => String(n).padStart(2, '0')
   return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`
 }
-async function cPhotoFile(e) {
-  const file = e.target.files && e.target.files[0]
-  if (!file) return
-  let exif = null
-  try {
-    const mod = await import('exifr')
-    const exifr = mod.default || mod
-    const [gps, meta] = await Promise.all([
-      exifr.gps ? exifr.gps(file).catch(() => null) : Promise.resolve(null),
-      exifr.parse ? exifr.parse(file, ['DateTimeOriginal', 'CreateDate', 'Make', 'Model', 'ExifImageWidth', 'ExifImageHeight', 'ImageWidth', 'ImageHeight', 'GPSHPositioningError', 'GPSAltitude']).catch(() => null) : Promise.resolve(null)
-    ])
-    const t = meta?.DateTimeOriginal || meta?.CreateDate
-    if (gps || meta || t) {
-      const built = {
-        time: t ? formatExifTime(t) : '',
-        lng: gps && Number.isFinite(gps.longitude) ? Number(gps.longitude.toFixed(6)) : null,
-        lat: gps && Number.isFinite(gps.latitude) ? Number(gps.latitude.toFixed(6)) : null,
-        accuracy: meta?.GPSHPositioningError != null ? Number(meta.GPSHPositioningError) : null,
-        altitude: meta?.GPSAltitude != null ? Number(meta.GPSAltitude) : null,
-        device: [meta?.Make, meta?.Model].filter(Boolean).join(' ').trim() || '',
-        width: meta?.ExifImageWidth || meta?.ImageWidth || null,
-        height: meta?.ExifImageHeight || meta?.ImageHeight || null
-      }
-      if (built.time || built.lng != null || built.device) exif = built
+function cSimPhoto() {
+  const now = new Date()
+  const p = (n) => String(n).padStart(2, '0')
+  const stamp = `${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`
+  cFlow.photo = {
+    name: `全景-${cFlow.plateNo || '现场'}-${stamp}.jpg`,
+    exif: {
+      time: formatExifTime(now),
+      lng: cFlow.lng != null ? Number(cFlow.lng.toFixed(6)) : null,
+      lat: cFlow.lat != null ? Number(cFlow.lat.toFixed(6)) : null,
+      accuracy: cFlow.accuracy != null ? cFlow.accuracy : null,
+      altitude: null,
+      device: cWorker.value?.device || 'HUAWEI P60',
+      width: 1600,
+      height: 1200
     }
-  } catch (err) {
-    exif = null
   }
-  cFlow.photo = { name: file.name, exif }
   cExifCheck()
-  e.target.value = ''
 }
 /** EXIF 防作弊校验：拍摄时间与当前时间差 ≤ 10 分钟；EXIF GPS 与上报坐标偏差 ≤ 30m */
 function cExifCheck() {
@@ -936,7 +911,7 @@ function cExifCheck() {
   cFlow.exifBad = bad
 }
 
-// ---------- 扫码识别二维板（真实解码二维码图片 / 模拟扫码） ----------
+// ---------- 扫码识别二维板（演示环境模拟拍照识别，不弹文件选择） ----------
 const cScan = reactive({ open: false, msg: '', isErr: false, busy: false })
 function cOpenScan() {
   Object.assign(cScan, { open: true, msg: '', isErr: false, busy: false })
@@ -976,49 +951,23 @@ function cApplyScan(raw) {
   Toast.success(`扫码成功：${plate.plateNo}`)
   return true
 }
+/** 模拟拍照识别二维码板（演示环境不弹文件选择）：取本工单一块已发放二维码板 */
 function cSimulateScan() {
-  if (cFlow.mode === 'rectify') {
-    cApplyScan(cFlow.targetNo)
-    return
-  }
-  const plate = plateState.plates.find((p) => p.status === '已发放' && p.issuedTo === cWorker.value?.teamId && (!p.issuedWo || !cFlow.woId || p.issuedWo === cFlow.woId))
-  if (!plate) {
-    Object.assign(cScan, { msg: '没有可用的二维码板，请联系照明公司发放', isErr: true })
-    return
-  }
-  cApplyScan(plate.plateNo)
-}
-async function cScanFile(e) {
-  const file = e.target.files && e.target.files[0]
-  if (!file) return
+  if (cScan.busy) return
   Object.assign(cScan, { busy: true, msg: '正在识别二维码…', isErr: false })
-  try {
-    const mod = await import('jsqr')
-    const jsQR = mod.default || mod
-    const bmp = await createImageBitmap(file)
-    const maxSide = 720
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
-    const w = Math.max(1, Math.round(bmp.width * scale))
-    const h = Math.max(1, Math.round(bmp.height * scale))
-    const cv = document.createElement('canvas')
-    cv.width = w
-    cv.height = h
-    const ctx = cv.getContext('2d', { willReadFrequently: true })
-    ctx.drawImage(bmp, 0, 0, w, h)
-    if (bmp.close) bmp.close()
-    const img = ctx.getImageData(0, 0, w, h)
-    const res = jsQR(img.data, w, h, { inversionAttempts: 'attemptBoth' })
-    if (!res || !res.data) {
-      Object.assign(cScan, { busy: false, msg: '没有识别到二维码，请对准再拍一次', isErr: true })
+  setTimeout(() => {
+    cScan.busy = false
+    if (cFlow.mode === 'rectify') {
+      cApplyScan(cFlow.targetNo)
       return
     }
-    cScan.busy = false
-    cApplyScan(res.data)
-  } catch (err) {
-    Object.assign(cScan, { busy: false, msg: '识别失败，请再拍一次', isErr: true })
-  } finally {
-    e.target.value = ''
-  }
+    const plate = plateState.plates.find((p) => p.status === '已发放' && p.issuedTo === cWorker.value?.teamId && (!p.issuedWo || !cFlow.woId || p.issuedWo === cFlow.woId))
+    if (!plate) {
+      Object.assign(cScan, { msg: '没有可用的二维码板，请联系照明公司发放', isErr: true })
+      return
+    }
+    cApplyScan(plate.plateNo)
+  }, 500)
 }
 
 // ---------- 设备挂接（信息采集任务：物理杆体=拍照 OCR 识别出厂编号；灯具/单灯控制器=扫二维码；扫不出可手工输入） ----------
@@ -1026,7 +975,7 @@ const cDevSheet = reactive({ open: false, slot: '', msg: '', isErr: false, busy:
 function cOpenDeviceSheet(slot) {
   Object.assign(cDevSheet, { open: true, slot, msg: '', isErr: false, busy: false, manual: '' })
 }
-/** 取一个可用（已出库且未挂接）的同类设备编码，用于演示「模拟扫码 / 拍照 OCR」 */
+/** 取一个可用（已出库且未挂接）的同类设备编码，用于演示「模拟拍照识别」 */
 function cNextFreeDevice(slot) {
   const d = plateState.devicePool.find((x) => x.type === slot && x.status === '已出库' && !x.boundPoleId)
   return d ? d.code : ''
@@ -1053,53 +1002,23 @@ function cApplyDeviceCode(slot, raw) {
   Toast.success(`识别成功：${r.device.name} · ${r.device.model} · ${r.device.maker} · 资产 ${r.device.assetCode}`)
   return true
 }
-/** 灯具 / 单灯控制器：扫设备二维码（真实 jsQR 解码图片；模拟扫码取下一个已出库同类设备） */
-async function cDevQrFile(e) {
-  const file = e.target.files && e.target.files[0]
-  if (!file) return
+/** 灯具 / 单灯控制器：模拟拍照识别设备二维码（演示环境不弹文件选择，取下一个已出库同类设备） */
+async function cDevSimScan() {
+  if (cDevSheet.busy) return
   Object.assign(cDevSheet, { busy: true, msg: '正在识别二维码…', isErr: false })
-  try {
-    const mod = await import('jsqr')
-    const jsQR = mod.default || mod
-    const bmp = await createImageBitmap(file)
-    const maxSide = 720
-    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height))
-    const w = Math.max(1, Math.round(bmp.width * scale))
-    const h = Math.max(1, Math.round(bmp.height * scale))
-    const cv = document.createElement('canvas')
-    cv.width = w
-    cv.height = h
-    const ctx = cv.getContext('2d', { willReadFrequently: true })
-    ctx.drawImage(bmp, 0, 0, w, h)
-    if (bmp.close) bmp.close()
-    const img = ctx.getImageData(0, 0, w, h)
-    const res = jsQR(img.data, w, h, { inversionAttempts: 'attemptBoth' })
-    if (!res || !res.data) {
-      Object.assign(cDevSheet, { busy: false, msg: '没扫出来，请对准设备二维码重拍，或手工输入', isErr: true })
-      return
-    }
-    cApplyDeviceCode(cDevSheet.slot, res.data)
-  } catch (err) {
-    Object.assign(cDevSheet, { busy: false, msg: '扫码失败，请重拍或手工输入', isErr: true })
-  } finally {
-    e.target.value = ''
-  }
-}
-function cDevSimScan() {
+  await new Promise((r) => setTimeout(r, 600))
   const code = cNextFreeDevice(cDevSheet.slot)
-  if (!code) return Object.assign(cDevSheet, { msg: `没有可用的${SLOT_LABEL[cDevSheet.slot]}了`, isErr: true })
+  if (!code) return Object.assign(cDevSheet, { busy: false, msg: `没有可用的${SLOT_LABEL[cDevSheet.slot]}了`, isErr: true })
   cApplyDeviceCode(cDevSheet.slot, code)
 }
-/** 物理杆体（灯杆）：拍照 OCR 识别出厂编号（演示：模拟识别铭牌照片，返回一个已出库杆体编号；识别不出可手工输入） */
-async function cDevOcrFile(e) {
-  const file = e.target.files && e.target.files[0]
-  if (!file) return
+/** 物理杆体（灯杆）：模拟拍照 OCR 识别出厂编号（演示环境不弹文件选择，取下一个已出库杆体；识别不出可手工输入） */
+async function cDevSimOcr() {
+  if (cDevSheet.busy) return
   Object.assign(cDevSheet, { busy: true, msg: '正在 OCR 识别出厂编号…', isErr: false })
   await new Promise((r) => setTimeout(r, 900))
   const code = cNextFreeDevice('pole')
   if (!code) return Object.assign(cDevSheet, { busy: false, msg: '识别失败：没有可用的杆体了，请手工输入', isErr: true })
   cApplyDeviceCode('pole', code)
-  e.target.value = ''
 }
 function cDevManualSubmit() {
   if (!cDevSheet.manual.trim()) return Object.assign(cDevSheet, { msg: '请输入设备编号', isErr: true })
@@ -1433,11 +1352,10 @@ function go(path) {
   &__msg { font-size: 11.5px; color: #cbd5e1; text-align: center; line-height: 1.6; padding: 0 10px; &.is-err { color: #fca5a5; } }
   &__acts { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
   &__filebtn {
-    display: block; text-align: center; padding: 9px 10px; border-radius: 9px;
+    display: block; width: 100%; border: none; text-align: center; padding: 9px 10px; border-radius: 9px;
     background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; font-size: 12.5px; font-weight: 600; cursor: pointer;
+    &:disabled { opacity: 0.6; cursor: not-allowed; }
   }
-  &__file { display: none; }
-  &__sim { padding: 8px 10px; border-radius: 9px; border: 1px solid rgba(148, 163, 184, 0.5); background: transparent; color: #cbd5e1; font-size: 11.5px; cursor: pointer; }
   &__tip { margin-top: 10px; font-size: 10.5px; color: #94a3b8; line-height: 1.6; }
 }
 @keyframes zg-scanline {
@@ -1503,7 +1421,6 @@ function go(path) {
   &--mini { width: auto; min-height: 36px; padding: 4px 14px; font-size: 14px; border-radius: 9px; background: #4f46e5; border-color: transparent; color: #fff; flex: none; }
   &--photo { background: #f8fafc; border-style: dashed; border-color: #94a3b8; color: #475569; font-size: 15px; &.is-ok { background: #ecfdf5; border-style: solid; border-color: #10b981; color: #047857; } }
 }
-.zg-ez-file { display: none; }
 .zg-ez-link { background: none; border: none; color: #4f46e5; font-size: 13px; font-weight: 600; padding: 4px 0; cursor: pointer; align-self: flex-start; text-decoration: underline; }
 .zg-ez-ok {
   display: flex; flex-direction: column; gap: 2px; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 10px; padding: 9px 11px;
@@ -1630,7 +1547,6 @@ function go(path) {
 }
 /* 设备识别弹层（OCR / 扫码 + 手工输入） */
 .zg-sheet--dev { overflow-y: auto; gap: 10px; }
-.zg-sheet--dev .zg-scan__sim { color: #334155; border-color: #94a3b8; background: #fff; }
 .zg-devview { display: flex; justify-content: center; padding: 6px 0 2px; }
 .zg-devview .zg-scan__frame { width: 168px; height: 168px; }
 .zg-devview__frame {
@@ -1655,7 +1571,6 @@ function go(path) {
   &__cancel { font-size: 14px; font-weight: 700; padding: 7px 12px; }
   &__msg { font-size: 14px; font-weight: 600; }
   &__filebtn { padding: 13px 10px; font-size: 16px; font-weight: 800; border-radius: 12px; }
-  &__sim { padding: 12px 10px; font-size: 14px; font-weight: 700; border-radius: 12px; color: #e2e8f0; }
   &__tip { font-size: 12px; }
 }
 
