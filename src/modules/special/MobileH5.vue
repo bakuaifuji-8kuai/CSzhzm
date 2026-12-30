@@ -304,55 +304,39 @@
 
                   <div class="zg-ez-card">
                     <div class="zg-ez-sec">第 3 步：确认所在路段 <em>必选</em></div>
-                    <div v-if="cFlow.lng == null" class="zg-ez-hint">先点上面「获取定位」，系统自动推送你所在的路段</div>
-                    <template v-else-if="cManualRoad || (!cBridgePair && !cMatched.length)">
-                      <div class="zg-ez-hint">{{ cMatched.length ? '手动选路：点一下你所在的道路' : '定位附近 50 米内没匹配到道路，请手动选路' }}</div>
+                    <div v-if="cFlow.lng == null" class="zg-ez-hint">先点上面「获取定位」，地图服务自动识别你所在的路段和位置类型</div>
+                    <div v-else-if="cMapLoading" class="zg-ez-hint">地图服务识别中…</div>
+                    <template v-else-if="cManualRoad || (cMapInfo && !cMapInfo.ok)">
+                      <div class="zg-ez-hint">{{ cMapInfo && cMapInfo.ok === false ? '地图服务：附近 50 米内没匹配到道路，请手动选路' : '手动选路：点一下你所在的道路' }}</div>
                       <template v-for="g in cRoadGroups" :key="g.key">
                         <div class="zg-ez-roadgrp">
                           <span class="zg-ez-roadgrp__t">{{ g.label }}</span>
                           <em>{{ g.hint }}</em>
                         </div>
                         <div class="zg-ez-grid">
-                          <button v-for="r in g.roads" :key="r.id" class="zg-ez-opt" :class="{ 'is-on': cFlow.roadId === r.id }" @click="cPickRoad(r.id)">
-                            {{ r.name }}<em v-if="r.kind === 'viaduct'" class="zg-ez-kind">高架</em>
-                          </button>
+                          <button v-for="r in g.roads" :key="r.id" class="zg-ez-opt" :class="{ 'is-on': cFlow.roadId === r.id }" @click="cPickRoad(r.id)">{{ r.name }}</button>
                         </div>
                       </template>
-                      <button v-if="cMatched.length" class="zg-ez-link" @click="cBackToPush">收起，用系统推送的路段</button>
+                      <button v-if="cMapInfo && cMapInfo.ok" class="zg-ez-link" @click="cBackToPush">收起，用系统推送的路段</button>
                     </template>
-                    <template v-else-if="cBridgePair">
-                      <div class="zg-ez-push">
-                        <b>系统推送定位路段：{{ cBridgePair.under.name }}</b>
-                        <span>这里有一座高架，请选你在桥上还是桥下</span>
+                    <template v-else-if="cMapInfo && cMapInfo.ok">
+                      <div class="zg-ez-push" :class="{ 'is-ok': !cMapInfo.pair }">
+                        <b>系统推送定位路段：{{ cMapInfo.roadName }}</b>
+                        <span v-if="cMapInfo.pair">地图服务：此处有高架，请确认你在桥上（高架）还是桥下（普通道路）</span>
+                        <span v-else>地图服务识别：{{ cMapInfo.structure }} · 距定位约 {{ cMapInfo.dist }} 米</span>
+                      </div>
+                      <div class="zg-ez-roadgrp">
+                        <span class="zg-ez-roadgrp__t">位置类型</span>
+                        <em>{{ cMapInfo.pair ? '请选桥上还是桥下' : '地图服务已识别，不对可改' }}</em>
                       </div>
                       <div class="zg-ez-grid">
-                        <button class="zg-ez-opt zg-ez-opt--tall" :class="{ 'is-on': cFlow.roadId === cBridgePair.over.id }" @click="cPickRoad(cBridgePair.over.id)">
-                          桥上<em>{{ cBridgePair.over.name }}</em>
-                        </button>
-                        <button class="zg-ez-opt zg-ez-opt--tall" :class="{ 'is-on': cFlow.roadId === cBridgePair.under.id }" @click="cPickRoad(cBridgePair.under.id)">
-                          桥下<em>{{ cBridgePair.under.name }}</em>
+                        <button v-for="s in ROAD_STRUCTURES" :key="s" class="zg-ez-opt zg-ez-opt--tall" :class="{ 'is-on': cFlow.structure === s }" @click="cPickStructure(s)">
+                          {{ s }}
+                          <em v-if="cMapInfo.pair && s === '高架'">桥上 · {{ cMapInfo.pair.overName }}</em>
+                          <em v-else-if="cMapInfo.pair && s === '普通道路'">桥下 · {{ cMapInfo.pair.underName }}</em>
                         </button>
                       </div>
                       <button class="zg-ez-link" @click="cManualRoad = true">不是这里？手动选路</button>
-                    </template>
-                    <template v-else-if="cMatched.length === 1">
-                      <div class="zg-ez-push is-ok">
-                        <b>系统推送定位路段：{{ cMatched[0].name }}<em v-if="cMatched[0].kind === 'viaduct'" class="zg-ez-kind">高架</em></b>
-                        <span>{{ roadKindLabel(cMatched[0].kind) }} · 距定位约 {{ cMatchedDist }} 米</span>
-                      </div>
-                      <button class="zg-ez-link" @click="cManualRoad = true">不是这里？手动选路</button>
-                    </template>
-                    <template v-else>
-                      <div class="zg-ez-push">
-                        <b>定位附近有 {{ cMatched.length }} 条道路</b>
-                        <span>请点选你所在的那一条</span>
-                      </div>
-                      <div class="zg-ez-grid">
-                        <button v-for="r in cMatched" :key="r.id" class="zg-ez-opt" :class="{ 'is-on': cFlow.roadId === r.id }" @click="cPickRoad(r.id)">
-                          {{ r.name }}<em v-if="r.kind === 'viaduct'" class="zg-ez-kind">高架</em>
-                        </button>
-                      </div>
-                      <button class="zg-ez-link" @click="cManualRoad = true">都不是？手动选路</button>
                     </template>
                     <div v-if="cRoadMismatch" class="zg-ez-err">定位与所选道路不一致（离{{ cRoadName }} {{ cRoadDist }} 米），请核对道路或重新定位</div>
                   </div>
@@ -421,7 +405,8 @@
                   <div class="zg-ez-card">
                     <div class="zg-ez-sec">杆位信息</div>
                     <div class="zg-ez-kv"><span>杆位编号</span><b>{{ cFlow.plateNo || '—' }}</b></div>
-                    <div class="zg-ez-kv"><span>所在道路</span><b>{{ cRoadName || '—' }}<em v-if="cRoad?.kind === 'viaduct'" class="zg-ez-kind">高架</em> {{ cFlow.roadSide }}</b></div>
+                    <div class="zg-ez-kv"><span>所在道路</span><b>{{ cRoadName || '—' }} {{ cFlow.roadSide }}</b></div>
+                    <div class="zg-ez-kv"><span>位置类型</span><b>{{ cFlow.structure || '—' }}</b></div>
                     <div class="zg-ez-kv"><span>定位</span><b>{{ cFlow.grade || '—' }} 级 · {{ cFlow.accuracy || '—' }} 米</b></div>
                     <div class="zg-ez-kv"><span>桩号</span><b>{{ cFlow.stakeNo || '未填' }}</b></div>
                     <div class="zg-ez-kv"><span>挂接设备</span><b>{{ cDevSummary }}</b></div>
@@ -642,10 +627,11 @@ import {
   haversineM,
   taskDeadlineState,
   ROAD_SIDES,
-  ROAD_KIND_GROUPS,
-  roadKindLabel,
+  ROAD_STRUCTURES,
+  ROAD_STRUCTURE_HINTS,
   SLOT_LABEL
 } from '@/shared/stores/plateStore.js'
+import { fetchMapRoadInfo } from '@/shared/services/mapRoadService.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -656,7 +642,7 @@ const roles = [
   { key: 'ops', name: '运维小程序端', icon: Monitor, desc: '面向片区运维人员的移动工作台：接收派单、现场处置、提交完成并回传结果。', features: ['待接单 / 处理中 / 已完成 工单列表', '工单接单、查看详情、提交完成', '处理时长与工单编号追溯（与 PC 工单同源）', '弱网离线补传以说明形式体现'] },
   { key: 'service', name: '服务小程序端', icon: User, desc: '面向市民与用电单位的对外服务入口：报装进度查询、故障上报、账单查询与缴纳。', features: ['我的报装进度与历史记录', '故障上报（路段 + 类型 + 描述）与办理状态跟踪', '电费账单明细与在线缴费模拟', '上报记录自动进入 PC 公众服务台账'] },
   { key: 'admin', name: '管理小程序端', icon: DataBoard, desc: '面向管理人员的移动看数与审批入口：关键指标速览、待办审批、快捷跳转。', features: ['亮灯率 / 在线率 / 待审批 / 告警 四项核心指标', '待审批事项列表，支持通过、驳回', '快捷跳转控制中心大屏、工单、告警页面', '审批结果实时更新列表状态'] },
-  { key: 'construct', name: '施工小程序端', icon: Location, desc: '面向二维板施工队（老年机简易版）：大字大按钮，三步完成：位置采集 → 挂设备 → 检查提交；数据与 PC 端二维板模块同源。', features: ['老年机简易版：大字大按钮，一屏只做一件事，能点就不打字，底部固定「下一步 / 确认提交」', '位置采集：扫码识别二维码板（演示：模拟拍照识别）→ 定位（B 级 ≤5m 可提交 / C 级 5–15m 待复测 / D 级 >15m 拒绝重采）→ 系统按定位推送所在路段（有高架的路段同时推送「桥上 / 桥下」，由施工人员选择；普通路段自动选定；50m 一致性校验）→ 道路侧五选一 → 拍全景照片（演示：模拟拍照，自动生成带 EXIF 的照片）', '桩号、位置描述选填，不填也能提交', '挂设备：灯杆拍照 OCR 识别出厂编号，灯具 / 单灯控制器扫二维码（演示：模拟拍照识别，扫不出可手工输入），已退库、已被挂接、类型不符均拦截', '检查提交：5 项自检全绿才可提交，提交后显示杆位编号与「初采待确认」流转进度', '整改任务：驳回后按整改单重新定位 / 选道路 / 拍照片重报 → 待复验'] }
+  { key: 'construct', name: '施工小程序端', icon: Location, desc: '面向二维板施工队（老年机简易版）：大字大按钮，三步完成：位置采集 → 挂设备 → 检查提交；数据与 PC 端二维板模块同源。', features: ['老年机简易版：大字大按钮，一屏只做一件事，能点就不打字，底部固定「下一步 / 确认提交」', '位置采集：扫码识别二维码板（演示：模拟拍照识别）→ 定位（B 级 ≤5m 可提交 / C 级 5–15m 待复测 / D 级 >15m 拒绝重采）→ 地图服务（模拟）识别所在路段与位置类型（普通道路 / 立交 / 高架 / 隧道），同线高架（万家丽路）同时推送桥上 / 桥下由施工人员选择，识别不对可手动选路；50m 一致性校验 → 道路侧五选一 → 拍全景照片（演示：模拟拍照，自动生成带 EXIF 的照片）', '桩号、位置描述选填，不填也能提交', '挂设备：灯杆拍照 OCR 识别出厂编号，灯具 / 单灯控制器扫二维码（演示：模拟拍照识别，扫不出可手工输入），已退库、已被挂接、类型不符均拦截', '检查提交：5 项自检全绿才可提交，提交后显示杆位编号与「初采待确认」流转进度', '整改任务：驳回后按整改单重新定位 / 选道路 / 拍照片重报 → 待复验'] }
 ]
 const role = ref(['ops', 'service', 'admin', 'construct'].includes(route.query.role) ? route.query.role : 'ops')
 const currentRole = computed(() => roles.find((r) => r.key === role.value))
@@ -769,7 +755,7 @@ const cRectList = computed(() => plateState.rectifications.filter((r) => r.statu
 const cFlow = reactive({
   open: false, mode: 'new', done: false,
   woId: '', plateNo: '', rectifyId: '', targetNo: '', reason: '',
-  roadId: '', roadSide: '', stakeNo: '', desc: '',
+  roadId: '', structure: '', roadSide: '', stakeNo: '', desc: '',
   lng: null, lat: null, accuracy: null, grade: '',
   photo: null, exifMsg: '', exifBad: false,
   devices: { pole: '', lamp: '', ctrl: '' },
@@ -796,35 +782,19 @@ const cStepKey = computed(() => cSteps.value[cStep.value]?.key || 'pos')
 const cRoad = computed(() => (cFlow.roadId ? getRoad(cFlow.roadId) : null))
 const cRoadName = computed(() => cRoad.value?.name || '')
 const cManualRoad = ref(false)
-// 手动选路按层级分组：地面道路 / 高架·桥梁（仅「推送不对 / 没匹配到」时作为兜底）
+// 地图服务（模拟）识别结果：所在道路 + 位置类型 + 同线高架桥上/桥下歧义
+const cMapInfo = ref(null)
+const cMapLoading = ref(false)
+let cMapReqId = 0
+// 手动选路按位置类型分组：普通道路 / 立交 / 高架 / 隧道（仅「识别不对 / 没匹配到」时作为兜底）
 const cRoadGroups = computed(() =>
-  ROAD_KIND_GROUPS.map((g) => ({ ...g, roads: plateState.roads.filter((r) => (r.kind || 'ground') === g.key) })).filter((g) => g.roads.length)
+  ROAD_STRUCTURES.map((s) => ({
+    key: s,
+    label: s,
+    hint: ROAD_STRUCTURE_HINTS[s] || '',
+    roads: plateState.roads.filter((r) => (r.structure || '普通道路') === s)
+  })).filter((g) => g.roads.length)
 )
-// 定位后系统推送的定位路段：取 50m 走廊内匹配到的道路
-const cMatched = computed(() => {
-  if (cFlow.lng == null) return []
-  const buf = plateState.config.corridorBuffer
-  return plateState.roads
-    .map((r) => ({ road: r, dist: pointToPolylineM(cFlow.lng, cFlow.lat, r.points) }))
-    .filter((x) => x.dist <= buf)
-    .sort((a, b) => a.dist - b.dist)
-    .map((x) => x.road)
-})
-// 有高架的路段：高架道路（带 overRoadId）与其正下方地面道路同时在匹配结果里 → 推送「桥上 / 桥下」二选一
-const cBridgePair = computed(() => {
-  const ms = cMatched.value
-  for (const r of ms) {
-    if (r.kind === 'viaduct' && r.overRoadId) {
-      const under = ms.find((x) => x.id === r.overRoadId)
-      if (under) return { over: r, under }
-    }
-  }
-  return null
-})
-const cMatchedDist = computed(() => {
-  if (cFlow.lng == null || !cMatched.value.length) return 0
-  return Math.round(pointToPolylineM(cFlow.lng, cFlow.lat, cMatched.value[0].points))
-})
 const cRoadDist = computed(() => {
   if (cFlow.lng == null || !cRoad.value) return 0
   return Math.round(pointToPolylineM(cFlow.lng, cFlow.lat, cRoad.value.points))
@@ -840,7 +810,7 @@ function resetFlow() {
   Object.assign(cFlow, {
     open: false, mode: 'new', done: false,
     woId: '', plateNo: '', rectifyId: '', targetNo: '', reason: '',
-    roadId: '', roadSide: '', stakeNo: '', desc: '',
+    roadId: '', structure: '', roadSide: '', stakeNo: '', desc: '',
     lng: null, lat: null, accuracy: null, grade: '',
     photo: null, exifMsg: '', exifBad: false,
     devices: { pole: '', lamp: '', ctrl: '' },
@@ -850,6 +820,9 @@ function resetFlow() {
   cStep.value = 0
   cSubmitting.value = false
   cManualRoad.value = false
+  cMapReqId++
+  cMapInfo.value = null
+  cMapLoading.value = false
   Object.assign(cScan, { open: false, msg: '', isErr: false, busy: false })
   cDevSheet.open = false
 }
@@ -876,7 +849,7 @@ function openRectifyFlow(r) {
   cStep.value = 0
 }
 
-// 定位：按所选道路折线取点模拟（未选道路则随机一条道路）；定位后由系统推送所在路段
+// 定位：按所选道路折线取点模拟（未选道路则随机一条道路）；定位后调用地图服务识别所在路段与位置类型
 function cLocate() {
   const roads = plateState.roads
   if (!roads.length) return Toast.warning('暂无道路数据')
@@ -893,33 +866,57 @@ function cLocate() {
   cFlow.lat = lat
   cFlow.accuracy = accuracy
   cFlow.grade = gradeFor(accuracy)
-  cSyncPushedRoad()
+  cQueryMap(lng, lat)
   cExifCheck()
 }
-// 系统推送定位路段：普通路段直接自动选定；有高架的路段保留/等待施工人员选「桥上 / 桥下」；多条候选清空待选
-function cSyncPushedRoad() {
-  const ms = cMatched.value
-  const pair = cBridgePair.value
-  if (pair) {
-    if (cFlow.roadId !== pair.over.id && cFlow.roadId !== pair.under.id) cFlow.roadId = ''
+// 调用（模拟）地图服务：输入定位 → 返回所在道路、位置类型（普通道路/立交/高架/隧道）、同线高架桥上/桥下歧义
+async function cQueryMap(lng, lat) {
+  const reqId = ++cMapReqId
+  cMapLoading.value = true
+  cMapInfo.value = null
+  const info = await fetchMapRoadInfo(lng, lat, plateState.roads, plateState.config.corridorBuffer)
+  if (reqId !== cMapReqId) return
+  cMapInfo.value = info
+  cMapLoading.value = false
+  cSyncFromMap()
+}
+// 按地图服务识别结果同步表单：普通路段自动选定路段+位置类型；同线高架保留已选桥上/桥下，否则清空待选
+function cSyncFromMap() {
+  const info = cMapInfo.value
+  if (!info || !info.ok) {
+    cFlow.roadId = ''
+    cFlow.structure = ''
     return
   }
-  if (ms.length === 1) {
-    cFlow.roadId = ms[0].id
+  if (info.pair) {
+    if (cFlow.roadId === info.pair.overId && cFlow.structure === '高架') return
+    if (cFlow.roadId === info.pair.underId && cFlow.structure && cFlow.structure !== '高架') return
+    cFlow.roadId = ''
+    cFlow.structure = ''
     return
   }
-  if (ms.length > 1) {
-    if (!ms.some((r) => r.id === cFlow.roadId)) cFlow.roadId = ''
+  cFlow.roadId = info.roadId
+  cFlow.structure = info.structure
+}
+// 选择位置类型：同线高架时「高架」= 桥上（万家丽路高架），其余 = 桥下（万家丽路）；普通路段只改类型不动路段
+function cPickStructure(s) {
+  cFlow.structure = s
+  const info = cMapInfo.value
+  if (!info || !info.ok) return
+  if (info.pair && (!cFlow.roadId || cFlow.roadId === info.pair.overId || cFlow.roadId === info.pair.underId)) {
+    cFlow.roadId = s === '高架' ? info.pair.overId : info.pair.underId
     return
   }
-  cFlow.roadId = ''
+  if (!cFlow.roadId) cFlow.roadId = info.roadId
 }
 function cPickRoad(id) {
   cFlow.roadId = id
+  const r = getRoad(id)
+  cFlow.structure = (r && r.structure) || '普通道路'
 }
 function cBackToPush() {
   cManualRoad.value = false
-  cSyncPushedRoad()
+  cSyncFromMap()
 }
 
 // 拍照留证（演示环境模拟拍照，不弹文件选择）：按当前定位与时间生成一张带 EXIF 的全景照片
@@ -1105,8 +1102,8 @@ const cMissing = computed(() => {
     if (!f.plateNo) miss.push('扫二维码板')
     if (f.lng == null) miss.push('获取定位')
     else if (f.grade === 'D') miss.push('重新定位（精度不够）')
-    if (!f.roadId) miss.push('选道路')
-    else if (cRoadMismatch.value) miss.push('道路不对')
+    if (!f.roadId || !f.structure) miss.push('确认路段和位置类型')
+    else if (cRoadMismatch.value) miss.push('路段不对')
     if (!f.roadSide) miss.push('选道路侧')
     if (!cStakeOk.value) miss.push('改桩号格式')
     if (!f.photo) miss.push('拍全景照片')
@@ -1126,18 +1123,18 @@ const cCheckItems = computed(() => {
   const f = cFlow
   const needSlots = cNeedSlots.value
   const bound = needSlots.filter((s) => f.devices[s]).length
-  const posOk = !!f.plateNo && f.lng != null && f.grade !== 'D' && !!f.roadId && !cRoadMismatch.value && !!f.roadSide && cStakeOk.value
+  const posOk = !!f.plateNo && f.lng != null && f.grade !== 'D' && !!f.roadId && !!f.structure && !cRoadMismatch.value && !!f.roadSide && cStakeOk.value
   return [
     { name: '已扫码识别二维码板' + (f.plateNo ? '（' + f.plateNo + '）' : ''), ok: !!f.plateNo },
     ...(needSlots.length ? [{ name: `设备已挂接（${bound}/${needSlots.length}）`, ok: bound === needSlots.length }] : []),
-    { name: '位置已采集（定位 + 道路 + 道路侧）', ok: posOk },
+    { name: '位置已采集（定位 + 路段 + 位置类型 + 道路侧）', ok: posOk },
     { name: '全景照片已拍', ok: !!f.photo },
     { name: '现场没有异常', ok: true }
   ]
 })
 function cStepDone(key) {
   const f = cFlow
-  if (key === 'pos') return !!f.plateNo && f.lng != null && f.grade !== 'D' && !!f.roadId && !cRoadMismatch.value && !!f.roadSide && cStakeOk.value && !!f.photo
+  if (key === 'pos') return !!f.plateNo && f.lng != null && f.grade !== 'D' && !!f.roadId && !!f.structure && !cRoadMismatch.value && !!f.roadSide && cStakeOk.value && !!f.photo
   if (key === 'dev') return cNeedSlots.value.every((s) => !!f.devices[s])
   return false
 }
@@ -1164,6 +1161,7 @@ async function cSubmit() {
         lat: cFlow.lat,
         accuracy: cFlow.accuracy,
         roadId: cFlow.roadId,
+        structure: cFlow.structure,
         stakeNo: cFlow.stakeNo,
         roadSide: cFlow.roadSide,
         desc: cFlow.desc,
@@ -1175,6 +1173,7 @@ async function cSubmit() {
         plateNo: cFlow.plateNo,
         workerId: cWorkerId.value,
         roadId: cFlow.roadId,
+        structure: cFlow.structure,
         stakeNo: cFlow.stakeNo,
         roadSide: cFlow.roadSide,
         desc: cFlow.desc,
@@ -1519,12 +1518,6 @@ function go(path) {
   &__t { font-size: 14px; font-weight: 800; color: #334155; }
   em { font-style: normal; font-size: 12px; color: #94a3b8; }
 }
-.zg-ez-kind {
-  display: inline-block; margin-left: 4px; padding: 1px 5px; border-radius: 5px; font-style: normal;
-  font-size: 11px; font-weight: 800; vertical-align: 1px;
-  background: #fef3c7; color: #b45309; border: 1px solid #fde68a;
-}
-.zg-ez-opt.is-on .zg-ez-kind { background: rgba(255, 255, 255, 0.22); color: #fff; border-color: rgba(255, 255, 255, 0.45); }
 .zg-ez-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; &--3 { grid-template-columns: 1fr 1fr 1fr; } }
 .zg-ez-opt {
   min-height: 46px; border-radius: 10px; border: 1.5px solid #cbd5e1; background: #fff; color: #1e293b;

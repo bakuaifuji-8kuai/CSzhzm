@@ -7,7 +7,7 @@
 import { reactive, watch } from 'vue'
 
 export const PLATE_STORAGE_KEY = 'zg_plate_store_v1'
-export const STORE_VERSION = 9
+export const STORE_VERSION = 10
 
 /** 可配置校验阈值 */
 export const DEFAULT_CONFIG = {
@@ -22,13 +22,13 @@ export const DEFAULT_CONFIG = {
 
 export const TASK_TYPES = ['立杆', '装板', '信息采集']
 export const ROAD_SIDES = ['东侧', '南侧', '西侧', '北侧', '中央分隔带']
-// 道路层级：地面道路 / 高架·桥梁（施工端选路按层级分组，高架与地面同线时两条都提示）
-export const ROAD_KIND_GROUPS = [
-  { key: 'ground', label: '地面道路', hint: '普通市政道路' },
-  { key: 'viaduct', label: '高架 · 桥梁', hint: '高架桥 / 跨江大桥' }
-]
-export function roadKindLabel(kind) {
-  return kind === 'viaduct' ? '高架 · 桥梁' : '地面道路'
+// 位置类型（道路结构）：普通道路 / 立交 / 高架 / 隧道（施工端由地图服务识别 + 施工人员确认）
+export const ROAD_STRUCTURES = ['普通道路', '立交', '高架', '隧道']
+export const ROAD_STRUCTURE_HINTS = {
+  普通道路: '市政地面道路',
+  立交: '立交桥 / 互通',
+  高架: '高架桥 / 跨江大桥',
+  隧道: '过江 / 穿山隧道'
 }
 export const SLOT_LABEL = { pole: '物理杆体', lamp: '灯具', ctrl: '单灯控制器' }
 export const SLOT_KEYS = ['pole', 'lamp', 'ctrl']
@@ -169,66 +169,87 @@ export const ROAD_PRESETS = [
   {
     id: 'R1',
     name: '五一大道',
-    kind: 'ground',
+    structure: '普通道路',
     points: [[112.9588, 28.1948], [112.963, 28.1952], [112.9672, 28.1958], [112.9715, 28.196], [112.976, 28.1955], [112.9805, 28.1962], [112.9852, 28.196], [112.99, 28.1953], [112.9948, 28.1948]],
     landmarks: [{ name: '湘江一桥', t: 0 }, { name: '五一广场', t: 0.45 }, { name: '芙蓉路口', t: 0.68 }, { name: '长沙火车站', t: 1 }]
   },
   {
     id: 'R2',
     name: '芙蓉路',
-    kind: 'ground',
+    structure: '普通道路',
     points: [[112.986, 28.19], [112.9864, 28.1855], [112.9862, 28.181], [112.9866, 28.1762], [112.9865, 28.1728], [112.9868, 28.168]],
     landmarks: [{ name: '五一大道口', t: 0 }, { name: '侯家塘', t: 0.62 }, { name: '南二环', t: 1 }]
   },
   {
     id: 'R3',
     name: '湘江中路',
-    kind: 'ground',
+    structure: '普通道路',
     points: [[112.961, 28.201], [112.962, 28.1975], [112.9632, 28.1935], [112.964, 28.189], [112.9646, 28.1845]],
     landmarks: [{ name: '湘雅路口', t: 0 }, { name: '太平街口', t: 0.5 }, { name: '橘子洲大桥', t: 1 }]
   },
   {
     id: 'R4',
     name: '麓山南路',
-    kind: 'ground',
+    structure: '普通道路',
     points: [[112.947, 28.19], [112.9452, 28.1865], [112.9435, 28.183], [112.9418, 28.1795], [112.94, 28.176]],
     landmarks: [{ name: '湖南大学', t: 0 }, { name: '岳麓书院', t: 0.5 }, { name: '中南大学', t: 1 }]
   },
   {
     id: 'R5',
     name: '岳麓大道',
-    kind: 'ground',
+    structure: '普通道路',
     points: [[112.938, 28.201], [112.943, 28.2005], [112.948, 28.2], [112.953, 28.1998], [112.958, 28.1995]],
     landmarks: [{ name: '市政府', t: 0 }, { name: '银盆岭', t: 0.55 }, { name: '湘江一桥', t: 1 }]
   },
   {
     id: 'R6',
     name: '湖滨路',
-    kind: 'ground',
+    structure: '普通道路',
     points: [[112.995, 28.19], [112.997, 28.1895], [112.999, 28.189], [113.001, 28.1885]],
     landmarks: [{ name: '车站路口', t: 0 }, { name: '湖滨公园', t: 0.5 }, { name: '人民路口', t: 1 }]
   },
   {
     id: 'R7',
     name: '湘江大道',
-    kind: 'ground',
+    structure: '普通道路',
     points: [[112.967, 28.2015], [112.9678, 28.198], [112.9686, 28.1946], [112.9694, 28.191], [112.97, 28.1874]],
     landmarks: [{ name: '湘雅路口', t: 0 }, { name: '五一广场北', t: 0.5 }, { name: '橘子洲大桥东', t: 1 }]
   },
   {
     id: 'R8',
     name: '橘子洲大桥',
-    kind: 'viaduct',
+    structure: '高架',
     points: [[112.9588, 28.1948], [112.9555, 28.1955], [112.9525, 28.1962], [112.9492, 28.197], [112.946, 28.1978]],
     landmarks: [{ name: '五一广场西（东桥头）', t: 0 }, { name: '橘子洲', t: 0.45 }, { name: '溁湾镇（西桥头）', t: 1 }]
   },
   {
     id: 'R9',
-    name: '芙蓉路高架',
-    kind: 'viaduct',
-    overRoadId: 'R2', // 正下方地面道路（芙蓉路）：施工端定位后同时推送「桥上 / 桥下」由施工人员选择
-    points: [[112.9861, 28.19], [112.9865, 28.1855], [112.9863, 28.181], [112.9867, 28.1762], [112.9866, 28.1728], [112.9869, 28.168]],
-    landmarks: [{ name: '五一大道口（高架起点）', t: 0 }, { name: '侯家塘', t: 0.62 }, { name: '南二环', t: 1 }]
+    name: '万家丽路',
+    structure: '普通道路',
+    points: [[113.025, 28.22], [113.0255, 28.2], [113.026, 28.18], [113.0265, 28.16], [113.027, 28.14]],
+    landmarks: [{ name: '福元西路口', t: 0 }, { name: '万家丽广场', t: 0.45 }, { name: '湘府东路口', t: 1 }]
+  },
+  {
+    id: 'R10',
+    name: '万家丽路高架',
+    structure: '高架',
+    overRoadId: 'R9', // 正下方地面道路（万家丽路）：施工端定位后同时推送「桥上 / 桥下」由施工人员选择
+    points: [[113.0251, 28.22], [113.0256, 28.2], [113.0261, 28.18], [113.0266, 28.16], [113.0271, 28.14]],
+    landmarks: [{ name: '福元西路口（高架起点）', t: 0 }, { name: '万家丽广场', t: 0.45 }, { name: '湘府东路口', t: 1 }]
+  },
+  {
+    id: 'R11',
+    name: '桔园立交桥',
+    structure: '立交',
+    points: [[112.9955, 28.136], [112.996, 28.138], [112.9965, 28.14]],
+    landmarks: [{ name: '韶山南路（北）', t: 0 }, { name: '南二环（立交中心）', t: 0.5 }, { name: '韶山南路（南）', t: 1 }]
+  },
+  {
+    id: 'R12',
+    name: '营盘路湘江隧道',
+    structure: '隧道',
+    points: [[112.9665, 28.2045], [112.963, 28.2048], [112.958, 28.2052], [112.952, 28.2057], [112.9455, 28.2065]],
+    landmarks: [{ name: '营盘路（东入口）', t: 0 }, { name: '湘江江底', t: 0.55 }, { name: '咸嘉湖路（西出口）', t: 1 }]
   }
 ]
 
@@ -282,7 +303,7 @@ function buildSeed() {
   const projects = [
     { id: 'P1', code: 'ZG-2026-01', name: '2026 长沙市功能照明提升工程（一期）', owner: '长沙城发照明有限公司', contractor: '中照建设集团', startDate: '2026-11-01', endDate: '2027-03-31', status: '进行中' }
   ]
-  const roads = ROAD_PRESETS.map((r) => ({ id: r.id, name: r.name, kind: r.kind, overRoadId: r.overRoadId || '', points: r.points, landmarks: r.landmarks, createdAt: '2026-11-01' }))
+  const roads = ROAD_PRESETS.map((r) => ({ id: r.id, name: r.name, structure: r.structure, overRoadId: r.overRoadId || '', points: r.points, landmarks: r.landmarks, createdAt: '2026-11-01' }))
   const teams = [
     { id: 'TM1', name: '湘江电力施工队', leader: '张强', phone: '13800001001', credit: 96, qualification: '电力设施承装（修、试）五级', status: '启用', joinedAt: '2026-11-01' },
     { id: 'TM2', name: '麓山照明施工队', leader: '李伟', phone: '13800001002', credit: 92, qualification: '城市及道路照明工程专业承包三级', status: '启用', joinedAt: '2026-11-01' },
@@ -467,7 +488,7 @@ function buildSeed() {
       workerName: worker.name,
       roadId: road.id,
       roadName: road.name,
-      roadKind: road.kind || 'ground',
+      structure: road.structure || '普通道路',
       stakeNo,
       roadSide,
       desc,
@@ -591,7 +612,7 @@ function buildSeed() {
       worker: 9,
       application: 3,
       invite: 3,
-      road: 10,
+      road: 13,
       devicePole: devPoleSeq,
       deviceLamp: devLampSeq,
       deviceCtrl: devCtrlSeq
@@ -1109,23 +1130,24 @@ function validateDevices(wo, devices, excludePoleId = '') {
   return { ok: true, devices: out }
 }
 
-function buildSelfCheck({ plate, road, roadSide, grade, photo, devices, wo }) {
+function buildSelfCheck({ plate, road, structure, roadSide, grade, photo, devices, wo }) {
   const needSlots = wo && wo.type === '信息采集' ? SLOT_KEYS : []
   const boundN = needSlots.filter((s) => devices && devices[s]).length
   return [
     { name: '二维码已扫码识别并绑定当前杆位', ok: !!plate },
     ...(needSlots.length ? [{ name: `杆体/灯具/控制器挂接完成（${boundN}/${needSlots.length}）`, ok: boundN === needSlots.length }] : []),
-    { name: `位置初采完成（${grade} 级，${grade === 'C' ? '待复测' : '初采待确认'}）`, ok: !!road && !!roadSide },
+    { name: `位置初采完成（${grade} 级，${grade === 'C' ? '待复测' : '初采待确认'}）`, ok: !!road && !!structure && !!roadSide },
     { name: '周边环境 + 道路全景照片已拍', ok: !!(photo && photo.name) },
     { name: '现场无未闭环异常', ok: true }
   ]
 }
 
-/** 校验位置初采参数（提交/整改共用）：返回 { ok, msg, road, grade, posT, offsetM } */
-function checkPositionInput({ lng, lat, accuracy, roadId, stakeNo, roadSide, photo }) {
+/** 校验位置初采参数（提交/整改共用）：返回 { ok, msg, road, structure, grade, posT, offsetM } */
+function checkPositionInput({ lng, lat, accuracy, roadId, structure, stakeNo, roadSide, photo }) {
   const cfg = plateState.config
   const road = getRoad(roadId)
-  if (!road) return { ok: false, msg: '请选择所在道路' }
+  if (!road) return { ok: false, msg: '请确认所在路段' }
+  if (!ROAD_STRUCTURES.includes(structure)) return { ok: false, msg: '请选择位置类型（普通道路 / 立交 / 高架 / 隧道）' }
   if (!ROAD_SIDES.includes(roadSide)) return { ok: false, msg: '请选择道路侧' }
   const st = String(stakeNo || '').trim()
   if (st && !/^K\d+\+\d{3}(\.\d)?$/.test(st)) return { ok: false, msg: '桩号格式应为 K{公里}+{三位米数}，如 K0+120' }
@@ -1135,11 +1157,11 @@ function checkPositionInput({ lng, lat, accuracy, roadId, stakeNo, roadSide, pho
   const { t: posT, dist: offsetM } = projectOnPolyline(lng, lat, road.points)
   if (offsetM > cfg.corridorBuffer) return { ok: false, msg: `定位与所选道路不一致（距${road.name} ${offsetM.toFixed(0)}m，超过${cfg.corridorBuffer}m），请核对道路或重新定位` }
   if (!photo || !photo.name) return { ok: false, msg: '请拍摄周边环境 + 道路全景照片' }
-  return { ok: true, road, grade, posT: Number(posT.toFixed(4)), offsetM: Number(offsetM.toFixed(1)), stakeNo: st }
+  return { ok: true, road, structure, grade, posT: Number(posT.toFixed(4)), offsetM: Number(offsetM.toFixed(1)), stakeNo: st }
 }
 
 /** 施工端提交移交：扫码绑定二维码 + 位置初采 + 设备挂接 + 自检 → 生成杆位档案（归属道路由现场上报确定） */
-export function submitPolePosition({ woId, plateNo, workerId, roadId, stakeNo, roadSide, desc, lng, lat, accuracy, mapAux, photo, devices }) {
+export function submitPolePosition({ woId, plateNo, workerId, roadId, structure, stakeNo, roadSide, desc, lng, lat, accuracy, mapAux, photo, devices }) {
   const wo = getWorkOrder(woId)
   if (!wo) return { ok: false, msg: '工单不存在' }
   const worker = getWorker(workerId)
@@ -1150,7 +1172,7 @@ export function submitPolePosition({ woId, plateNo, workerId, roadId, stakeNo, r
   if (!plate) return { ok: false, msg: '请先扫码识别二维板二维码' }
   if (plate.status !== '已发放') return { ok: false, msg: `二维码 ${plate.plateNo} 当前状态为「${plate.status}」，不能重复绑定` }
   if (plate.issuedTo !== wo.teamId || (plate.issuedWo && plate.issuedWo !== wo.id)) return { ok: false, msg: `二维码 ${plate.plateNo} 未发放给本工单，请核对` }
-  const chk = checkPositionInput({ lng, lat, accuracy, roadId, stakeNo, roadSide, photo })
+  const chk = checkPositionInput({ lng, lat, accuracy, roadId, structure, stakeNo, roadSide, photo })
   if (!chk.ok) return chk
   const devRes = validateDevices(wo, devices, '')
   if (!devRes.ok) return devRes
@@ -1167,7 +1189,7 @@ export function submitPolePosition({ woId, plateNo, workerId, roadId, stakeNo, r
     workerName: worker.name,
     roadId: chk.road.id,
     roadName: chk.road.name,
-    roadKind: chk.road.kind || 'ground',
+    structure: chk.structure,
     stakeNo: chk.stakeNo,
     roadSide,
     desc: String(desc || '').trim(),
@@ -1178,7 +1200,7 @@ export function submitPolePosition({ woId, plateNo, workerId, roadId, stakeNo, r
     mapAux: mapAux || '',
     photos: [{ kind: 'panorama', name: photo.name, exif: photo.exif || null }],
     devices: devRes.devices,
-    selfCheck: buildSelfCheck({ plate, road: chk.road, roadSide, grade: chk.grade, photo, devices: devRes.devices, wo }),
+    selfCheck: buildSelfCheck({ plate, road: chk.road, structure: chk.structure, roadSide, grade: chk.grade, photo, devices: devRes.devices, wo }),
     positionStatus: chk.grade === 'C' ? '待复测' : '待验收',
     verify: '待验收',
     verifyRemark: '',
@@ -1210,7 +1232,7 @@ export function submitPolePosition({ woId, plateNo, workerId, roadId, stakeNo, r
 }
 
 /** 施工端整改重报：重新位置初采（定位/道路/桩号/道路侧/照片）→ 待复验 */
-export function submitPoleRectify({ poleId, workerId, lng, lat, accuracy, roadId, stakeNo, roadSide, desc, photo }) {
+export function submitPoleRectify({ poleId, workerId, lng, lat, accuracy, roadId, structure, stakeNo, roadSide, desc, photo }) {
   const pole = getPole(poleId)
   if (!pole) return { ok: false, msg: '杆位不存在' }
   const rect = plateState.rectifications.find((r) => r.poleId === pole.id && ['待整改', '待复验'].includes(r.status))
@@ -1219,13 +1241,13 @@ export function submitPoleRectify({ poleId, workerId, lng, lat, accuracy, roadId
   const worker = getWorker(workerId)
   if (!isWorkerActive(worker)) return { ok: false, msg: '账号已停用或不在有效期内，无法上报（请联系照明公司管理员）' }
   if (worker.teamId !== pole.teamId) return { ok: false, msg: '该整改单不属于你所在的施工队' }
-  const chk = checkPositionInput({ lng, lat, accuracy, roadId, stakeNo, roadSide, photo })
+  const chk = checkPositionInput({ lng, lat, accuracy, roadId, structure, stakeNo, roadSide, photo })
   if (!chk.ok) return chk
   const now = nowStr()
   Object.assign(pole, {
     roadId: chk.road.id,
     roadName: chk.road.name,
-    roadKind: chk.road.kind || 'ground',
+    structure: chk.structure,
     stakeNo: chk.stakeNo,
     roadSide,
     desc: String(desc || '').trim(),
@@ -1242,7 +1264,7 @@ export function submitPoleRectify({ poleId, workerId, lng, lat, accuracy, roadId
   })
   pole.photos = [{ kind: 'panorama', name: photo.name, exif: photo.exif || null }]
   pole.rectifyCount = (pole.rectifyCount || 0) + 1
-  pole.selfCheck = buildSelfCheck({ plate: getPlate(pole.plateNo), road: chk.road, roadSide, grade: chk.grade, photo, devices: pole.devices || {}, wo: getWorkOrder(pole.woId) || {} })
+  pole.selfCheck = buildSelfCheck({ plate: getPlate(pole.plateNo), road: chk.road, structure: chk.structure, roadSide, grade: chk.grade, photo, devices: pole.devices || {}, wo: getWorkOrder(pole.woId) || {} })
   const plate = getPlate(pole.plateNo)
   if (plate) {
     plate.status = chk.grade === 'C' ? '待复测' : '初采待确认'
